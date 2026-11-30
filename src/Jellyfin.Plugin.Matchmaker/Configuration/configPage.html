@@ -46,6 +46,10 @@
                         under the similar item providers, move <strong>Matchmaker</strong> to the top.
                         The tick box makes no difference for this provider: Jellyfin always runs local providers, and only the order counts.
                     </p>
+                    <p>
+                        Memory: the plugin keeps its index in RAM, roughly 200 MB per 10,000 movies and series with TMDb's default of 15 actors per title,
+                        or about 400 MB with 40. While it rebuilds after library changes, usage briefly doubles.
+                    </p>
                 </div>
 
                 <div class="ws-tabs" role="tablist" aria-label="Settings sections">
