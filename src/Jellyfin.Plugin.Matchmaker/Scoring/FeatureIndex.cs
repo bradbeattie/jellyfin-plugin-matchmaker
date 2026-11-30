@@ -1,0 +1,961 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace Jellyfin.Plugin.Matchmaker.Scoring;
+
+/// <summary>
+/// An in-memory inverted index over one item type (all movies, or all series), and the
+/// similarity scoring that runs on it. Immutable once built, so it can be shared across requests.
+/// </summary>
+public sealed class FeatureIndex
+{
+    private static readonly Dimension[] _dimensions = Enum.GetValues<Dimension>();
+
+    private static readonly Dimension[] _peopleDimensions =
+    [
+        Dimension.Director, Dimension.Writer, Dimension.Creator, Dimension.Producer,
+        Dimension.Composer, Dimension.Actor, Dimension.OtherCrew
+    ];
+
+    private readonly ItemFeatures[] _items;
+    private readonly Dictionary<Guid, int> _byId;
+    private readonly Dictionary<string, int> _byKey;
+    private readonly Dictionary<string, List<Posting>>[] _postings;
+    private readonly Dictionary<string, List<int>> _people;
+    private readonly Credit[][] _credits;
+    private readonly Dictionary<string, List<int>> _byExternalId;
+    private readonly int[] _title;
+    private readonly List<int>[] _titleCopies;
+    private readonly CharacterIndex _characters;
+
+    private FeatureIndex(
+        ItemFeatures[] items,
+        Dictionary<Guid, int> byId,
+        Dictionary<string, int> byKey,
+        Dictionary<string, List<Posting>>[] postings,
+        Dictionary<string, List<int>> people,
+        Credit[][] credits,
+        Dictionary<string, List<int>> byExternalId,
+        int[] title,
+        List<int>[] titleCopies,
+        CharacterIndex characters)
+    {
+        _items = items;
+        _byId = byId;
+        _byKey = byKey;
+        _postings = postings;
+        _people = people;
+        _credits = credits;
+        _byExternalId = byExternalId;
+        _title = title;
+        _titleCopies = titleCopies;
+        _characters = characters;
+    }
+
+    /// <summary>Gets an index with no items.</summary>
+    public static FeatureIndex Empty { get; } = Build([]);
+
+    /// <summary>Gets the number of distinct titles indexed.</summary>
+    public int Count => _items.Length;
+
+    /// <summary>
+    /// Builds an index. Versions of one title (same presentation key) collapse to a single entry,
+    /// preferring the primary version.
+    /// </summary>
+    /// <param name="items">The items.</param>
+    /// <returns>The index.</returns>
+    public static FeatureIndex Build(IEnumerable<ItemFeatures> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+
+        var chosen = new List<ItemFeatures>();
+        var byKey = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        foreach (var item in items)
+        {
+            var key = KeyOf(item);
+            if (byKey.TryGetValue(key, out var at))
+            {
+                if (chosen[at].IsAlternateVersion && !item.IsAlternateVersion)
+                {
+                    chosen[at] = item;
+                }
+
+                continue;
+            }
+
+            byKey[key] = chosen.Count;
+            chosen.Add(item);
+        }
+
+        var postings = new Dictionary<string, List<Posting>>[_dimensions.Length];
+        for (var d = 0; d < postings.Length; d++)
+        {
+            postings[d] = new Dictionary<string, List<Posting>>(StringComparer.Ordinal);
+        }
+
+        var byId = new Dictionary<Guid, int>(chosen.Count);
+        var people = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        var credits = new Credit[chosen.Count][];
+        var byExternalId = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        for (var i = 0; i < chosen.Count; i++)
+        {
+            byId[chosen[i].Id] = i;
+            foreach (var dimension in _dimensions)
+            {
+                foreach (var (rank, key, _) in Normalize(chosen[i].Get(dimension)))
+                {
+
+                    var map = postings[(int)dimension];
+                    if (!map.TryGetValue(key, out var list))
+                    {
+                        list = [];
+                        map[key] = list;
+                    }
+
+                    list.Add(new Posting(i, rank));
+                }
+            }
+
+            foreach (var externalId in ExternalIdsOf(chosen[i]))
+            {
+                if (!byExternalId.TryGetValue(externalId, out var copies))
+                {
+                    copies = [];
+                    byExternalId[externalId] = copies;
+                }
+
+                copies.Add(i);
+            }
+
+            // Every credit, whatever the role, for the shared-people bonus.
+            credits[i] = [.. CreditsOf(chosen[i])];
+            foreach (var key in credits[i].Select(c => c.Key).Distinct(StringComparer.Ordinal))
+            {
+                if (!people.TryGetValue(key, out var titles))
+                {
+                    titles = [];
+                    people[key] = titles;
+                }
+
+                titles.Add(i);
+            }
+        }
+
+                // Group duplicates into titles: items sharing any external id are copies of one title,
+        // and so are chains of them (A and B share an IMDb id, B and C a TMDb id).
+        var parent = Enumerable.Range(0, chosen.Count).ToArray();
+        int Find(int x)
+        {
+            while (parent[x] != x)
+            {
+                parent[x] = parent[parent[x]];
+                x = parent[x];
+            }
+
+            return x;
+        }
+
+        foreach (var copies in byExternalId.Values)
+        {
+            for (var c = 1; c < copies.Count; c++)
+            {
+                parent[Find(copies[c])] = Find(copies[0]);
+            }
+        }
+
+        var title = new int[chosen.Count];
+        var titleCopies = new List<int>[chosen.Count];
+        for (var i = 0; i < chosen.Count; i++)
+        {
+            title[i] = Find(i);
+            (titleCopies[title[i]] ??= []).Add(i);
+        }
+
+        var characters = CharacterIndex.Build(chosen.Select(c => c.Characters).ToList());
+
+        return new FeatureIndex([.. chosen], byId, byKey, postings, people, credits, byExternalId, title, titleCopies, characters);
+    }
+
+    /// <summary>
+    /// Scores every indexed title against <paramref name="source"/> and returns the best ones.
+    /// </summary>
+    /// <param name="source">The title being viewed. It doesn't need to be in the index.</param>
+    /// <param name="request">Filters, the watched set and the limit.</param>
+    /// <param name="weights">The scoring parameters.</param>
+    /// <returns>The highest-scoring titles, best first.</returns>
+    public IReadOnlyList<ScoredItem> Score(ItemFeatures source, ScoreRequest request, SimilarityWeights weights)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentNullException.ThrowIfNull(weights);
+
+        if (_items.Length == 0 || request.Limit <= 0)
+        {
+            return [];
+        }
+
+        // The source never counts as similar to itself: not the item, not another version of it,
+        // and not a duplicate (another item with the same IMDb, TMDb or TVDb id).
+        var merge = weights.MergeDuplicates;
+        var self = new HashSet<int>();
+        if (merge)
+        {
+            foreach (var externalId in ExternalIdsOf(source))
+            {
+                if (_byExternalId.TryGetValue(externalId, out var matches))
+                {
+                    foreach (var match in matches)
+                    {
+                        self.UnionWith(CopiesOf(match));
+                    }
+                }
+            }
+        }
+
+        if (_byId.TryGetValue(source.Id, out var si))
+        {
+            self.UnionWith(Copies(si, merge));
+        }
+
+        if (_byKey.TryGetValue(KeyOf(source), out var ki))
+        {
+            self.UnionWith(Copies(ki, merge));
+        }
+
+        // Titles another provider has already shown, including their duplicates.
+        var excluded = new HashSet<int>();
+        foreach (var id in request.Exclude ?? (IEnumerable<Guid>)Array.Empty<Guid>())
+        {
+            if (_byId.TryGetValue(id, out var ei))
+            {
+                excluded.UnionWith(Copies(ei, merge));
+            }
+        }
+        var acc = new Accumulator(_items.Length, request.Explain);
+
+        // Hand-made sets, resolved through external ids. Members come first, in the order the
+        // sets list them, whatever they score.
+        var setRank = new Dictionary<int, int>();
+        var setGroups = new Dictionary<int, List<string>>();
+        var nextRank = 0;
+        foreach (var (externalId, group) in request.SetMembers ?? [])
+        {
+            if (!_byExternalId.TryGetValue(externalId.Trim().ToLowerInvariant(), out var matches))
+            {
+                continue; // not in this library
+            }
+
+            var rank = nextRank++;
+            foreach (var match in matches)
+            {
+                foreach (var i in Copies(match, merge))
+                {
+                    if (self.Contains(i))
+                    {
+                        continue;
+                    }
+
+                    setRank.TryAdd(i, rank);
+                    if (!setGroups.TryGetValue(i, out var groups))
+                    {
+                        groups = [];
+                        setGroups[i] = groups;
+                    }
+
+                    if (!groups.Contains(group))
+                    {
+                        groups.Add(group);
+                    }
+
+                    acc.Touch(i);
+                }
+            }
+        }
+
+        var halfAt = weights.ActorHalfPointBilling;
+        var sourceGenres = Normalize(source.Get(Dimension.Genre)).ToList();
+
+        // For the shared-people bonus: how many people (in any role) each title shares with the source.
+        Dictionary<string, double>? sourcePeople = null;
+        var sourcePeopleTotal = 0.0;
+        int[]? sharedPeople = null;
+        if (weights.SharedPeople > 0)
+        {
+            sourcePeople = Importance(CreditsOf(source), weights);
+            sourcePeopleTotal = sourcePeople.Values.Sum();
+            sharedPeople = new int[_items.Length];
+            foreach (var person in sourcePeople.Keys)
+            {
+                if (!_people.TryGetValue(person, out var items))
+                {
+                    continue;
+                }
+
+                foreach (var i in items)
+                {
+                    if (!self.Contains(i) && ++sharedPeople[i] == SimilarityWeights.MinSharedPeople)
+                    {
+                        acc.Touch(i);
+                    }
+                }
+            }
+        }
+
+        // Characters, by BM25 over their names.
+        var characterShares = weights.Characters > 0
+            ? _characters.Score(source.Characters, halfAt, self)
+            : [];
+        foreach (var document in characterShares.Keys)
+        {
+            acc.Touch(document);
+        }
+
+        // Plot and tag neighbours from Meilisearch.
+        var plotShares = Neighbours(weights.Plot, request.Plot, self, acc);
+        var tagShares = Neighbours(weights.SimilarTags, request.SimilarTags, self, acc);
+
+        // Shared values: genres, tags, studios, collection, and people by role.
+        foreach (var dimension in _dimensions)
+        {
+            var perMatch = weights.For(dimension);
+            if (perMatch <= 0)
+            {
+                continue;
+            }
+
+            foreach (var (rank, key, display) in Normalize(source.Get(dimension)))
+            {
+                if (dimension == Dimension.Tag && weights.IgnoredTags.Contains(key))
+                {
+                    continue; // on the "Tags to ignore" list
+                }
+
+                var sourceBilling = dimension == Dimension.Actor ? Billing(rank, halfAt) : 1;
+                if (!_postings[(int)dimension].TryGetValue(key, out var list))
+                {
+                    continue;
+                }
+
+                // People always earn their full weight: sharing a prolific director still means
+                // something. The discount is for genres, tags, studios and collections.
+                var rarity = IsPerson(dimension) ? 1 : Rarity(list.Count, weights.RarityStrength);
+                var documentFrequency = list.Count;
+                foreach (var posting in list)
+                {
+                    if (self.Contains(posting.Item))
+                    {
+                        continue;
+                    }
+
+                    // Actors: billing counts in both titles, so two leads score most.
+                    var factor = dimension == Dimension.Actor
+                        ? sourceBilling * Billing(posting.Rank, halfAt)
+                        : sourceBilling;
+
+                    acc.Add(
+                        posting.Item,
+                        perMatch * rarity * factor,
+                        request.Explain ? Describe(dimension, display, rank, posting.Rank, rarity, documentFrequency, perMatch * factor) : null,
+                        KindOf(dimension));
+                }
+            }
+        }
+
+        // Year, rating and the watched penalty only adjust titles that share something;
+        // being from the same year alone doesn't make two films similar.
+        var results = new List<(ScoredItem Item, int Index)>();
+        foreach (var i in acc.Touched)
+        {
+            var item = _items[i];
+            if (excluded.Contains(i)
+                || request.Exclude?.Contains(item.Id) == true
+                || (request.IsAllowed is not null && !request.IsAllowed(item.Id)))
+            {
+                continue;
+            }
+
+            var score = acc.Scores[i];
+            var reasons = acc.ReasonsFor(i);
+
+            if (characterShares.TryGetValue(i, out var characterShare))
+            {
+                var points = weights.Characters * characterShare;
+                score += points;
+                if (reasons is not null)
+                {
+                    var names = _characters.Shared(source.Characters, i);
+                    var listed = string.Join(", ", names.Take(3)) + (names.Count > 3 ? string.Create(CultureInfo.InvariantCulture, $" +{names.Count - 3} more") : string.Empty);
+                    reasons.Add(new ScoreReason(
+                        string.Create(CultureInfo.InvariantCulture, $"Characters: {listed} ({characterShare * 100:F0}% of the character set)"),
+                        points,
+                        ReasonKind.Characters));
+                }
+            }
+
+            if (plotShares.TryGetValue(i, out var plotShare))
+            {
+                var points = weights.Plot * plotShare;
+                score += points;
+                reasons?.Add(new ScoreReason(
+                    string.Create(CultureInfo.InvariantCulture, $"Meilisearch plot similarity ({plotShare * 100:F0}% of the way to identical)"),
+                    points,
+                    ReasonKind.Plot));
+            }
+
+            if (tagShares.TryGetValue(i, out var tagShare))
+            {
+                var points = weights.SimilarTags * tagShare;
+                score += points;
+                reasons?.Add(new ScoreReason(
+                    string.Create(CultureInfo.InvariantCulture, $"Meilisearch tag similarity ({tagShare * 100:F0}% of the way to identical)"),
+                    points,
+                    ReasonKind.SimilarTags));
+            }
+
+            if (sharedPeople is not null && sharedPeople[i] >= SimilarityWeights.MinSharedPeople)
+            {
+                var points = SharedPeoplePoints(sourcePeople!, sourcePeopleTotal, _credits[i], weights, out var count, out var overlap);
+                if (points > 0)
+                {
+                    score += points;
+                    reasons?.Add(new ScoreReason(
+                        string.Create(CultureInfo.InvariantCulture, $"Shared people: {count}, {overlap * 100:F0}% of the smaller credit list by importance"),
+                        points,
+                        ReasonKind.SharedPeople));
+                }
+            }
+
+            if (weights.Year > 0 && source.Year is int sourceYear && item.Year is int year)
+            {
+                var gap = Math.Abs(sourceYear - year);
+                var points = weights.Year * (1 - ((double)gap / weights.YearRange));
+                if (points > 0)
+                {
+                    score += points;
+                    reasons?.Add(new ScoreReason(
+                        gap == 0
+                            ? string.Create(CultureInfo.InvariantCulture, $"Year released: same ({year})")
+                            : string.Create(CultureInfo.InvariantCulture, $"Year released: {year} ({gap} {(gap == 1 ? "year" : "years")} apart)"),
+                        points,
+                        ReasonKind.Year));
+                }
+            }
+
+            if (weights.Rating > 0 && source.Rating is int sourceRating && item.Rating is int rating)
+            {
+                var gap = Math.Abs(sourceRating - rating);
+                var points = weights.Rating * (1 - ((double)gap / weights.RatingRange));
+                if (points > 0)
+                {
+                    score += points;
+                    reasons?.Add(new ScoreReason(
+                        gap == 0 ? "Parental rating: same" : string.Create(CultureInfo.InvariantCulture, $"Parental rating: {gap} years apart"),
+                        points,
+                        ReasonKind.Rating));
+                }
+            }
+
+            if (weights.GenreMismatch > 0 && score > 0)
+            {
+                var (share, onlyHere, onlyThere) = GenreMismatch(sourceGenres, item, weights.RarityStrength);
+                if (share > 0)
+                {
+                    var lost = score * weights.GenreMismatch * share;
+                    score -= lost;
+                    reasons?.Add(new ScoreReason(
+                        string.Create(
+                            CultureInfo.InvariantCulture,
+                            $"Different genres: {(onlyHere.Count > 0 ? string.Join(", ", onlyHere) : "none")} vs {(onlyThere.Count > 0 ? string.Join(", ", onlyThere) : "none")} (-{weights.GenreMismatch * share * 100:F0}%)"),
+                        -lost,
+                        ReasonKind.GenreMismatch));
+                }
+            }
+
+            // Watching any copy of a title counts as watching it.
+            var watched = request.Played is { } played && Copies(i, merge).Any(c => played.Contains(_items[c].Id));
+            if (watched && weights.WatchedPenalty > 0)
+            {
+                var lost = score * weights.WatchedPenalty;
+                score -= lost;
+                reasons?.Add(new ScoreReason("Already watched", -lost, ReasonKind.Watched));
+            }
+
+            // Set members always show; everything else has to earn its place.
+            setGroups.TryGetValue(i, out var inSets);
+            if (inSets is null && (score <= 0 || score < weights.MinimumScore))
+            {
+                continue;
+            }
+
+            if (inSets is not null && reasons is not null)
+            {
+                foreach (var group in inSets)
+                {
+                    reasons.Add(new ScoreReason("Set: " + group, 0, ReasonKind.Set));
+                }
+            }
+
+            // Same order for every title: the settings page's order, ties in the order they arose
+            // (so actors stay in billing order).
+            var ordered = reasons?.OrderBy(r => r.Kind).ToList();
+            results.Add((new ScoredItem(item.Id, item.Name, score, watched, ordered, inSets), i));
+        }
+
+        // Set members first, in the sets' order; then best first. One copy per title: the first
+        // (highest-scoring, accessible) copy wins.
+        var shown = new List<ScoredItem>();
+        var shownTitles = new HashSet<int>();
+        var ranked = results
+            .OrderBy(r => setRank.TryGetValue(r.Index, out var rank) ? rank : int.MaxValue)
+            .ThenByDescending(r => r.Item.Score)
+            .ThenBy(r => r.Index);
+        foreach (var (scored, i) in ranked)
+        {
+            if (shown.Count >= request.Limit)
+            {
+                break;
+            }
+
+            if (shownTitles.Add(merge ? _title[i] : i))
+            {
+                shown.Add(scored);
+            }
+        }
+
+        return shown;
+    }
+
+    /// <summary>
+    /// The discount for a value that <paramref name="documentFrequency"/> titles share: 1 for a
+    /// value only two titles have, towards 1 - strength for a value every title has.
+    /// </summary>
+    /// <param name="documentFrequency">How many indexed titles have the value.</param>
+    /// <param name="strength">The rarity strength, 0 to 1.</param>
+    /// <returns>A multiplier between 1 - strength and 1.</returns>
+    internal double Rarity(int documentFrequency, double strength)
+    {
+        var n = _items.Length;
+        if (strength <= 0 || n < 3 || documentFrequency <= 2)
+        {
+            return 1;
+        }
+
+        var idf = Math.Clamp(Math.Log((double)n / documentFrequency) / Math.Log(n / 2.0), 0, 1);
+        return (1 - strength) + (strength * idf);
+    }
+
+    /// <summary>
+    /// The weight of one billing position: 1 for top billing, falling steadily so that billing
+    /// <paramref name="halfAt"/> counts half, and never reaching zero
+    /// (with 5: #2 0.8, #3 0.67, #5 0.5, #10 0.31, #15 0.22, #30 0.12, #100 0.04).
+    /// </summary>
+    /// <param name="rank">The zero-based billing position.</param>
+    /// <param name="halfAt">The one-based billing that counts half; 0 counts everyone fully.</param>
+    /// <returns>A multiplier between 0 and 1.</returns>
+    internal static double Billing(int rank, int halfAt)
+    {
+        if (halfAt <= 0)
+        {
+            return 1;
+        }
+
+        // 1 / (1 + rank / k), with k chosen so billing halfAt (rank halfAt - 1) gives exactly 0.5.
+        var k = Math.Max(1, halfAt - 1);
+        return 1.0 / (1.0 + ((double)rank / k));
+    }
+
+    /// <summary>
+    /// The shared-people bonus: how much of the smaller credit list (weighted by role importance)
+    /// also appears in the other title, squared, times the bonus weight.
+    /// </summary>
+    private static double SharedPeoplePoints(
+        Dictionary<string, double> sourcePeople,
+        double sourceTotal,
+        IEnumerable<Credit> candidateCredits,
+        SimilarityWeights weights,
+        out int count,
+        out double overlap)
+    {
+        var candidatePeople = Importance(candidateCredits, weights);
+        var shared = 0.0;
+        count = 0;
+        foreach (var (person, importance) in sourcePeople)
+        {
+            if (candidatePeople.TryGetValue(person, out var other))
+            {
+                // A person counts at their smaller role: the director of one film who has a
+                // cameo in the other carries over only as much as the cameo.
+                shared += Math.Min(importance, other);
+                count++;
+            }
+        }
+
+        overlap = 0;
+        if (count < SimilarityWeights.MinSharedPeople)
+        {
+            return 0;
+        }
+
+        var smaller = Math.Min(sourceTotal, candidatePeople.Values.Sum());
+        overlap = smaller > 0 ? Math.Min(1, shared / smaller) : 0;
+        return weights.SharedPeople * overlap * overlap;
+    }
+
+    /// <summary>
+    /// How much each person matters to a title: the sum of their roles' weights, with actors
+    /// scaled by billing. A writer-director counts for both roles. People whose roles are all
+    /// weighted 0 are left out.
+    /// </summary>
+    private static Dictionary<string, double> Importance(IEnumerable<Credit> credits, SimilarityWeights weights)
+    {
+        var result = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var credit in credits)
+        {
+            var value = weights.For(credit.Role)
+                * (credit.Role == Dimension.Actor ? Billing(credit.Rank, weights.ActorHalfPointBilling) : 1);
+            if (value > 0)
+            {
+                result[credit.Key] = result.GetValueOrDefault(credit.Key) + value;
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// The share (0–1) of two titles' combined genres that only one of them has, each genre
+    /// weighted by rarity, so a missing "Drama" matters less than Family against Horror.
+    /// Zero when either title has no genres: that's missing metadata, not a difference.
+    /// </summary>
+    private (double Share, List<string> OnlyHere, List<string> OnlyThere) GenreMismatch(
+        List<(int Rank, string Key, string Display)> sourceGenres,
+        ItemFeatures candidate,
+        double rarityStrength)
+    {
+        var candidateGenres = Normalize(candidate.Get(Dimension.Genre)).ToList();
+        if (sourceGenres.Count == 0 || candidateGenres.Count == 0)
+        {
+            return (0, [], []);
+        }
+
+        var sourceKeys = sourceGenres.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+        var candidateKeys = candidateGenres.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
+        var genrePostings = _postings[(int)Dimension.Genre];
+        double Weight(string key) => Rarity(genrePostings.TryGetValue(key, out var list) ? list.Count : 1, rarityStrength);
+
+        var onlyHere = sourceGenres.Where(g => !candidateKeys.Contains(g.Key)).ToList();
+        var onlyThere = candidateGenres.Where(g => !sourceKeys.Contains(g.Key)).ToList();
+        var total = sourceGenres.Sum(g => Weight(g.Key)) + onlyThere.Sum(g => Weight(g.Key));
+        var unshared = onlyHere.Sum(g => Weight(g.Key)) + onlyThere.Sum(g => Weight(g.Key));
+
+        return (total > 0 ? unshared / total : 0, [.. onlyHere.Select(g => g.Display)], [.. onlyThere.Select(g => g.Display)]);
+    }
+
+    private Dictionary<int, double> Neighbours(double weight, IReadOnlyDictionary<Guid, double>? neighbours, HashSet<int> self, Accumulator acc)
+    {
+        var shares = new Dictionary<int, double>();
+        if (weight <= 0 || neighbours is null)
+        {
+            return shares;
+        }
+
+        foreach (var (id, share) in neighbours)
+        {
+            if (share > 0 && _byId.TryGetValue(id, out var i) && !self.Contains(i))
+            {
+                shares[i] = share;
+                acc.Touch(i);
+            }
+        }
+
+        return shares;
+    }
+
+    /// <summary>Every indexed copy of the title an item belongs to, including the item.</summary>
+    private List<int> CopiesOf(int item) => _titleCopies[_title[item]];
+
+    private IEnumerable<int> Copies(int item, bool merge) => merge ? CopiesOf(item) : [item];
+
+    private static string[] ExternalIdsOf(ItemFeatures item)
+        => item.ExternalIds
+            .Select(id => id?.Trim().ToLowerInvariant())
+            .Where(id => !string.IsNullOrEmpty(id) && !id.EndsWith(':'))
+            .Select(id => id!)
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+    private static IEnumerable<Credit> CreditsOf(ItemFeatures item)
+    {
+        foreach (var role in _peopleDimensions)
+        {
+            foreach (var (rank, key, _) in Normalize(item.Get(role)))
+            {
+                yield return new Credit(key, role, rank);
+            }
+        }
+    }
+
+    private static string KeyOf(ItemFeatures item)
+        => string.IsNullOrEmpty(item.PresentationKey)
+            ? item.Id.ToString("N", CultureInfo.InvariantCulture)
+            : item.PresentationKey;
+
+    // Trimmed, case-insensitive, first occurrence wins; rank counts only the values kept, so
+    // billing positions agree between the index and a live source item.
+    private static IEnumerable<(int Rank, string Key, string Display)> Normalize(IReadOnlyList<string> values)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var rank = 0;
+        foreach (var value in values)
+        {
+            var display = value?.Trim();
+            if (string.IsNullOrEmpty(display))
+            {
+                continue;
+            }
+
+            var key = display.ToLowerInvariant();
+            if (seen.Add(key))
+            {
+                yield return (rank++, key, display);
+            }
+        }
+    }
+
+    private static ReasonKind KindOf(Dimension dimension) => dimension switch
+    {
+        Dimension.Director => ReasonKind.Director,
+        Dimension.Writer => ReasonKind.Writer,
+        Dimension.Creator => ReasonKind.Creator,
+        Dimension.Producer => ReasonKind.Producer,
+        Dimension.Composer => ReasonKind.Composer,
+        Dimension.OtherCrew => ReasonKind.OtherCrew,
+        Dimension.Actor => ReasonKind.Actor,
+        Dimension.Genre => ReasonKind.Genre,
+        Dimension.Tag => ReasonKind.Tag,
+        Dimension.Studio => ReasonKind.Studio,
+        Dimension.Collection => ReasonKind.Collection,
+        Dimension.MyCollection => ReasonKind.MyCollection,
+        _ => ReasonKind.Other
+    };
+
+    /// <summary>Whether a dimension is a role people are credited in (exempt from the rarity discount).</summary>
+    /// <param name="dimension">The dimension.</param>
+    /// <returns>True for people.</returns>
+    internal static bool IsPerson(Dimension dimension) => Array.IndexOf(_peopleDimensions, dimension) >= 0;
+
+    private static string Describe(Dimension dimension, string display, int sourceRank, int candidateRank, double rarity, int documentFrequency, double fullPoints)
+    {
+        var text = dimension switch
+        {
+            Dimension.Actor => string.Create(
+                CultureInfo.InvariantCulture,
+                $"Actor: {display} (billed #{sourceRank + 1} here, #{candidateRank + 1} there)"),
+            Dimension.Collection => string.Create(CultureInfo.InvariantCulture, $"Same collection (TMDb {display})"),
+            Dimension.OtherCrew => string.Create(CultureInfo.InvariantCulture, $"Crew: {display}"),
+            Dimension.MyCollection => string.Create(CultureInfo.InvariantCulture, $"In your collection: {display}"),
+            _ => string.Create(CultureInfo.InvariantCulture, $"{dimension}: {display}")
+        };
+
+        // Say when the rarity discount applied, and what it cost, so the points add up on screen.
+        return rarity < 0.995
+            ? text + string.Create(
+                CultureInfo.InvariantCulture,
+                $" (in {documentFrequency:N0} of your titles, score dropped by {(1 - rarity) * 100:F0}% from {fullPoints:F1} to {fullPoints * rarity:F1})")
+            : text;
+    }
+
+    private readonly record struct Posting(int Item, int Rank);
+
+    private readonly record struct Credit(string Key, Dimension Role, int Rank);
+
+    private sealed class Accumulator
+    {
+        private readonly bool[] _seen;
+        private readonly Dictionary<int, List<ScoreReason>>? _reasons;
+
+        public Accumulator(int size, bool explain)
+        {
+            Scores = new double[size];
+            _seen = new bool[size];
+            _reasons = explain ? [] : null;
+        }
+
+        public double[] Scores { get; }
+
+        public List<int> Touched { get; } = [];
+
+        public void Touch(int item)
+        {
+            if (!_seen[item])
+            {
+                _seen[item] = true;
+                Touched.Add(item);
+            }
+        }
+
+        public void Add(int item, double points, string? reason, ReasonKind kind = ReasonKind.Other)
+        {
+            if (points <= 0)
+            {
+                return;
+            }
+
+            if (!_seen[item])
+            {
+                _seen[item] = true;
+                Touched.Add(item);
+            }
+
+            Scores[item] += points;
+            if (_reasons is not null)
+            {
+                if (!_reasons.TryGetValue(item, out var list))
+                {
+                    list = [];
+                    _reasons[item] = list;
+                }
+
+                list.Add(new ScoreReason(reason ?? string.Empty, points, kind));
+            }
+        }
+
+        public List<ScoreReason>? ReasonsFor(int item)
+        {
+            if (_reasons is null)
+            {
+                return null;
+            }
+
+            return _reasons.TryGetValue(item, out var list) ? list : [];
+        }
+    }
+}
+
+/// <summary>What to score and how to filter it.</summary>
+public sealed class ScoreRequest
+{
+    /// <summary>Gets or sets how many titles to return.</summary>
+    public int Limit { get; set; } = 50;
+
+    /// <summary>Gets or sets ids to leave out (already shown by another provider).</summary>
+    public IReadOnlySet<Guid>? Exclude { get; set; }
+
+    /// <summary>Gets or sets a filter for titles the user may see; null allows everything.</summary>
+    public Func<Guid, bool>? IsAllowed { get; set; }
+
+    /// <summary>Gets or sets the ids the user has watched.</summary>
+    public IReadOnlySet<Guid>? Played { get; set; }
+
+    /// <summary>
+    /// Gets or sets plot neighbours from Meilisearch: each title's share (0–1) of the way to an
+    /// identical description. Null when plot similarity is off or unavailable.
+    /// </summary>
+    public IReadOnlyDictionary<Guid, double>? Plot { get; set; }
+
+    /// <summary>
+    /// Gets or sets tag neighbours from Meilisearch, like <see cref="Plot"/> but for tags compared
+    /// by meaning.
+    /// </summary>
+    public IReadOnlyDictionary<Guid, double>? SimilarTags { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether to record why each title scored.</summary>
+    public bool Explain { get; set; }
+
+    /// <summary>
+    /// Gets or sets the titles hand-made sets relate to the source, in the sets' order: each as an
+    /// external id ("imdb:tt1234567", "tmdb:12345", "tvdb:123456") with the name of the set. Members
+    /// in the library come before every scored title, whatever they score.
+    /// </summary>
+    public IReadOnlyList<(string ExternalId, string Group)>? SetMembers { get; set; }
+}
+
+/// <summary>One scored title.</summary>
+/// <param name="Id">The item id.</param>
+/// <param name="Name">The display name.</param>
+/// <param name="Score">The final score.</param>
+/// <param name="Watched">Whether the user has watched it.</param>
+/// <param name="Reasons">The contributions, when explaining.</param>
+/// <param name="Sets">The hand-made sets that relate it to the source; null when none do.</param>
+public sealed record ScoredItem(Guid Id, string Name, double Score, bool Watched, IReadOnlyList<ScoreReason>? Reasons, IReadOnlyList<string>? Sets = null);
+
+/// <summary>One contribution to a score.</summary>
+/// <param name="Reason">What matched.</param>
+/// <param name="Points">The points it added (negative for the penalties).</param>
+/// <param name="Kind">Which factor it belongs to; explanations are listed in this order.</param>
+public sealed record ScoreReason(string Reason, double Points, ReasonKind Kind = ReasonKind.Other);
+
+/// <summary>
+/// The factors behind a score, in the order the settings page lists them. Explanations are
+/// sorted by this, so every breakdown reads in the same order.
+/// </summary>
+public enum ReasonKind
+{
+    /// <summary>A hand-made set that relates the two titles.</summary>
+    Set,
+
+    /// <summary>A shared director.</summary>
+    Director,
+
+    /// <summary>A shared writer.</summary>
+    Writer,
+
+    /// <summary>A shared series creator.</summary>
+    Creator,
+
+    /// <summary>A shared producer.</summary>
+    Producer,
+
+    /// <summary>A shared composer.</summary>
+    Composer,
+
+    /// <summary>A shared person in another role.</summary>
+    OtherCrew,
+
+    /// <summary>A shared actor.</summary>
+    Actor,
+
+    /// <summary>The people-carried-over bonus.</summary>
+    SharedPeople,
+
+    /// <summary>Shared characters.</summary>
+    Characters,
+
+    /// <summary>Meilisearch plot similarity.</summary>
+    Plot,
+
+    /// <summary>Meilisearch tag similarity.</summary>
+    SimilarTags,
+
+    /// <summary>A shared genre.</summary>
+    Genre,
+
+    /// <summary>A shared tag.</summary>
+    Tag,
+
+    /// <summary>A shared studio or network.</summary>
+    Studio,
+
+    /// <summary>The same TMDb collection.</summary>
+    Collection,
+
+    /// <summary>A shared collection of yours.</summary>
+    MyCollection,
+
+    /// <summary>Year released.</summary>
+    Year,
+
+    /// <summary>Parental rating.</summary>
+    Rating,
+
+    /// <summary>The different-genres penalty.</summary>
+    GenreMismatch,
+
+    /// <summary>The watched penalty.</summary>
+    Watched,
+
+    /// <summary>Anything else.</summary>
+    Other
+}

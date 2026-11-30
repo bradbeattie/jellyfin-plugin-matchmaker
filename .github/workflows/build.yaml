@@ -1,0 +1,35 @@
+name: Build
+
+# Pull requests only: main is built, tested and released by release.yaml.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # package.sh names the zip after the latest tag
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test tests/Jellyfin.Plugin.Matchmaker.Tests -c Release
+
+      - name: Package
+        id: package
+        run: |
+          scripts/package.sh
+          echo "name=$(basename dist/*.zip .zip)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.package.outputs.name }}
+          path: dist/${{ steps.package.outputs.name }}.zip

@@ -1,0 +1,241 @@
+using MediaBrowser.Model.Plugins;
+
+namespace Jellyfin.Plugin.Matchmaker.Configuration;
+
+/// <summary>
+/// Matchmaker configuration. Weights are points per shared value before the rarity
+/// discount; only their sizes relative to each other matter.
+/// </summary>
+public class PluginConfiguration : BasePluginConfiguration
+{
+    /// <summary>Gets or sets a value indicating whether the provider scores movies.</summary>
+    public bool EnableMovies { get; set; } = true;
+
+    /// <summary>Gets or sets a value indicating whether the provider scores series.</summary>
+    public bool EnableSeries { get; set; } = true;
+
+    /// <summary>The sets a fresh install starts with.</summary>
+    public const string DefaultSets =
+        "# Each group: a unique name, then a list of ids that all relate to each other.\n"
+        + "# A nested list relates to the rest of the group but not within itself:\n"
+        + "#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n"
+        + "# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n"
+        + "# quote tmdb: and tvdb: ids inside [ ].\n";
+
+    /// <summary>
+    /// Gets or sets a value indicating whether hand-made sets come first in More Like This.
+    /// </summary>
+    public bool UseSets { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the set definitions, in YAML (see <see cref="Jellyfin.Plugin.Matchmaker.Sets.FilmSetIndex"/>).
+    /// </summary>
+    public string Sets { get; set; } = DefaultSets;
+
+    /// <summary>Gets or sets a value indicating whether to use shared directors.</summary>
+    public bool UseDirectors { get; set; } = true;
+
+    /// <summary>Gets or sets the points per shared director.</summary>
+    public double DirectorWeight { get; set; } = 1;
+
+    /// <summary>Gets or sets a value indicating whether to use shared writers.</summary>
+    public bool UseWriters { get; set; } = true;
+
+    /// <summary>Gets or sets the points per shared writer.</summary>
+    public double WriterWeight { get; set; } = 1;
+
+    /// <summary>Gets or sets a value indicating whether to use shared series creators.</summary>
+    public bool UseCreators { get; set; } = true;
+
+    /// <summary>Gets or sets the points per shared series creator.</summary>
+    public double CreatorWeight { get; set; } = 1;
+
+    /// <summary>Gets or sets a value indicating whether to use shared producers.</summary>
+    public bool UseProducers { get; set; } = true;
+
+    /// <summary>Gets or sets the points per shared producer.</summary>
+    public double ProducerWeight { get; set; } = 1;
+
+    /// <summary>Gets or sets a value indicating whether to use shared composers.</summary>
+    public bool UseComposers { get; set; } = true;
+
+    /// <summary>Gets or sets the points per shared composer.</summary>
+    public double ComposerWeight { get; set; } = 1;
+
+    /// <summary>Gets or sets a value indicating whether to use shared actors.</summary>
+    public bool UseActors { get; set; } = true;
+
+    /// <summary>Gets or sets the points per shared actor when both are top-billed.</summary>
+    public double ActorWeight { get; set; } = 1;
+
+    /// <summary>Gets or sets a value indicating whether to use weighting actors by billing (off: every actor counts fully).</summary>
+    public bool UseBillingCurve { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the billing position whose actor counts half as much as the top-billed one
+    /// (0 = every actor counts fully).
+    /// </summary>
+    public int ActorHalfPointBilling { get; set; } = 5;
+
+    /// <summary>Gets or sets a value indicating whether to use shared people in other credited roles.</summary>
+    public bool UseOtherCrew { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the points per shared person in any other credited role (editor, narrator…).
+    /// </summary>
+    public double OtherCrewWeight { get; set; } = 1;
+
+    /// <summary>Gets or sets a value indicating whether to use the people-carried-over bonus.</summary>
+    public bool UseSharedPeople { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the bonus when the people behind one title carry over to the other: the full
+    /// amount when everyone does, a quarter at half (by role importance), needing at least 3
+    /// shared people.
+    /// </summary>
+    public double SharedPeopleWeight { get; set; } = 10;
+
+    /// <summary>Gets or sets a value indicating whether to compare character names.</summary>
+    public bool UseCharacters { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the points when one title has every character of the other (by BM25 over
+    /// character names, weighted by billing), scaling with the share it has.
+    /// </summary>
+    public double CharacterWeight { get; set; } = 10;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to compare descriptions through Meilisearch.
+    /// Without a Meilisearch connection it simply does nothing.
+    /// </summary>
+    public bool UsePlot { get; set; } = true;
+
+    /// <summary>Gets or sets the points for the closest plot match, scaling down with distance.</summary>
+    public double PlotWeight { get; set; } = 40;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to compare tags by meaning through Meilisearch, so
+    /// "heist" matches "bank robbery". Without a Meilisearch connection it simply does nothing.
+    /// </summary>
+    public bool UseSimilarTags { get; set; } = true;
+
+    /// <summary>Gets or sets the points for near-identical tags, scaling down with distance.</summary>
+    public double SimilarTagsWeight { get; set; } = 40;
+
+    /// <summary>
+    /// Gets or sets the older "Tags to leave out" setting. Replaced by <see cref="IgnoredTags"/>,
+    /// and still honoured, so nothing entered there is lost.
+    /// </summary>
+    public string ExcludedEmbeddingTags { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets tags that count for nothing: not in exact tag matching, and not in the
+    /// Meilisearch tags embedding. Comma- or line-separated. Starts with TMDb keywords about how a
+    /// film was made or released (such as "duringcreditsstinger"); add your own, such as "4K".
+    /// </summary>
+    public string IgnoredTags { get; set; } = Plot.TagText.DefaultIgnored;
+
+    /// <summary>Gets or sets a value indicating whether to reuse the Meilisearch plugin's address and key.</summary>
+    public bool PlotUseMeilisearchPlugin { get; set; } = true;
+
+    /// <summary>Gets or sets the Meilisearch address, when not reusing the Meilisearch plugin's.</summary>
+    public string PlotMeilisearchUrl { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the Meilisearch API key, when not reusing the Meilisearch plugin's.</summary>
+    public string PlotMeilisearchApiKey { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the plot index. Kept apart from the Meilisearch plugin's index, which that
+    /// plugin rebuilds from scratch after every library scan.
+    /// </summary>
+    public string PlotIndexName { get; set; } = "jellyfin-similarity-plot";
+
+    /// <summary>Gets or sets the tags index; kept apart from the plot index and the Meilisearch plugin's.</summary>
+    public string TagsIndexName { get; set; } = "jellyfin-similarity-tags";
+
+    /// <summary>Gets or sets the Hugging Face model Meilisearch embeds with.</summary>
+    public string PlotModel { get; set; } = "Alibaba-NLP/gte-modernbert-base";
+
+    /// <summary>Gets or sets a value indicating whether to use shared genres.</summary>
+    public bool UseGenres { get; set; } = true;
+
+    /// <summary>Gets or sets the points per shared genre.</summary>
+    public double GenreWeight { get; set; } = 2;
+
+    /// <summary>Gets or sets a value indicating whether to use shared tags.</summary>
+    public bool UseTags { get; set; } = true;
+
+    /// <summary>Gets or sets the points per shared tag.</summary>
+    public double TagWeight { get; set; } = 4;
+
+    /// <summary>Gets or sets a value indicating whether to use shared studios and networks.</summary>
+    public bool UseStudios { get; set; } = true;
+
+    /// <summary>Gets or sets the points per shared studio or network.</summary>
+    public double StudioWeight { get; set; } = 1;
+
+    /// <summary>Gets or sets a value indicating whether to use the same-collection bonus.</summary>
+    public bool UseCollection { get; set; } = true;
+
+    /// <summary>Gets or sets the points for being in the same TMDb collection.</summary>
+    public double CollectionWeight { get; set; } = 2;
+
+    /// <summary>Gets or sets a value indicating whether to use collections you made yourself.</summary>
+    public bool UseMyCollections { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the points per shared collection you made yourself (collections Jellyfin
+    /// created from TMDb are covered by <see cref="CollectionWeight"/> instead).
+    /// </summary>
+    public double MyCollectionWeight { get; set; } = 2;
+
+    /// <summary>Gets or sets a value indicating whether to use year proximity.</summary>
+    public bool UseYear { get; set; } = true;
+
+    /// <summary>Gets or sets the points for the same production year.</summary>
+    public double YearWeight { get; set; } = 1;
+
+    /// <summary>Gets or sets the year gap at which year points reach zero.</summary>
+    public int YearRange { get; set; } = 30;
+
+    /// <summary>Gets or sets a value indicating whether to use parental-rating proximity.</summary>
+    public bool UseRating { get; set; } = true;
+
+    /// <summary>Gets or sets the points for the same parental rating.</summary>
+    public double RatingWeight { get; set; } = 2;
+
+    /// <summary>
+    /// Gets or sets the rating gap (in age years: PG-13 = 13, R = 17) at which rating points reach zero.
+    /// </summary>
+    public int RatingRange { get; set; } = 3;
+
+    /// <summary>Gets or sets a value indicating whether to use discounting common values.</summary>
+    public bool UseRarity { get; set; } = true;
+
+    /// <summary>Gets or sets how strongly common genres, tags, studios and collections are discounted (0–100); people are exempt.</summary>
+    public int RarityStrengthPercent { get; set; } = 40;
+
+    /// <summary>Gets or sets a value indicating whether genres only one title has lower the score.</summary>
+    public bool UseGenreMismatch { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the percentage of its score a title loses when none of its genres match
+    /// (0–100). Partial mismatches lose proportionally less; rare genres count more.
+    /// </summary>
+    public int GenreMismatchPercent { get; set; } = 40;
+
+    /// <summary>Gets or sets a value indicating whether to use the watched penalty.</summary>
+    public bool UseWatchedPenalty { get; set; } = true;
+
+    /// <summary>Gets or sets the percentage of its score a watched title loses (0–100).</summary>
+    public int WatchedPenaltyPercent { get; set; } = 20;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether items with the same IMDb, TMDb or TVDb id count
+    /// as one title (never shown for each other, shown once in results).
+    /// </summary>
+    public bool MergeDuplicates { get; set; } = true;
+
+    /// <summary>Gets or sets the minimum score to be shown; lower-scoring slots go to the next provider.</summary>
+    public double MinimumScore { get; set; }
+}

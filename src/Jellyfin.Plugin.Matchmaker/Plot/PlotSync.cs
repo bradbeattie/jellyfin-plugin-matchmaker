@@ -1,0 +1,333 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json.Nodes;
+using Jellyfin.Plugin.Matchmaker.Configuration;
+using System.Threading;
+using System.Threading.Tasks;
+
+namespace Jellyfin.Plugin.Matchmaker.Plot;
+
+/// <summary>
+/// One kind of text embedded in its own Meilisearch index: plot (the description) or
+/// tags. Each index holds only titles that have that text, so a title is never embedded as an
+/// empty string (which would make all such titles look alike).
+/// </summary>
+public sealed class EmbeddingChannel
+{
+    /// <summary>
+    /// Descriptions only. Taglines are marketing lines ("In space no one can hear you scream")
+    /// that say more about tone than story, so they're left out.
+    /// </summary>
+    public static readonly EmbeddingChannel Plot = new(
+        "plot",
+        "{{ doc.overview }}",
+        d => !string.IsNullOrWhiteSpace(d.Overview),
+        d => new JsonObject { ["id"] = d.Id, ["type"] = d.Type, ["overview"] = d.Overview },
+        d => d.Overview?.Trim() ?? string.Empty);
+
+    /// <summary>Tags (TMDb keywords and your own), as one comma-separated list.</summary>
+    public static readonly EmbeddingChannel Tags = new(
+        "tags",
+        "{{ doc.tags }}",
+        d => !string.IsNullOrWhiteSpace(d.TagsText),
+        d => new JsonObject { ["id"] = d.Id, ["type"] = d.Type, ["tags"] = d.TagsText },
+        d => d.TagsText?.Trim() ?? string.Empty);
+
+    private readonly Func<PlotDocument, bool> _hasText;
+    private readonly Func<PlotDocument, JsonObject> _toJson;
+    private readonly Func<PlotDocument, string> _text;
+
+    private EmbeddingChannel(string name, string template, Func<PlotDocument, bool> hasText, Func<PlotDocument, JsonObject> toJson, Func<PlotDocument, string> text)
+    {
+        Name = name;
+        Template = template;
+        _hasText = hasText;
+        _toJson = toJson;
+        _text = text;
+    }
+
+    /// <summary>Gets the channel name, also used as the embedder name.</summary>
+    public string Name { get; }
+
+    /// <summary>Gets the Liquid template Meilisearch renders before embedding.</summary>
+    public string Template { get; }
+
+    /// <summary>Whether a title has anything to embed in this channel.</summary>
+    /// <param name="document">The title.</param>
+    /// <returns>True if it does.</returns>
+    public bool HasText(PlotDocument document) => _hasText(document);
+
+    /// <summary>The document as sent to Meilisearch.</summary>
+    /// <param name="document">The title.</param>
+    /// <returns>The JSON.</returns>
+    public JsonObject ToJson(PlotDocument document) => _toJson(document);
+
+    /// <summary>The text this channel embeds, for change detection.</summary>
+    /// <param name="document">The title.</param>
+    /// <returns>The text.</returns>
+    public string Text(PlotDocument document) => _text(document);
+}
+
+/// <summary>
+/// What the plugin last sent to Meilisearch, so a sync only sends what changed and Meilisearch
+/// only re-embeds those titles. Saved as JSON in the plugin's data folder.
+/// </summary>
+public sealed class PlotSyncState
+{
+    /// <summary>Gets or sets the server and index this state belongs to; a different one starts over.</summary>
+    public string Target { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the content hash of every document sent, by id.</summary>
+    public Dictionary<string, string> Documents { get; set; } = new(StringComparer.Ordinal);
+
+    /// <summary>Gets or sets the type ("Movie", "Series") of every document sent, by id.</summary>
+    public Dictionary<string, string> Types { get; set; } = new(StringComparer.Ordinal);
+}
+
+/// <summary>The changes one sync sends.</summary>
+/// <param name="Upsert">New or changed documents.</param>
+/// <param name="Delete">Ids of titles removed, or whose text was cleared.</param>
+public sealed record PlotSyncPlan(IReadOnlyList<PlotDocument> Upsert, IReadOnlyList<string> Delete);
+
+/// <summary>Works out what to send. Pure, so it can be tested without a server.</summary>
+public static class PlotSyncPlanner
+{
+    /// <summary>
+    /// Compares the current titles of one type with what was last sent. Titles without a
+    /// description (or tags, for the tags index) have nothing to embed, so they're left out (and removed if they
+    /// were sent before).
+    /// </summary>
+    /// <param name="state">What was last sent.</param>
+    /// <param name="type">The type being synced; documents of other types are left alone.</param>
+    /// <param name="current">The current titles of that type.</param>
+    /// <param name="channel">What's embedded; plot by default.</param>
+    /// <returns>The plan.</returns>
+    public static PlotSyncPlan Plan(PlotSyncState state, string type, IEnumerable<PlotDocument> current, EmbeddingChannel? channel = null)
+    {
+        channel ??= EmbeddingChannel.Plot;
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(current);
+
+        var upsert = new List<PlotDocument>();
+        var present = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var document in current)
+        {
+            if (!channel.HasText(document) || !present.Add(document.Id))
+            {
+                continue;
+            }
+
+            if (!state.Documents.TryGetValue(document.Id, out var hash) || hash != Hash(document, channel))
+            {
+                upsert.Add(document);
+            }
+        }
+
+        var delete = state.Types
+            .Where(t => t.Value == type && !present.Contains(t.Key))
+            .Select(t => t.Key)
+            .ToList();
+
+        return new PlotSyncPlan(upsert, delete);
+    }
+
+    /// <summary>Records a plan as sent.</summary>
+    /// <param name="state">The state to update.</param>
+    /// <param name="plan">The plan that was sent.</param>
+    /// <param name="channel">What's embedded; plot by default.</param>
+    public static void Apply(PlotSyncState state, PlotSyncPlan plan, EmbeddingChannel? channel = null)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(plan);
+
+        foreach (var document in plan.Upsert)
+        {
+            state.Documents[document.Id] = Hash(document, channel);
+            state.Types[document.Id] = document.Type;
+        }
+
+        foreach (var id in plan.Delete)
+        {
+            state.Documents.Remove(id);
+            state.Types.Remove(id);
+        }
+    }
+
+    /// <summary>A short fingerprint of what gets embedded.</summary>
+    /// <param name="document">The document.</param>
+    /// <param name="channel">What's embedded; plot by default.</param>
+    /// <returns>The hash.</returns>
+    public static string Hash(PlotDocument document, EmbeddingChannel? channel = null)
+    {
+        ArgumentNullException.ThrowIfNull(document);
+        var text = document.Type + "\u001f" + (channel ?? EmbeddingChannel.Plot).Text(document);
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(text)), 0, 12);
+    }
+}
+
+/// <summary>The sync sequence, independent of Jellyfin so it can be tested against a fake server.</summary>
+public static class PlotSyncRunner
+{
+    /// <summary>
+    /// Creates the index and embedder if needed, then sends only new, changed and removed titles
+    /// of one type, and records them in <paramref name="state"/>.
+    /// </summary>
+    /// <param name="client">The Meilisearch client.</param>
+    /// <param name="state">What was last sent; updated in place (or replaced, for a new index).</param>
+    /// <param name="target">The server and index, to detect a different one.</param>
+    /// <param name="model">The Hugging Face model.</param>
+    /// <param name="type">"Movie" or "Series".</param>
+    /// <param name="documents">The current titles of that type.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <param name="channel">What's embedded; plot by default.</param>
+    /// <returns>The plan sent, whether the settings changed, and the state to save.</returns>
+    public static async Task<(PlotSyncPlan Plan, bool SettingsChanged, PlotSyncState State)> RunAsync(
+        MeiliClient client,
+        PlotSyncState state,
+        string target,
+        string model,
+        string type,
+        IEnumerable<PlotDocument> documents,
+        CancellationToken cancellationToken,
+        EmbeddingChannel? channel = null)
+    {
+        channel ??= EmbeddingChannel.Plot;
+        ArgumentNullException.ThrowIfNull(client);
+        ArgumentNullException.ThrowIfNull(state);
+
+        if (state.Target != target)
+        {
+            state = new PlotSyncState { Target = target };
+        }
+
+        if (await client.EnsureIndexAsync(cancellationToken).ConfigureAwait(false))
+        {
+            // A new (or deleted and recreated) index has none of the documents.
+            state = new PlotSyncState { Target = target };
+        }
+
+        var settingsChanged = await client.EnsureSettingsAsync(model, cancellationToken, channel).ConfigureAwait(false);
+        var plan = PlotSyncPlanner.Plan(state, type, documents, channel);
+        await client.UpsertAsync(plan.Upsert, cancellationToken, channel).ConfigureAwait(false);
+        await client.DeleteAsync(plan.Delete, cancellationToken).ConfigureAwait(false);
+        PlotSyncPlanner.Apply(state, plan, channel);
+        return (plan, settingsChanged, state);
+    }
+}
+
+/// <summary>Turns Meilisearch's similarity scores into plot shares.</summary>
+public static class PlotScores
+{
+    /// <summary>How many neighbours to ask for.</summary>
+    public const int Neighbours = 100;
+
+    /// <summary>
+    /// Meilisearch's similarity scores bunch together (almost any two film descriptions look
+    /// fairly alike), so they're rescaled against the neighbourhood: the median of the nearest
+    /// <see cref="Neighbours"/> becomes 0 and a perfect match 1. Only the closer half of the
+    /// neighbours earns anything, and the closest earn the most. The scale adapts to the
+    /// model and the library, so there's nothing to tune.
+    /// </summary>
+    /// <param name="hits">The neighbours.</param>
+    /// <returns>Each neighbour's share, 0 to 1, for those above the median.</returns>
+    public static Dictionary<string, double> Rescale(IReadOnlyList<SimilarHit> hits)
+    {
+        ArgumentNullException.ThrowIfNull(hits);
+
+        var result = new Dictionary<string, double>(StringComparer.Ordinal);
+        if (hits.Count == 0)
+        {
+            return result;
+        }
+
+        var sorted = hits.Select(h => h.Score).Order().ToList();
+        var floor = sorted[(sorted.Count - 1) / 2];
+        if (floor >= 1)
+        {
+            return result;
+        }
+
+        foreach (var hit in hits)
+        {
+            var share = (hit.Score - floor) / (1 - floor);
+            if (share > 0)
+            {
+                result[hit.Id] = Math.Min(1, share);
+            }
+        }
+
+        return result;
+    }
+}
+
+/// <summary>
+/// The "Tags to ignore" list, and the text the tags channel embeds. Ignored tags count for
+/// nothing anywhere: not in exact tag matching, and not in the tags embedding.
+/// </summary>
+public static class TagText
+{
+    /// <summary>
+    /// The default list: TMDb keywords that describe how a film was made or released rather than
+    /// what it's about. Shared, they'd link unrelated films (every film in a big franchise has a stinger).
+    /// </summary>
+    public const string DefaultIgnored =
+        "duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, "
+        + "woman director, female director, independent film, short film, "
+        + "based on novel or book, based on novel, based on book, based on comic, based on play or musical, "
+        + "based on short story, based on video game, based on tv series, based on manga, "
+        + "sequel, prequel, remake, reboot, spin off, 3d, imax";
+
+    /// <summary>
+    /// The ignored tags from the settings: the "Tags to ignore" list plus anything still in the
+    /// older "Tags to leave out" setting.
+    /// </summary>
+    /// <param name="config">The settings.</param>
+    /// <returns>The tags, case-insensitive.</returns>
+    public static IReadOnlySet<string> Ignored(PluginConfiguration? config)
+    {
+        var ignored = new HashSet<string>(Parse(config?.IgnoredTags ?? DefaultIgnored), StringComparer.OrdinalIgnoreCase);
+        ignored.UnionWith(Parse(config?.ExcludedEmbeddingTags));
+        return ignored;
+    }
+
+    /// <summary>
+    /// Joins a title's tags into one comma-separated list, leaving out ignored tags, duplicates
+    /// and blanks. Order is kept, since TMDb lists the most relevant keywords first.
+    /// </summary>
+    /// <param name="tags">The title's tags.</param>
+    /// <param name="ignored">Tags to leave out (case-insensitive).</param>
+    /// <returns>The text, or null when nothing is left.</returns>
+    public static string? Build(IEnumerable<string>? tags, IReadOnlySet<string>? ignored = null)
+    {
+        if (tags is null)
+        {
+            return null;
+        }
+
+        var kept = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var raw in tags)
+        {
+            var tag = raw?.Trim();
+            if (string.IsNullOrEmpty(tag) || ignored?.Contains(tag) == true || !seen.Add(tag))
+            {
+                continue;
+            }
+
+            kept.Add(tag);
+        }
+
+        return kept.Count == 0 ? null : string.Join(", ", kept);
+    }
+
+    /// <summary>Parses a tag list: separated by commas or new lines.</summary>
+    /// <param name="setting">The setting.</param>
+    /// <returns>The tags, case-insensitive.</returns>
+    public static IReadOnlySet<string> Parse(string? setting)
+        => (setting ?? string.Empty)
+            .Split([',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+}

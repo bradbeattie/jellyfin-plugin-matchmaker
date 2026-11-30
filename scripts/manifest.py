@@ -1,0 +1,66 @@
+#!/usr/bin/env python3
+"""Write a Jellyfin plugin repository manifest covering every published GitHub release.
+
+Usage: manifest.py BUILD_JSON RELEASES_JSON > manifest.json
+
+BUILD_JSON is build.yaml converted to JSON (plugin name, guid, targetAbi, ...).
+RELEASES_JSON is the output of `gh api repos/OWNER/REPO/releases --paginate --slurp`.
+Each release needs a matchmaker_<a.b.c.0>.zip asset and its .md5 asset.
+"""
+import json
+import re
+import sys
+import urllib.request
+
+ZIP = re.compile(r"^matchmaker_(\d+\.\d+\.\d+\.\d+)\.zip$")
+
+
+def flatten(pages):
+    # --slurp wraps each page in an outer list; accept a flat list too.
+    if pages and isinstance(pages[0], list):
+        return [r for page in pages for r in page]
+    return pages
+
+
+def main(build_path, releases_path):
+    with open(build_path) as f:
+        meta = json.load(f)
+    with open(releases_path) as f:
+        releases = flatten(json.load(f))
+
+    versions = []
+    for release in releases:
+        if release.get("draft") or release.get("prerelease"):
+            continue
+        assets = {a["name"]: a["browser_download_url"] for a in release.get("assets", [])}
+        for name, url in assets.items():
+            match = ZIP.match(name)
+            if not match or name + ".md5" not in assets:
+                continue
+            with urllib.request.urlopen(assets[name + ".md5"]) as resp:
+                checksum = resp.read().decode().split()[0]
+            versions.append({
+                "version": match.group(1),
+                "changelog": (release.get("body") or "").strip(),
+                "targetAbi": meta["targetAbi"],
+                "sourceUrl": url,
+                "checksum": checksum,
+                "timestamp": release["published_at"],
+            })
+
+    versions.sort(key=lambda v: tuple(int(p) for p in v["version"].split(".")), reverse=True)
+    manifest = [{
+        "guid": meta["guid"],
+        "name": meta["name"],
+        "overview": meta["overview"],
+        "description": meta["description"].strip(),
+        "owner": meta["owner"],
+        "category": meta["category"],
+        "versions": versions,
+    }]
+    json.dump(manifest, sys.stdout, indent=2)
+    sys.stdout.write("\n")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1], sys.argv[2])

@@ -1,0 +1,136 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Jellyfin.Plugin.Matchmaker.Configuration;
+
+namespace Jellyfin.Plugin.Matchmaker.Scoring;
+
+/// <summary>
+/// Scoring parameters, already range-checked.
+/// </summary>
+public sealed class SimilarityWeights
+{
+    /// <summary>The fewest shared people that earn the shared-people bonus.</summary>
+    public const int MinSharedPeople = 3;
+
+    /// <summary>Gets the points per shared value, by dimension.</summary>
+    public Dictionary<Dimension, double> PerMatch { get; } = [];
+
+    /// <summary>Gets or sets the points for the same year; falls to zero at <see cref="YearRange"/> years apart.</summary>
+    public double Year { get; set; }
+
+    /// <summary>Gets or sets the year difference at which year points reach zero.</summary>
+    public int YearRange { get; set; } = 10;
+
+    /// <summary>
+    /// Gets or sets the points for the same parental rating; falls to zero at
+    /// <see cref="RatingRange"/> rating years apart.
+    /// </summary>
+    public double Rating { get; set; }
+
+    /// <summary>
+    /// Gets or sets the rating gap, in Jellyfin's age scores (PG-13 = 13, R = 17), at which rating
+    /// points reach zero.
+    /// </summary>
+    public int RatingRange { get; set; } = 10;
+
+    /// <summary>
+    /// Gets or sets how strongly common values are discounted, from 0 (no discount) to 1 (a value
+    /// every title has is worth nothing).
+    /// </summary>
+    public double RarityStrength { get; set; }
+
+    /// <summary>
+    /// Gets or sets the billing position that counts half. Top billing counts fully, and later
+    /// billings count steadily less without ever reaching zero. 0 counts every actor fully.
+    /// </summary>
+    public int ActorHalfPointBilling { get; set; }
+
+    /// <summary>
+    /// Gets or sets the points when everyone credited on one title is also credited on the other.
+    /// People are weighted by role importance (the per-role weights, with actors scaled by
+    /// billing). Scales with the square of the shared fraction, and needs at least
+    /// <see cref="MinSharedPeople"/> shared people.
+    /// </summary>
+    public double SharedPeople { get; set; }
+
+    /// <summary>
+    /// Gets or sets the points when one title has every character of the other, scaling with the
+    /// share it has (BM25 over character names; see <see cref="CharacterIndex"/>).
+    /// </summary>
+    public double Characters { get; set; }
+
+    /// <summary>Gets or sets tags that count for nothing (lower case).</summary>
+    public IReadOnlySet<string> IgnoredTags { get; set; } = new HashSet<string>();
+
+    /// <summary>Gets or sets the points for the closest plot match (from Meilisearch).</summary>
+    public double Plot { get; set; }
+
+    /// <summary>Gets or sets the points for the closest tags match by meaning (from Meilisearch).</summary>
+    public double SimilarTags { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether items with the same IMDb, TMDb or TVDb id count as one title.
+    /// </summary>
+    public bool MergeDuplicates { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the fraction of the score a title loses when none of its genres match
+    /// (0.5 = half); partial mismatches lose proportionally less.
+    /// </summary>
+    public double GenreMismatch { get; set; }
+
+    /// <summary>Gets or sets the fraction of the score a watched title loses (0.5 = half).</summary>
+    public double WatchedPenalty { get; set; }
+
+    /// <summary>Gets or sets the minimum final score for a title to be returned.</summary>
+    public double MinimumScore { get; set; }
+
+    /// <summary>Gets the points for one shared value of a dimension.</summary>
+    /// <param name="dimension">The dimension.</param>
+    /// <returns>The points.</returns>
+    public double For(Dimension dimension) => PerMatch.TryGetValue(dimension, out var w) ? w : 0;
+
+    /// <summary>Converts the saved configuration, clamping out-of-range values.</summary>
+    /// <param name="c">The configuration.</param>
+    /// <returns>The weights.</returns>
+    public static SimilarityWeights FromConfiguration(PluginConfiguration c)
+    {
+        ArgumentNullException.ThrowIfNull(c);
+
+        var w = new SimilarityWeights
+        {
+            Year = c.UseYear ? NonNegative(c.YearWeight) : 0,
+            YearRange = Math.Max(1, c.YearRange),
+            Rating = c.UseRating ? NonNegative(c.RatingWeight) : 0,
+            RatingRange = Math.Max(1, c.RatingRange),
+            SharedPeople = c.UseSharedPeople ? NonNegative(c.SharedPeopleWeight) : 0,
+            Characters = c.UseCharacters ? NonNegative(c.CharacterWeight) : 0,
+            Plot = c.UsePlot ? NonNegative(c.PlotWeight) : 0,
+            SimilarTags = c.UseSimilarTags ? NonNegative(c.SimilarTagsWeight) : 0,
+            RarityStrength = c.UseRarity ? Math.Clamp(c.RarityStrengthPercent, 0, 100) / 100.0 : 0,
+            ActorHalfPointBilling = !c.UseBillingCurve || c.ActorHalfPointBilling <= 0 ? 0 : Math.Max(2, c.ActorHalfPointBilling),
+            GenreMismatch = c.UseGenreMismatch ? Math.Clamp(c.GenreMismatchPercent, 0, 100) / 100.0 : 0,
+            WatchedPenalty = c.UseWatchedPenalty ? Math.Clamp(c.WatchedPenaltyPercent, 0, 100) / 100.0 : 0,
+            MinimumScore = NonNegative(c.MinimumScore),
+            MergeDuplicates = c.MergeDuplicates,
+            IgnoredTags = Jellyfin.Plugin.Matchmaker.Plot.TagText.Ignored(c).Select(t => t.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal)
+        };
+
+        w.PerMatch[Dimension.Genre] = c.UseGenres ? NonNegative(c.GenreWeight) : 0;
+        w.PerMatch[Dimension.Tag] = c.UseTags ? NonNegative(c.TagWeight) : 0;
+        w.PerMatch[Dimension.Studio] = c.UseStudios ? NonNegative(c.StudioWeight) : 0;
+        w.PerMatch[Dimension.Collection] = c.UseCollection ? NonNegative(c.CollectionWeight) : 0;
+        w.PerMatch[Dimension.MyCollection] = c.UseMyCollections ? NonNegative(c.MyCollectionWeight) : 0;
+        w.PerMatch[Dimension.Director] = c.UseDirectors ? NonNegative(c.DirectorWeight) : 0;
+        w.PerMatch[Dimension.Writer] = c.UseWriters ? NonNegative(c.WriterWeight) : 0;
+        w.PerMatch[Dimension.Producer] = c.UseProducers ? NonNegative(c.ProducerWeight) : 0;
+        w.PerMatch[Dimension.Composer] = c.UseComposers ? NonNegative(c.ComposerWeight) : 0;
+        w.PerMatch[Dimension.Creator] = c.UseCreators ? NonNegative(c.CreatorWeight) : 0;
+        w.PerMatch[Dimension.Actor] = c.UseActors ? NonNegative(c.ActorWeight) : 0;
+        w.PerMatch[Dimension.OtherCrew] = c.UseOtherCrew ? NonNegative(c.OtherCrewWeight) : 0;
+        return w;
+    }
+
+    private static double NonNegative(double value) => double.IsFinite(value) ? Math.Max(0, value) : 0;
+}

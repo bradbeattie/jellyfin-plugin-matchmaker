@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <title>Matchmaker</title>
+</head>
+<body>
+    <div id="MatchmakerConfigPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-button,emby-input,emby-checkbox">
+        <div data-role="content">
+            <div class="content-primary">
+                <!-- Sizing is inline on purpose: the emby-* stylesheets aren't always loaded for plugin pages. -->
+                <style>
+                    #MatchmakerConfigPage .ws-grid { display: grid; grid-template-columns: minmax(12em, 18em) 7em 1fr; gap: 0.5em 1em; align-items: center; margin-bottom: 1.5em; }
+                    #MatchmakerConfigPage .ws-grid input[type=number] { width: 100%; box-sizing: border-box; padding: 0.35em 0.5em; font-size: 1em; }
+                    #MatchmakerConfigPage .ws-wide { display: grid; grid-template-columns: minmax(12em, 18em) 1fr; gap: 0.5em 1em; align-items: center; margin-bottom: 1em; }
+                    #MatchmakerConfigPage .ws-wide input[type=text], #MatchmakerConfigPage .ws-wide input[type=password] { width: 100%; max-width: 32em; box-sizing: border-box; padding: 0.35em 0.5em; font-size: 1em; }
+                    #MatchmakerConfigPage label.ws-check { display: flex; align-items: center; gap: 0.5em; text-align: left; }
+                    #MatchmakerConfigPage label.ws-check input[type=checkbox] { flex: 0 0 auto; width: 1.15em; height: 1.15em; margin: 0; position: static; opacity: 1; display: inline-block; }
+                    #MatchmakerConfigPage .ws-status { padding: 0.5em 0.8em; border-left: 3px solid rgba(128,128,128,0.5); margin: 0.6em 0; white-space: pre-line; font-size: 0.95em; }
+                    #MatchmakerConfigPage .ws-hint { opacity: 0.7; font-size: 0.9em; }
+                    #MatchmakerConfigPage h3 { margin: 1.2em 0 0.6em; }
+                    #MatchmakerConfigPage .ws-tabs { display: flex; gap: 0.25em; flex-wrap: wrap; border-bottom: 1px solid rgba(128,128,128,0.35); margin: 1.5em 0 0.5em; }
+                    #MatchmakerConfigPage .ws-tab { background: none; border: none; border-bottom: 3px solid transparent; color: inherit; font: inherit; font-size: 1.05em; padding: 0.6em 1.1em; margin-bottom: -1px; cursor: pointer; opacity: 0.7; }
+                    #MatchmakerConfigPage .ws-tab:hover { opacity: 1; background: rgba(128,128,128,0.12); }
+                    #MatchmakerConfigPage .ws-tab[aria-selected=true] { opacity: 1; font-weight: 600; border-bottom-color: #00a4dc; }
+                    #MatchmakerConfigPage .ws-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
+                    #MatchmakerConfigPage [hidden] { display: none !important; }
+                    #MatchmakerConfigPage .ws-result { margin: 0.6em 0; padding: 0.5em 0.8em; border-left: 3px solid rgba(128,128,128,0.5); }
+                    #MatchmakerConfigPage .ws-result ul { margin: 0.3em 0 0; padding-left: 1.2em; font-size: 0.9em; }
+                    #MatchmakerConfigPage .ws-result li.ws-major { font-weight: 600; }
+                    #MatchmakerConfigPage .ws-result li.ws-minor, #MatchmakerConfigPage ol li.ws-minor { opacity: 0.6; }
+                    #MatchmakerConfigPage .ws-result li.ws-set { font-weight: 600; color: #00a4dc; list-style: square; }
+                    #MatchmakerConfigPage .ws-result.ws-in-set { border-left-color: #00a4dc; }
+                    #MatchmakerConfigPage .ws-result li.ws-negative { font-weight: 600; color: #ef7a6e; }
+                </style>
+                <div class="verticalSection">
+                    <h2 class="sectionTitle">Matchmaker</h2>
+                    <p>
+                        Fills <em>More Like This</em> with the titles you've put in a set with this one first, in the order you listed them.
+                        The rest are scored on shared cast and crew, characters, plot and tags, genres, studios and collections,
+                        with points for a nearby year and a similar parental rating.
+                        Values that many titles share count for less, and titles you've watched lose part of their score.
+                    </p>
+                    <p>
+                        One-time setup: in <strong>Dashboard → Libraries</strong>, open each movie and TV library's options and,
+                        under the similar item providers, move <strong>Matchmaker</strong> to the top.
+                        The tick box makes no difference for this provider: Jellyfin always runs local providers, and only the order counts.
+                    </p>
+                </div>
+
+                <div class="ws-tabs" role="tablist" aria-label="Settings sections">
+                    <button type="button" class="ws-tab" role="tab" id="wsTab-sets" aria-controls="wsPanel-sets" data-tab="sets">Sets</button>
+                    <button type="button" class="ws-tab" role="tab" id="wsTab-scoring" aria-controls="wsPanel-scoring" data-tab="scoring">Scoring</button>
+                    <button type="button" class="ws-tab" role="tab" id="wsTab-meilisearch" aria-controls="wsPanel-meilisearch" data-tab="meilisearch">Meilisearch</button>
+                    <button type="button" class="ws-tab" role="tab" id="wsTab-preview" aria-controls="wsPanel-preview" data-tab="preview">Preview</button>
+                </div>
+                <form id="MatchmakerConfigForm">
+                    <div class="ws-panel" role="tabpanel" id="wsPanel-sets" aria-labelledby="wsTab-sets" hidden>
+                        <h3>Sets</h3>
+                        <p class="ws-hint" style="margin-top: -0.3em;">Titles you group here always lead each other's <em>More Like This</em>, in the order you list them, ahead of every scored title. They show even when watched or below the minimum score, but still only to users who can see them.</p>
+                        <div style="margin-bottom: 1em;">
+                            <label class="ws-check"><input type="checkbox" id="wsUseSets"> Put sets first</label>
+                        </div>
+                        <!-- Sizing is inline on purpose: the emby-textarea stylesheet isn't always loaded for plugin pages. -->
+                        <textarea id="wsSets" rows="24" spellcheck="false" aria-label="Sets (YAML)"
+                            style="display: block; width: 100%; box-sizing: border-box; min-height: 20em; resize: vertical; padding: 0.5em 0.6em;
+                                   font-family: monospace; font-size: 0.95em; white-space: pre; overflow-x: auto; tab-size: 2;"></textarea>
+                        <div id="wsSetsSummary" class="ws-status ws-hint"></div>
+                        <div class="ws-hint">
+                            Each set is a unique name followed by a list of ids that all relate to each other:
+                            <code>Same story, told twice: [tt1111111, tt2222222]</code>.
+                            A nested list relates to the rest of the set but not within itself:
+                            <code>Name: [A, [B, C]]</code> relates A–B and A–C, but not B–C.
+                            Sets can also span several lines, one <code>- id  # title</code> per line.
+                            Ids are <code>tt…</code> (IMDb, movies and series), <code>"tmdb:…"</code> (TMDb movie) or <code>"tvdb:…"</code> (TVDb series);
+                            quote the last two inside <code>[ ]</code>. A title in several sets shows everything they relate it to.
+                            The Tab key inserts two spaces. Text that can't be read isn't saved.
+                        </div>
+                    </div>
+
+                    <div class="ws-panel" role="tabpanel" id="wsPanel-scoring" aria-labelledby="wsTab-scoring" hidden>
+                        <h3>Use for</h3>
+                        <div style="margin-bottom: 1.5em;">
+                            <label class="ws-check" style="margin-bottom: 0.4em;"><input type="checkbox" id="wsEnableMovies"> Movies</label>
+                            <label class="ws-check" style="margin-bottom: 0.4em;"><input type="checkbox" id="wsEnableSeries"> Series</label>
+                            <div class="ws-hint">When a type is off, Matchmaker, sets included, leaves its slots to the next provider in the library's order.</div>
+                        </div>
+
+                        <h3>People (points per person both titles share)</h3>
+                        <p class="ws-hint" style="margin-top: -0.3em;">Unticking a role also leaves it out of the "people carried over" bonus below.</p>
+                        <div class="ws-grid">
+                            <label class="ws-check"><input type="checkbox" id="wsUseDirectors"> Director</label><input type="number" step="any" min="0" id="wsDirectorWeight"><span></span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseWriters"> Writer</label><input type="number" step="any" min="0" id="wsWriterWeight"><span></span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseCreators"> Series creator</label><input type="number" step="any" min="0" id="wsCreatorWeight"><span></span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseProducers"> Producer</label><input type="number" step="any" min="0" id="wsProducerWeight"><span class="ws-hint">TMDb lists several per film, so keep this low.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseComposers"> Composer</label><input type="number" step="any" min="0" id="wsComposerWeight"><span class="ws-hint">TMDb doesn't supply composers; they come from NFO files.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseOtherCrew"> Other crew</label><input type="number" step="any" min="0" id="wsOtherCrewWeight"><span class="ws-hint">Any other credited role, such as editor or narrator. These come from NFO files.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseActors"> Actor</label><input type="number" step="any" min="0" id="wsActorWeight"><span class="ws-hint">Full points when both are top-billed.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseBillingCurve"> Weight actors by billing</label><input type="number" step="1" min="0" id="wsActorHalfPointBilling"><span class="ws-hint">The billing that counts half. At 5, the 2nd-billed actor counts 80%, the 5th half, the 15th about a fifth. Applies in both titles. Off: every actor counts fully.</span>
+                        </div>
+
+                        <h3>Carried over</h3>
+                        <div class="ws-grid">
+                            <label class="ws-check"><input type="checkbox" id="wsUseSharedPeople"> People carried over</label><input type="number" step="any" min="0" id="wsSharedPeopleWeight"><span class="ws-hint">Bonus for how much of the smaller title's team (cast and crew, weighted by the role points above) also worked on the other. Everyone: full points; half: a quarter. Needs 3 shared people.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseCharacters"> Characters</label><input type="number" step="any" min="0" id="wsCharacterWeight"><span class="ws-hint">Matches character names, so two films about the same detective score even with different casts. Rare names (the detective's, their rival's) count; generic ones (Bartender, Police Officer) hardly do. Lead characters count more. Points scale with the share of characters the other title has.</span>
+                        </div>
+
+                        <h3>Metadata (points per shared value)</h3>
+                        <div class="ws-grid">
+                            <label class="ws-check"><input type="checkbox" id="wsUseGenres"> Genre</label><input type="number" step="any" min="0" id="wsGenreWeight"><span></span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseTags"> Tag</label><input type="number" step="any" min="0" id="wsTagWeight"><span class="ws-hint">TMDb keywords, plus your own tags.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseStudios"> Studio or network</label><input type="number" step="any" min="0" id="wsStudioWeight"><span></span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseCollection"> Same TMDb collection</label><input type="number" step="any" min="0" id="wsCollectionWeight"><span class="ws-hint">The franchise TMDb assigns (every film in one series, say).</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseMyCollections"> Same collection of yours</label><input type="number" step="any" min="0" id="wsMyCollectionWeight"><span class="ws-hint">Per shared collection you made in Jellyfin ("Christmas", "Heist films"). Big collections count less. Collections Jellyfin made from TMDb are left to the setting above, so they don't count twice.</span>
+                        </div>
+
+                        <div style="margin: -0.5em 0 1.5em;">
+                            <label for="wsIgnoredTags" style="display: block; margin-bottom: 0.3em;">Tags to ignore</label>
+                            <textarea id="wsIgnoredTags" rows="4" style="width: 100%; box-sizing: border-box; padding: 0.45em 0.6em; font-size: 0.95em; font-family: inherit;"></textarea>
+                            <div class="ws-hint">Separated by commas or new lines; capitals don't matter. These count for nothing: not as shared tags, and not in Meilisearch tag similarity. The starting list holds TMDb keywords about how a film was made or released rather than what it's about; add your own tags that say nothing about the film, such as "4K". "Reset Scoring to defaults" restores the starting list.</div>
+                        </div>
+
+                        <h3>Year and rating</h3>
+                        <p class="ws-hint" style="margin-top: -0.3em;">These only add to titles that already share something else.</p>
+                        <div class="ws-grid">
+                            <label class="ws-check"><input type="checkbox" id="wsUseYear"> Same year</label><input type="number" step="any" min="0" id="wsYearWeight"><span></span>
+                            <label for="wsYearRange">Years until zero</label><input type="number" step="1" min="1" id="wsYearRange"><span class="ws-hint">Year points shrink evenly to nothing at this gap.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseRating"> Similar parental rating</label><input type="number" step="any" min="0" id="wsRatingWeight"><span class="ws-hint">Ratings are compared as ages (G = 0, PG-13 = 13, R = 17). Nothing when either is unrated.</span>
+                            <label for="wsRatingRange">Rating years until zero</label><input type="number" step="1" min="1" id="wsRatingRange"><span class="ws-hint">Rating points shrink evenly to nothing at this gap. At 10, a 7+ film keeps 90% against an 8+ one, PG-13 vs R keeps 60%, and 7+ vs 18+ gets nothing.</span>
+                        </div>
+
+                        <h3>Adjustments</h3>
+                        <div class="ws-grid">
+                            <label class="ws-check"><input type="checkbox" id="wsUseRarity"> Discount common values (%)</label><input type="number" step="1" min="0" max="100" id="wsRarityStrengthPercent"><span class="ws-hint">How much less a genre, tag, studio or collection counts when many titles share it. At 100%, a genre half your library has is worth only a small fraction of a rare one. Shared people always earn their full weight. The <a href="#" data-goto-tab="preview" style="color: inherit;">preview</a> shows each discount.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseGenreMismatch"> Different genres penalty (%)</label><input type="number" step="1" min="0" max="100" id="wsGenreMismatchPercent"><span class="ws-hint">How much of its score a title loses when none of its genres match. Partly different genres lose proportionally less, and distinctive genres count more: Family against Horror costs far more than one film lacking "Drama". No penalty when either title has no genres.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseWatchedPenalty"> Watched penalty (%)</label><input type="number" step="1" min="0" max="100" id="wsWatchedPenaltyPercent"><span class="ws-hint">How much of its score a watched title loses. A series counts as watched once every episode is. Titles in a set with the viewed one always show.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsMergeDuplicates"> Treat copies as one title</label><span></span><span class="ws-hint">Items with the same IMDb, TMDb or TVDb id (the same film in two libraries) never show for each other, show once in results, and watching one counts for all.</span>
+                            <label for="wsMinimumScore">Minimum score</label><input type="number" step="any" min="0" id="wsMinimumScore"><span class="ws-hint">Titles below this are left for the next provider (set members always show). Use the <a href="#" data-goto-tab="preview" style="color: inherit;">preview</a> to pick a value.</span>
+                        </div>
+                    </div>
+
+                    <div class="ws-panel" role="tabpanel" id="wsPanel-meilisearch" aria-labelledby="wsTab-meilisearch" hidden>
+                        <h3>Plot and tags by meaning</h3>
+                        <p class="ws-hint" style="margin-top: -0.3em;">Compares descriptions and tags by meaning, so a heist matches a robbery and the tag "bank robbery" matches "heist". Meilisearch does the work: the plugin keeps two small indexes there, one of descriptions and one of tags, and Meilisearch embeds them with a Hugging Face model running on your server. Only titles whose text changes are re-embedded. Without a Meilisearch connection, these two simply do nothing.</p>
+                        <div class="ws-grid">
+                            <label class="ws-check"><input type="checkbox" id="wsUsePlot"> Similar plot</label><input type="number" step="any" min="0" id="wsPlotWeight"><span class="ws-hint">Points for a near-identical description, scaling down with distance. Only the closer half of each film's 100 most similar descriptions earn anything.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseSimilarTags"> Similar tags</label><input type="number" step="any" min="0" id="wsSimilarTagsWeight"><span class="ws-hint">The same for tags compared by meaning. Tags shared exactly already score under Metadata on the Scoring tab; this mainly catches different words for the same idea.</span>
+                        </div>
+                        <h3>Connection</h3>
+                        <div class="ws-wide">
+                            <label class="ws-check"><input type="checkbox" id="wsPlotUseMeilisearchPlugin"> Use the Meilisearch plugin's connection</label><span class="ws-hint">Reads the address and API key from the Meilisearch plugin's settings, so there's nothing to enter twice.</span>
+                            <label for="wsPlotMeilisearchUrl">Meilisearch address</label><input type="text" id="wsPlotMeilisearchUrl" placeholder="http://meilisearch:7700">
+                            <label for="wsPlotMeilisearchApiKey">API key</label><input type="password" id="wsPlotMeilisearchApiKey" autocomplete="off">
+                            <label for="wsPlotIndexName">Plot index</label><input type="text" id="wsPlotIndexName">
+                            <label for="wsTagsIndexName">Tags index</label><input type="text" id="wsTagsIndexName">
+                            <label for="wsPlotModel">Hugging Face model</label><input type="text" id="wsPlotModel">
+                        </div>
+                        <p class="ws-hint" style="margin-top: -0.5em;">Tags on the "Tags to ignore" list (Scoring tab) are left out of the tags index too. Keep the two indexes separate from each other and from the Meilisearch plugin's own index: that plugin rebuilds its index from scratch after every library scan, which would throw the embeddings away. Changing the model re-embeds everything. The default, gte-modernbert-base, needs Meilisearch v1.26 or later. bge-small-en-v1.5 is lighter and faster on modest hardware; paraphrase-multilingual-MiniLM-L12-v2 suits languages other than English.</p>
+                        <h3>Indexes</h3>
+                        <div style="display: flex; gap: 1em; flex-wrap: wrap; margin-bottom: 0.4em;">
+                            <button is="emby-button" type="button" id="wsPlotCheck" class="raised emby-button" style="flex: 0 1 12em;"><span>Check connection</span></button>
+                            <button is="emby-button" type="button" id="wsPlotSync" class="raised emby-button" style="flex: 0 1 12em;"><span>Sync now</span></button>
+                        </div>
+                        <div id="wsPlotStatus" class="ws-status ws-hint">Save with "Similar plot" ticked, then use Sync now. The first sync also makes Meilisearch download the model, which takes a few minutes; embedding a large library on modest hardware takes longer. Titles are sent again automatically whenever the plugin rebuilds its index after library changes.</div>
+
+                    </div>
+
+                    <div id="wsSaveRow" style="display: flex; gap: 1em; flex-wrap: wrap; margin-top: 1.5em;">
+                        <button is="emby-button" type="submit" class="raised button-submit emby-button" style="flex: 1 1 12em;">
+                            <span>Save</span>
+                        </button>
+                        <button is="emby-button" type="button" id="wsReset" class="raised emby-button" style="flex: 0 1 16em;">
+                            <span id="wsResetLabel">Reset Scoring to defaults</span>
+                        </button>
+                    </div>
+                </form>
+
+                <div class="ws-panel" role="tabpanel" id="wsPanel-preview" aria-labelledby="wsTab-preview" hidden>
+                    <p class="ws-hint">Uses the values on the other tabs, even unsaved ones (sets included), with your own library access and watched history. Titles in a set with this one come first and are marked in blue. Enter a second title to see just that pair's score and why. The web client's details page asks for 12 titles; other apps may ask for more, so set "Show" to match. On the title's page, any provider above Matchmaker comes first, and Local Genre/Tag fills any slots Matchmaker leaves empty.</p>
+                    <form id="wsPreviewForm" style="display: flex; gap: 1em; flex-wrap: wrap; align-items: center;">
+                        <input type="text" id="wsPreviewTitle" placeholder="Title, details-page link or item id"
+                            style="flex: 1 1 20em; box-sizing: border-box; padding: 0.45em 0.6em; font-size: 1em;">
+                        <input type="text" id="wsPreviewCompare" placeholder="Compare with… (optional second title)"
+                            style="flex: 1 1 16em; box-sizing: border-box; padding: 0.45em 0.6em; font-size: 1em;">
+                        <label style="flex: 0 0 auto;">Show <input type="number" id="wsPreviewLimit" min="1" max="100" step="1" value="15" style="width: 4.5em; box-sizing: border-box; padding: 0.45em 0.4em; font-size: 1em;"></label>
+                        <button is="emby-button" type="submit" class="raised emby-button" style="flex: 0 0 auto;"><span>Preview</span></button>
+                    </form>
+                    <div id="wsPreviewOutput" style="margin-top: 1em;"></div>
+                </div>
+            </div>
+        </div>
+        <script type="text/javascript">
+            (function () {
+                var pluginId = 'e6ed036d-11ad-4361-9d81-a65fe447c10a';
+                var page = document.querySelector('#MatchmakerConfigPage');
+
+                // Keep in step with PluginConfiguration.cs.
+                var defaults = {
+                    EnableMovies: true, EnableSeries: true,
+                    UseDirectors: true, DirectorWeight: 1, UseWriters: true, WriterWeight: 1, UseCreators: true, CreatorWeight: 1,
+                    UseProducers: true, ProducerWeight: 1, UseComposers: true, ComposerWeight: 1, UseOtherCrew: true, OtherCrewWeight: 1,
+                    UseActors: true, ActorWeight: 1, UseBillingCurve: true, ActorHalfPointBilling: 5,
+                    UseSharedPeople: true, SharedPeopleWeight: 10, UseCharacters: true, CharacterWeight: 10,
+                    UseGenres: true, GenreWeight: 2, UseTags: true, TagWeight: 4, UseStudios: true, StudioWeight: 1,
+                    UseCollection: true, CollectionWeight: 2, UseMyCollections: true, MyCollectionWeight: 2,
+                    UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3,
+                    UseRarity: true, RarityStrengthPercent: 40, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20,
+                    MergeDuplicates: true, MinimumScore: 0,
+                    UseSets: true, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
+                    UsePlot: true, PlotWeight: 40, PlotUseMeilisearchPlugin: true,
+                    PlotMeilisearchUrl: '', PlotMeilisearchApiKey: '', PlotIndexName: 'jellyfin-similarity-plot', TagsIndexName: 'jellyfin-similarity-tags', PlotModel: 'Alibaba-NLP/gte-modernbert-base',
+                    UseSimilarTags: true, SimilarTagsWeight: 40,
+                    IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, sequel, prequel, remake, reboot, spin off, 3d, imax'
+                };
+                var integerKeys = ['ActorHalfPointBilling', 'YearRange', 'RatingRange', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent'];
+
+                // Which inputs each checkbox switches on and off.
+                var toggles = {
+                    UseDirectors: ['DirectorWeight'], UseWriters: ['WriterWeight'], UseCreators: ['CreatorWeight'],
+                    UseProducers: ['ProducerWeight'], UseComposers: ['ComposerWeight'], UseOtherCrew: ['OtherCrewWeight'],
+                    UseActors: ['ActorWeight'], UseBillingCurve: ['ActorHalfPointBilling'],
+                    UseSharedPeople: ['SharedPeopleWeight'], UseCharacters: ['CharacterWeight'],
+                    UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseMyCollections: ['MyCollectionWeight'],
+                    UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange'],
+                    UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent']
+                };
+
+                function setEnabled(input, on) {
+                    input.disabled = !on;
+                    input.style.opacity = on ? '' : '0.4';
+                }
+
+                function syncToggles() {
+                    Object.keys(toggles).forEach(function (key) {
+                        var on = field(key).checked;
+                        toggles[key].forEach(function (inputKey) {
+                            setEnabled(field(inputKey), on);
+                        });
+                    });
+
+                    // The address and key are only needed when not borrowing the Meilisearch plugin's.
+                    var own = !field('PlotUseMeilisearchPlugin').checked;
+                    setEnabled(field('PlotMeilisearchUrl'), own);
+                    setEnabled(field('PlotMeilisearchApiKey'), own);
+                }
+
+                var savedConfig = null;
+
+                function field(key) { return page.querySelector('#ws' + key); }
+
+                function fill(config) {
+                    Object.keys(defaults).forEach(function (key) {
+                        var value = config[key] === undefined || config[key] === null ? defaults[key] : config[key];
+                        if (typeof defaults[key] === 'boolean') {
+                            field(key).checked = !!value;
+                        } else {
+                            field(key).value = value;
+                        }
+                    });
+                    syncToggles();
+                }
+
+                function read(config) {
+                    Object.keys(defaults).forEach(function (key) {
+                        var input = field(key);
+                        if (typeof defaults[key] === 'boolean') {
+                            config[key] = input.checked;
+                            return;
+                        }
+                        if (typeof defaults[key] === 'string') {
+                            // The sets are kept exactly as typed; other text fields are trimmed.
+                            config[key] = key === 'Sets' ? input.value : input.value.trim();
+                            return;
+                        }
+                        var value = parseFloat(input.value);
+                        if (!isFinite(value) || value < 0) value = defaults[key];
+                        config[key] = integerKeys.indexOf(key) >= 0 ? Math.round(value) : value;
+                    });
+                    return config;
+                }
+
+                function el(tag, text, style) {
+                    var e = document.createElement(tag);
+                    if (text !== undefined) e.textContent = text;
+                    if (style) e.setAttribute('style', style);
+                    return e;
+                }
+
+                function showPreview(result) {
+                    var out = page.querySelector('#wsPreviewOutput');
+                    out.innerHTML = '';
+                    var comparing = !!result.ComparedTo;
+                    if (result.Title) {
+                        out.appendChild(el('p', comparing
+                            ? result.Title + (result.Year ? ' (' + result.Year + ')' : '') + ' vs ' + result.ComparedTo + (result.ComparedToYear ? ' (' + result.ComparedToYear + ')' : '') + ':'
+                            : 'Similar to ' + result.Title + (result.Year ? ' (' + result.Year + ')' : '') + ':', 'font-weight: bold;'));
+                    }
+                    if (result.Message) {
+                        out.appendChild(el('p', result.Message));
+                    }
+                    if (result.Title && !comparing && !result.Message && !result.Results.length) {
+                        out.appendChild(el('p', 'Nothing is in a set with it, and nothing scored above the minimum. The next provider would fill all the slots.'));
+                    }
+                    result.Results.forEach(function (r, i) {
+                        var box = el('div');
+                        box.className = 'ws-result' + (r.Sets && r.Sets.length ? ' ws-in-set' : '');
+                        var inSet = r.Sets && r.Sets.length;
+                        box.appendChild(el('div',
+                            (comparing ? 'Score' : (i + 1) + '. ' + r.Name + (r.Year ? ' (' + r.Year + ')' : '')) + ': '
+                            + (inSet && !comparing ? 'set (' + r.Score.toFixed(1) + ' points)' : r.Score.toFixed(1))
+                            + (r.Watched ? '  · watched' : '')
+                            + (!comparing && result.WithoutPlugin && result.WithoutPlugin.length && !r.InJellyfinList ? '  · not in Jellyfin\'s own list' : '')));
+                        var list = el('ul');
+                        r.Reasons.forEach(function (reason) {
+                            if (reason.IsSet) {
+                                var setLine = el('li', reason.Reason + ' (always first)');
+                                setLine.className = 'ws-set';
+                                list.appendChild(setLine);
+                                return;
+                            }
+                            var item = el('li', (reason.Points >= 0 ? '+' : '') + reason.Points.toFixed(1) + '  ' + reason.Reason);
+                            // Penalties in red, contributions of a point or more in bold, small ones faded.
+                            item.className = reason.Points < 0 ? 'ws-negative' : reason.Points >= 1 ? 'ws-major' : 'ws-minor';
+                            list.appendChild(item);
+                        });
+                        box.appendChild(list);
+                        out.appendChild(box);
+                    });
+
+                    // What Jellyfin's own providers would show if this plugin weren't installed.
+                    if (!comparing && result.WithoutPlugin && result.WithoutPlugin.length) {
+                        out.appendChild(el('p', 'Without this plugin, More Like This would show:', 'font-weight: bold; margin-top: 1.5em;'));
+                        out.appendChild(el('p', 'Jellyfin\'s own providers, in your library\'s order (Local Genre/Tag…), asked just now. Titles this plugin also picks are marked.', 'opacity: 0.7; font-size: 0.9em; margin-top: -0.5em;'));
+                        var builtIn = el('ol', undefined, 'margin: 0.3em 0 0; padding-left: 1.6em;');
+                        result.WithoutPlugin.forEach(function (t) {
+                            var li = el('li', t.Name + (t.Year ? ' (' + t.Year + ')' : '') + (t.AlsoInPlugin ? '  ✓ also here' : ''));
+                            if (!t.AlsoInPlugin) li.className = 'ws-minor';
+                            builtIn.appendChild(li);
+                        });
+                        out.appendChild(builtIn);
+                    }
+                }
+
+                // Sets are checked with the plugin's own parser on the server, so what you see is what gets loaded.
+                var setsBox = page.querySelector('#wsSets');
+                var setsSummary = page.querySelector('#wsSetsSummary');
+                var setsTimer = null;
+
+                function validateSets() {
+                    return ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('Matchmaker/Sets/Validate'),
+                        data: JSON.stringify({ Text: setsBox.value }),
+                        contentType: 'application/json',
+                        dataType: 'json'
+                    }).then(function (result) {
+                        var text = result.Failed
+                            ? 'Can’t read this yet, so it won’t be saved:'
+                            : result.Groups + (result.Groups === 1 ? ' set, ' : ' sets, ') + result.Ids + (result.Ids === 1 ? ' id' : ' ids')
+                                + (result.Format === 'YAML' ? '.' : ' (old one-line format).');
+                        if (result.Warnings.length) {
+                            text += '\n' + result.Warnings.join('\n');
+                        }
+                        setsSummary.textContent = text;
+                        setsSummary.style.borderLeftColor = result.Failed ? '#ef7a6e' : '';
+                        return result;
+                    }, function () {
+                        setsSummary.textContent = 'Couldn’t check the sets (is the plugin up to date?).';
+                        return null;
+                    });
+                }
+
+                setsBox.addEventListener('input', function () {
+                    clearTimeout(setsTimer);
+                    setsTimer = setTimeout(validateSets, 400);
+                });
+
+                // The browser's Tab key would leave the box; insert two spaces instead.
+                setsBox.addEventListener('keydown', function (e) {
+                    if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+                    e.preventDefault();
+                    setsBox.setRangeText('  ', setsBox.selectionStart, setsBox.selectionEnd, 'end');
+                    setsBox.dispatchEvent(new Event('input'));
+                });
+
+                page.addEventListener('pageshow', function () {
+                    Dashboard.showLoadingMsg();
+                    ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                        savedConfig = config;
+                        fill(config);
+                        validateSets();
+                        Dashboard.hideLoadingMsg();
+                    });
+                });
+
+                // Tabs. All settings stay in one form, so Save covers both settings tabs,
+                // and the preview always uses whatever is on them.
+                var tabs = Array.prototype.slice.call(page.querySelectorAll('.ws-tab'));
+                var tabKey = 'Matchmaker.tab';
+                var currentTab = 'sets';
+
+                function tabTitle(name) {
+                    return page.querySelector('#wsTab-' + name).textContent.trim();
+                }
+
+                function showTab(name, focus) {
+                    tabs.forEach(function (tab) {
+                        var on = tab.getAttribute('data-tab') === name;
+                        tab.setAttribute('aria-selected', on ? 'true' : 'false');
+                        tab.tabIndex = on ? 0 : -1;
+                        page.querySelector('#wsPanel-' + tab.getAttribute('data-tab')).hidden = !on;
+                        if (on && focus) tab.focus();
+                    });
+                    page.querySelector('#wsSaveRow').hidden = name === 'preview';
+                    // The sets are yours: there's no sensible default to reset them to.
+                    page.querySelector('#wsReset').hidden = name === 'sets';
+                    if (name !== 'preview') {
+                        currentTab = name;
+                        page.querySelector('#wsResetLabel').textContent = 'Reset ' + tabTitle(name) + ' to defaults';
+                    }
+                    try { sessionStorage.setItem(tabKey, name); } catch (e) { /* storage unavailable */ }
+                }
+
+                tabs.forEach(function (tab, i) {
+                    tab.addEventListener('click', function () { showTab(tab.getAttribute('data-tab')); });
+                    tab.addEventListener('keydown', function (e) {
+                        var step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+                        if (!step) return;
+                        e.preventDefault();
+                        showTab(tabs[(i + step + tabs.length) % tabs.length].getAttribute('data-tab'), true);
+                    });
+                });
+
+                var startTab = 'sets';
+                try { startTab = sessionStorage.getItem(tabKey) || startTab; } catch (e) { /* storage unavailable */ }
+                showTab(tabs.some(function (t) { return t.getAttribute('data-tab') === startTab; }) ? startTab : 'sets');
+
+                // A bad value on a hidden tab would block Save without showing why: open its tab first.
+                page.querySelector('#MatchmakerConfigForm').addEventListener('invalid', function (e) {
+                    var panel = e.target.closest('.ws-panel');
+                    if (panel && panel.hidden) showTab(panel.id.replace('wsPanel-', ''));
+                }, true);
+
+                // "Use the preview" links in hints jump to the Preview tab.
+                Array.prototype.forEach.call(page.querySelectorAll('[data-goto-tab]'), function (link) {
+                    link.addEventListener('click', function (e) {
+                        e.preventDefault();
+                        showTab(link.getAttribute('data-goto-tab'), true);
+                    });
+                });
+
+                Object.keys(toggles).concat(['PlotUseMeilisearchPlugin']).forEach(function (key) {
+                    field(key).addEventListener('change', syncToggles);
+                });
+
+                // Sync now and automatic syncs use the saved settings, so unsaved Meilisearch
+                // changes would silently not apply. Lists what differs from the saved values.
+                var syncKeys = ['UsePlot', 'UseSimilarTags', 'PlotUseMeilisearchPlugin', 'PlotMeilisearchUrl', 'PlotMeilisearchApiKey', 'PlotIndexName', 'TagsIndexName', 'PlotModel', 'IgnoredTags'];
+                var syncLabels = {
+                    UsePlot: 'Similar plot', UseSimilarTags: 'Similar tags', PlotUseMeilisearchPlugin: "Use the Meilisearch plugin's connection",
+                    PlotMeilisearchUrl: 'Meilisearch address', PlotMeilisearchApiKey: 'API key', PlotIndexName: 'Plot index', TagsIndexName: 'Tags index',
+                    PlotModel: 'Hugging Face model', IgnoredTags: 'Tags to ignore'
+                };
+
+                function unsavedSyncChanges() {
+                    var current = read({});
+                    var saved = savedConfig || {};
+                    return syncKeys.filter(function (key) {
+                        var was = saved[key] === undefined || saved[key] === null ? defaults[key] : saved[key];
+                        return current[key] !== was;
+                    }).map(function (key) { return syncLabels[key]; });
+                }
+
+                function showPlotStatus(text) {
+                    page.querySelector('#wsPlotStatus').textContent = text;
+                }
+
+                // While Meilisearch is busy, the status refreshes itself every few seconds.
+                var watchTimer = null;
+                var watchEvery = 5000;
+
+                function stopWatching() {
+                    if (watchTimer) {
+                        clearTimeout(watchTimer);
+                        watchTimer = null;
+                    }
+                }
+
+                page.addEventListener('viewhide', stopWatching);
+                page.addEventListener('pagehide', stopWatching);
+
+                function isBusy(s) {
+                    return (s.QueuedTasks || 0) > 0 || (s.Indexes || []).some(function (ix) { return ix.IsIndexing || (ix.QueuedTasks || 0) > 0; });
+                }
+
+                page.querySelector('#wsPlotCheck').addEventListener('click', function () {
+                    stopWatching();
+                    checkPlotStatus(true);
+                });
+
+                function checkPlotStatus(first) {
+                    if (first) showPlotStatus('Checking…');
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('Matchmaker/Plot/Status'),
+                        data: JSON.stringify({ Configuration: read(Object.assign({}, savedConfig || {})) }),
+                        contentType: 'application/json',
+                        dataType: 'json'
+                    }).then(function (s) {
+                        var lines = [];
+                        if (!s.Enabled) lines.push('Similar plot and Similar tags are both unticked: nothing is sent or asked for.');
+                        if (s.Url) lines.push('Meilisearch: ' + s.Url + ' (from ' + s.Source + '), model: ' + s.Model);
+                        var unsaved = unsavedSyncChanges();
+                        if (unsaved.length) lines.push('Not saved yet: ' + unsaved.join(', ') + '. Sync uses the saved settings, so press Save first.');
+                        (s.Indexes || []).forEach(function (ix) {
+                            var line = (ix.Name === 'tags' ? 'Tags' : 'Plot') + ' index ' + ix.Index + (ix.Enabled ? '' : ' (off)') + ': ';
+                            if (ix.Documents === null || ix.Documents === undefined) {
+                                line += ix.QueuedTasks ? 'not created yet: ' + ix.QueuedTasks + ' task(s) for it are queued in Meilisearch' : 'not created yet';
+                            } else {
+                                line += ix.Documents + ' documents' + (ix.Embedded !== null && ix.Embedded !== undefined ? ', ' + ix.Embedded + ' embedded' : '')
+                                    + (ix.IsIndexing ? ' (Meilisearch is still working through them)' : '')
+                                    + (ix.QueuedTasks ? ', ' + ix.QueuedTasks + ' task(s) queued' : '');
+                            }
+                            if (ix.Progress) {
+                                var p = ix.Progress;
+                                line += '\n    Working now: ' + p.Percentage.toFixed(0) + '% of the current batch'
+                                    + (p.Step ? ' (' + p.Step + (p.Total ? ': ' + p.Finished + ' of ' + p.Total : '') + ')' : '');
+                            }
+                            if (ix.LastSync) line += '\n    Last sync: ' + ix.LastSync;
+                            lines.push(line);
+                        });
+                        if (s.QueuedTasks) lines.push('Meilisearch has ' + s.QueuedTasks + ' task(s) waiting or running across all indexes. It works through them one at a time, so a long embedding job delays everything queued after it, including creating an index.');
+                        if (s.LastSync) lines.push('Last sync finished: ' + new Date(s.LastSync).toLocaleString());
+                        if (s.Problem) lines.push('Problem: ' + s.Problem);
+                        if (isBusy(s) && !s.Problem) {
+                            lines.push('Updating every ' + (watchEvery / 1000) + ' seconds while Meilisearch is busy (last update ' + new Date().toLocaleTimeString() + ').');
+                            watchTimer = setTimeout(function () { checkPlotStatus(false); }, watchEvery);
+                        } else {
+                            stopWatching();
+                        }
+                        showPlotStatus(lines.join('\n') || 'No information.');
+                    }, function () {
+                        stopWatching();
+                        showPlotStatus('The status check failed. Check the server log, and that the plugin is up to date.');
+                    });
+                }
+
+                page.querySelector('#wsPlotSync').addEventListener('click', function () {
+                    var unsaved = unsavedSyncChanges();
+                    if (unsaved.length) {
+                        showPlotStatus('Not synced: ' + unsaved.join(', ') + (unsaved.length === 1 ? ' has' : ' have') + ' changed but not been saved, and sync uses the saved settings. Press Save, then Sync now.');
+                        return;
+                    }
+                    showPlotStatus('Sending titles to Meilisearch…');
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('Matchmaker/Plot/Sync'),
+                        dataType: 'json'
+                    }).then(function (r) {
+                        showPlotStatus(r.Message);
+                        if (r.Ok) {
+                            // Start following progress straight away.
+                            stopWatching();
+                            watchTimer = setTimeout(function () { checkPlotStatus(false); }, 1500);
+                        }
+                    }, function () {
+                        showPlotStatus('The sync request failed. Check the server log.');
+                    });
+                });
+
+                // Resets only the settings on the tab being viewed; the other tab keeps its values.
+                page.querySelector('#wsReset').addEventListener('click', function () {
+                    var panel = page.querySelector('#wsPanel-' + currentTab);
+                    Object.keys(defaults).forEach(function (key) {
+                        var input = field(key);
+                        if (!panel.contains(input)) return;
+                        if (typeof defaults[key] === 'boolean') input.checked = defaults[key];
+                        else input.value = defaults[key];
+                    });
+                    syncToggles();
+                });
+
+                page.querySelector('#MatchmakerConfigForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    clearTimeout(setsTimer);
+                    Dashboard.showLoadingMsg();
+                    validateSets().then(function (check) {
+                        if (check && check.Failed) {
+                            Dashboard.hideLoadingMsg();
+                            showTab('sets', true);
+                            Dashboard.alert('Not saved: the sets can’t be read. The problem is shown under the box.');
+                            return;
+                        }
+                        ApiClient.getPluginConfiguration(pluginId).then(function (config) {
+                            read(config);
+                            ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) {
+                                savedConfig = config;
+                                Dashboard.processPluginConfigurationUpdateResult(r);
+                            });
+                        });
+                    });
+                    return false;
+                });
+
+                page.querySelector('#wsPreviewForm').addEventListener('submit', function (e) {
+                    e.preventDefault();
+                    var title = page.querySelector('#wsPreviewTitle').value;
+                    if (!title.trim()) return false;
+                    var out = page.querySelector('#wsPreviewOutput');
+                    out.textContent = 'Scoring… (the first run after a restart builds the index, which can take a little while)';
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('Matchmaker/Preview'),
+                        data: JSON.stringify({
+                            Title: title,
+                            CompareWith: page.querySelector('#wsPreviewCompare').value.trim() || null,
+                            UserId: ApiClient.getCurrentUserId(),
+                            Limit: Math.max(1, Math.min(100, parseInt(page.querySelector('#wsPreviewLimit').value, 10) || 15)),
+                            Configuration: read(Object.assign({}, savedConfig || {}))
+                        }),
+                        contentType: 'application/json',
+                        dataType: 'json'
+                    }).then(showPreview, function () {
+                        out.textContent = 'The preview failed. Check the server log, and that the plugin is up to date.';
+                    });
+                    return false;
+                });
+            })();
+        </script>
+    </div>
+</body>
+</html>

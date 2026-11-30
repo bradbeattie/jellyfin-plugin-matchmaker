@@ -1,0 +1,466 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Mime;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Threading.Tasks;
+using Jellyfin.Data.Enums;
+using Jellyfin.Plugin.Matchmaker.Configuration;
+using Jellyfin.Plugin.Matchmaker.Plot;
+using Jellyfin.Plugin.Matchmaker.Scoring;
+using Jellyfin.Plugin.Matchmaker.Sets;
+using MediaBrowser.Common.Api;
+using MediaBrowser.Controller.Dto;
+using MediaBrowser.Controller.Entities;
+using MediaBrowser.Controller.Entities.Movies;
+using MediaBrowser.Controller.Entities.TV;
+using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Entities;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+namespace Jellyfin.Plugin.Matchmaker.Api;
+
+/// <summary>
+/// Lets the settings page preview scores with unsaved weights.
+/// </summary>
+[ApiController]
+[Route("Matchmaker")]
+[Authorize(Policy = Policies.RequiresElevation)]
+public partial class MatchmakerController : ControllerBase
+{
+    private readonly ILibraryManager _libraryManager;
+    private readonly IUserManager _userManager;
+    private readonly SimilarityService _similarity;
+    private readonly PlotService _plot;
+    private readonly LibraryFeatureIndex _index;
+    private readonly ISimilarItemsManager _similarItemsManager;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="MatchmakerController"/> class.
+    /// </summary>
+    /// <param name="libraryManager">The library manager.</param>
+    /// <param name="userManager">The user manager.</param>
+    /// <param name="similarity">The scoring service.</param>
+    /// <param name="plot">The Meilisearch plot service.</param>
+    /// <param name="index">The feature index.</param>
+    /// <param name="similarItemsManager">Jellyfin's similar-items manager, for the "without this plugin" list.</param>
+    public MatchmakerController(
+        ILibraryManager libraryManager,
+        IUserManager userManager,
+        SimilarityService similarity,
+        PlotService plot,
+        LibraryFeatureIndex index,
+        ISimilarItemsManager similarItemsManager)
+    {
+        _similarItemsManager = similarItemsManager;
+        _libraryManager = libraryManager;
+        _userManager = userManager;
+        _similarity = similarity;
+        _plot = plot;
+        _index = index;
+    }
+
+    /// <summary>Reports the Meilisearch connection and the plot index's progress.</summary>
+    /// <param name="request">Optional unsaved settings to check with.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The status.</returns>
+    [HttpPost("Plot/Status")]
+    [Consumes(MediaTypeNames.Application.Json)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PlotStatus>> PlotStatus([FromBody] PlotRequest request, CancellationToken cancellationToken)
+    {
+        var config = request?.Configuration ?? Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        return await _plot.StatusAsync(config, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends every movie and series to the plot index now (only what changed is sent).</summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>What was sent, or the problem.</returns>
+    [HttpPost("Plot/Sync")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PlotSyncResult>> PlotSync(CancellationToken cancellationToken)
+    {
+        var config = Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        if (!config.UsePlot && !config.UseSimilarTags)
+        {
+            return new PlotSyncResult { Message = "Similar plot and Similar tags are both switched off. Tick one and save first." };
+        }
+
+        try
+        {
+            var summary = await _index.SyncPlotAsync(config, cancellationToken).ConfigureAwait(false);
+            return new PlotSyncResult { Ok = true, Message = "Sent to Meilisearch (" + summary + "). It embeds them in the background." };
+        }
+        catch (Exception e) when (e is InvalidOperationException or MeiliException or System.Net.Http.HttpRequestException or OperationCanceledException)
+        {
+            return new PlotSyncResult { Message = "Sync failed: " + e.Message };
+        }
+    }
+
+    /// <summary>
+    /// Parses set definitions without saving them, so the settings page can show problems as you type.
+    /// </summary>
+    /// <param name="request">The text to check.</param>
+    /// <returns>What the plugin would load from it.</returns>
+    [HttpPost("Sets/Validate")]
+    [Consumes(MediaTypeNames.Application.Json)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public ActionResult<SetsValidationResult> ValidateSets([FromBody] SetsValidationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        var index = FilmSetIndex.Parse(request.Text);
+        return new SetsValidationResult
+        {
+            Format = index.Format,
+            Failed = index.Failed,
+            Groups = index.Groups.Count,
+            Ids = index.IdCount,
+            Warnings = index.Warnings
+        };
+    }
+
+    /// <summary>
+    /// Scores the library against one title with the given settings, without saving them.
+    /// </summary>
+    /// <param name="request">The title and settings.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The top matches with the reasons for each score.</returns>
+    [HttpPost("Preview")]
+    [Consumes(MediaTypeNames.Application.Json)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<PreviewResult>> Preview([FromBody] PreviewRequest request, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var item = FindItem(request.Title);
+        if (item is null)
+        {
+            return new PreviewResult { Message = "No movie or series matches that title, link or id." };
+        }
+
+        var kind = item is Series ? BaseItemKind.Series : BaseItemKind.Movie;
+        var user = request.UserId is { } userId && userId != Guid.Empty ? _userManager.GetUserById(userId) : null;
+        var config = request.Configuration ?? Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        var limit = Math.Clamp(request.Limit ?? 15, 1, 100);
+
+        if (!string.IsNullOrWhiteSpace(request.CompareWith))
+        {
+            return await Compare(item, kind, request.CompareWith, user, config, cancellationToken).ConfigureAwait(false);
+        }
+
+        var scored = await _similarity.ScoreAsync(
+                item,
+                kind,
+                user,
+                [],
+                limit,
+                config,
+                true,
+                cancellationToken)
+            .ConfigureAwait(false);
+
+        // An empty ItemIds list means "no filter", so only look years up when there's something to look up.
+        Dictionary<Guid, int?> years = scored.Count == 0
+            ? []
+            : _libraryManager.GetItemList(new InternalItemsQuery
+                {
+                    ItemIds = [.. scored.Select(s => s.Id)],
+                    DtoOptions = new DtoOptions(false) { EnableImages = false }
+                })
+                .ToDictionary(i => i.Id, i => i.ProductionYear);
+
+        var enabled = kind == BaseItemKind.Series ? config.EnableSeries : config.EnableMovies;
+
+        // What More Like This would show if this plugin weren't installed: Jellyfin's own
+        // manager, with your library's providers and order, while this plugin stands aside.
+        var shown = scored.Select(s => s.Id).ToHashSet();
+        var inJellyfinList = new HashSet<Guid>();
+        IReadOnlyList<PreviewTitle> without = [];
+        try
+        {
+            var builtIn = await ProviderSuppression.WithoutThisPluginAsync(() => _similarItemsManager.GetSimilarItemsAsync(
+                    item,
+                    [],
+                    user,
+                    new DtoOptions(false) { EnableImages = false },
+                    limit,
+                    _libraryManager.GetLibraryOptions(item),
+                    cancellationToken))
+                .ConfigureAwait(false);
+            without = builtIn.Select(i => new PreviewTitle { Name = i.Name, Year = i.ProductionYear, AlsoInPlugin = shown.Contains(i.Id) }).ToList();
+            inJellyfinList.UnionWith(builtIn.Select(i => i.Id));
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            // The comparison is a bonus: never let it break the preview.
+            without = [new PreviewTitle { Name = "(Jellyfin's own providers failed: " + e.Message + ")" }];
+        }
+
+        return new PreviewResult
+        {
+            Title = item.Name,
+            Year = item.ProductionYear,
+            Type = kind.ToString(),
+            Message = enabled ? null : $"Scoring is switched off for {kind} in these settings, so More Like This uses the next provider instead.",
+            Results = scored.Select(s =>
+            {
+                var preview = ToPreviewItem(s, years.GetValueOrDefault(s.Id));
+                preview.InJellyfinList = inJellyfinList.Contains(s.Id);
+                return preview;
+            }).ToList(),
+            WithoutPlugin = without
+        };
+    }
+
+    /// <summary>Scores one title against another, with the full breakdown.</summary>
+    private async Task<PreviewResult> Compare(
+        BaseItem item,
+        BaseItemKind kind,
+        string compareWith,
+        Jellyfin.Database.Implementations.Entities.User? user,
+        PluginConfiguration config,
+        CancellationToken cancellationToken)
+    {
+        var result = new PreviewResult { Title = item.Name, Year = item.ProductionYear, Type = kind.ToString() };
+        var other = FindItem(compareWith);
+        if (other is null)
+        {
+            result.Message = "No movie or series matches the second title, link or id.";
+            return result;
+        }
+
+        result.ComparedTo = other.Name;
+        result.ComparedToYear = other.ProductionYear;
+        var otherKind = other is Series ? BaseItemKind.Series : BaseItemKind.Movie;
+        if (otherKind != kind)
+        {
+            result.Message = "Only two movies or two series can be compared: Jellyfin never suggests one for the other.";
+            return result;
+        }
+
+        if (other.Id == item.Id)
+        {
+            result.Message = "That's the same title twice.";
+            return result;
+        }
+
+        if (config.MergeDuplicates && SameTitle(item, other))
+        {
+            result.Message = "These two share an IMDb, TMDb or TVDb id, so they count as copies of one title and never show for each other. Untick \"Treat copies as one title\" to score them.";
+            return result;
+        }
+
+        var scored = await _similarity.ScoreAsync(item, kind, user, [], 1, config, true, cancellationToken, other.Id).ConfigureAwait(false);
+        if (scored.Count == 0)
+        {
+            result.Message = "Score 0: these two share nothing this plugin scores with these settings"
+                + (user is null ? "." : ", or the second is hidden from you (library access or parental controls).");
+            return result;
+        }
+
+        result.Results = [ToPreviewItem(scored[0], other.ProductionYear)];
+        return result;
+    }
+
+    private static bool SameTitle(BaseItem a, BaseItem b)
+    {
+        foreach (var provider in new[] { MediaBrowser.Model.Entities.MetadataProvider.Imdb, MediaBrowser.Model.Entities.MetadataProvider.Tmdb, MediaBrowser.Model.Entities.MetadataProvider.Tvdb })
+        {
+            if (a.TryGetProviderId(provider, out var x) && b.TryGetProviderId(provider, out var y)
+                && string.Equals(x.Trim(), y.Trim(), StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static PreviewItem ToPreviewItem(ScoredItem s, int? year) => new()
+    {
+        Name = s.Name,
+        Year = year,
+        Score = Math.Round(s.Score, 1),
+        Watched = s.Watched,
+        Sets = s.Sets ?? [],
+        Reasons = (s.Reasons ?? [])
+            .Select(r => new PreviewReason { Reason = r.Reason, Points = Math.Round(r.Points, 1), IsSet = r.Kind == ReasonKind.Set })
+            .ToList()
+    };
+
+    private BaseItem? FindItem(string? text)
+    {
+        text = text?.Trim();
+        if (string.IsNullOrEmpty(text))
+        {
+            return null;
+        }
+
+        // A pasted details-page link (…#/details?id=…), or a bare id.
+        var idMatch = IdPattern().Match(text);
+        if (idMatch.Success && Guid.TryParse(idMatch.Value, out var id))
+        {
+            var byId = _libraryManager.GetItemById(id);
+            if (byId is Movie or Series)
+            {
+                return byId;
+            }
+        }
+
+        return _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            SearchTerm = text,
+            IncludeItemTypes = [BaseItemKind.Movie, BaseItemKind.Series],
+            IsVirtualItem = false,
+            Limit = 1,
+            DtoOptions = LibraryFeatureIndex.LeanOptions()
+        }).FirstOrDefault();
+    }
+
+    [GeneratedRegex("[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]
+    private static partial Regex IdPattern();
+}
+
+/// <summary>Body for <see cref="MatchmakerController.ValidateSets"/>.</summary>
+public class SetsValidationRequest
+{
+    /// <summary>Gets or sets the definitions text.</summary>
+    public string? Text { get; set; }
+}
+
+/// <summary>Result of <see cref="MatchmakerController.ValidateSets"/>.</summary>
+public class SetsValidationResult
+{
+    /// <summary>Gets or sets the detected format.</summary>
+    public string Format { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets a value indicating whether the text couldn't be read at all.</summary>
+    public bool Failed { get; set; }
+
+    /// <summary>Gets or sets the number of groups that relate something.</summary>
+    public int Groups { get; set; }
+
+    /// <summary>Gets or sets the number of distinct ids.</summary>
+    public int Ids { get; set; }
+
+    /// <summary>Gets or sets the problems found.</summary>
+    public IReadOnlyList<string> Warnings { get; set; } = [];
+}
+
+/// <summary>Body for the plot status check.</summary>
+public class PlotRequest
+{
+    /// <summary>Gets or sets the settings to check with; null uses the saved ones.</summary>
+    public PluginConfiguration? Configuration { get; set; }
+}
+
+/// <summary>Result of a plot sync.</summary>
+public class PlotSyncResult
+{
+    /// <summary>Gets or sets a value indicating whether it worked.</summary>
+    public bool Ok { get; set; }
+
+    /// <summary>Gets or sets what happened.</summary>
+    public string Message { get; set; } = string.Empty;
+}
+
+/// <summary>Body for <see cref="MatchmakerController.Preview"/>.</summary>
+public class PreviewRequest
+{
+    /// <summary>Gets or sets a title, a details-page link or an item id.</summary>
+    public string? Title { get; set; }
+
+    /// <summary>Gets or sets the user whose access and watched state to apply.</summary>
+    public Guid? UserId { get; set; }
+
+    /// <summary>Gets or sets how many results to show.</summary>
+    public int? Limit { get; set; }
+
+    /// <summary>Gets or sets the settings to try; null uses the saved ones.</summary>
+    public PluginConfiguration? Configuration { get; set; }
+
+    /// <summary>Gets or sets a second title to score against the first, instead of listing the best matches.</summary>
+    public string? CompareWith { get; set; }
+}
+
+/// <summary>Result of <see cref="MatchmakerController.Preview"/>.</summary>
+public class PreviewResult
+{
+    /// <summary>Gets or sets the matched title.</summary>
+    public string? Title { get; set; }
+
+    /// <summary>Gets or sets its year.</summary>
+    public int? Year { get; set; }
+
+    /// <summary>Gets or sets its type (Movie or Series).</summary>
+    public string? Type { get; set; }
+
+    /// <summary>Gets or sets the second title, when comparing two.</summary>
+    public string? ComparedTo { get; set; }
+
+    /// <summary>Gets or sets the second title's year.</summary>
+    public int? ComparedToYear { get; set; }
+
+    /// <summary>Gets or sets a note to show instead of, or above, the results.</summary>
+    public string? Message { get; set; }
+
+    /// <summary>Gets or sets the scored titles, best first.</summary>
+    public IReadOnlyList<PreviewItem> Results { get; set; } = [];
+
+    /// <summary>Gets or sets what More Like This would show without this plugin, in Jellyfin's order.</summary>
+    public IReadOnlyList<PreviewTitle> WithoutPlugin { get; set; } = [];
+}
+
+/// <summary>One title in the "without this plugin" list.</summary>
+public class PreviewTitle
+{
+    /// <summary>Gets or sets the name.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the year.</summary>
+    public int? Year { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether this plugin's list has it too.</summary>
+    public bool AlsoInPlugin { get; set; }
+}
+
+/// <summary>One previewed title.</summary>
+public class PreviewItem
+{
+    /// <summary>Gets or sets the name.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the year.</summary>
+    public int? Year { get; set; }
+
+    /// <summary>Gets or sets the score.</summary>
+    public double Score { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the user has watched it.</summary>
+    public bool Watched { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether Jellyfin's own providers would show it too.</summary>
+    public bool InJellyfinList { get; set; }
+
+    /// <summary>Gets or sets the sets that put it first; empty when it earned its place by score.</summary>
+    public IReadOnlyList<string> Sets { get; set; } = [];
+
+    /// <summary>Gets or sets the contributions, in the settings page's order.</summary>
+    public IReadOnlyList<PreviewReason> Reasons { get; set; } = [];
+}
+
+/// <summary>One contribution to a previewed score.</summary>
+public class PreviewReason
+{
+    /// <summary>Gets or sets what matched.</summary>
+    public string Reason { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the points.</summary>
+    public double Points { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether this line is a set membership rather than points.</summary>
+    public bool IsSet { get; set; }
+}

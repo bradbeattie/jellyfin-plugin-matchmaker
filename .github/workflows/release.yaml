@@ -1,0 +1,92 @@
+name: Release
+
+# Every push to main: semantic-release reads the Conventional Commits since the last v* tag.
+# A fix: makes a patch release, a feat: a minor release, and a breaking change (feat!: or a
+# BREAKING CHANGE: footer) a major one. Other types (docs:, ci:, chore: ...) make none.
+#
+# Run it by hand (Actions -> Release -> Run workflow) with a version to release exactly that
+# version from main, for example the first 1.0.0.
+#
+# Each release gets the plugin zip, its MD5, and manifest.json: a Jellyfin plugin repository
+# listing every release. Add this URL under Dashboard -> Plugins -> Repositories:
+#   https://github.com/<owner>/<repo>/releases/latest/download/manifest.json
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Release this exact version (a.b.c). Leave empty to work it out from commits.
+        type: string
+        required: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # semantic-release needs every commit and tag
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test tests/Jellyfin.Plugin.Matchmaker.Tests -c Release
+
+      - name: Release from commits
+        id: semrel
+        if: ${{ !inputs.version }}
+        uses: cycjimmy/semantic-release-action@v8
+        with:
+          semantic_version: 25
+          extra_plugins: |
+            @semantic-release/exec@7
+            conventional-changelog-conventionalcommits@8
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Release the given version
+        id: manual
+        if: ${{ inputs.version }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Releases are made from main only (this run is on $GITHUB_REF)"
+            exit 1
+          fi
+          if ! echo "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version must be a.b.c, got '$VERSION'"
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+            echo "::error::Tag v$VERSION already exists"
+            exit 1
+          fi
+          scripts/package.sh "$VERSION"
+          gh release create "v$VERSION" dist/*.zip dist/*.zip.md5 \
+            --target "$GITHUB_SHA" --title "v$VERSION" --generate-notes
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Publish repository manifest
+        if: steps.semrel.outputs.new_release_published == 'true' || steps.manual.outputs.version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.semrel.outputs.new_release_version || steps.manual.outputs.version }}
+        run: |
+          yq -o=json build.yaml > dist/build.json
+          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --slurp > dist/releases.json
+          python3 scripts/manifest.py dist/build.json dist/releases.json > dist/manifest.json
+          cat dist/manifest.json
+          gh release upload "v$VERSION" dist/manifest.json --clobber
