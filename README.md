@@ -1,5 +1,8 @@
 # Matchmaker for Jellyfin 12
 
+> [!WARNING]
+> This repository is entirely vibecoded: an AI wrote the code, tests and documentation, and a person directed it. No one has reviewed the code line by line. Use it at your own risk.
+
 A **More Like This** provider for movies and series. Titles you've grouped into **sets** by hand come first, in the order you listed them. The rest are scored on what they actually share: the people who made them, the characters in them, plot and tags by meaning (via Meilisearch), genres, studios, TMDb and personal collections, release year and parental rating. Values that many titles share count for less, and titles you've already watched lose 20% of their score instead of disappearing.
 ## Why
 
