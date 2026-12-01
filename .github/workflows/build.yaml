@@ -29,7 +29,10 @@ jobs:
           scripts/package.sh
           echo "name=$(basename dist/*.zip .zip)" >> "$GITHUB_OUTPUT"
 
+      # GitHub always zips an artifact, so uploading the plugin zip itself gave a zip inside
+      # a zip. Upload the Matchmaker_<version> folder instead: the download then unzips
+      # straight into a plugins directory as Matchmaker_<version>/ with both DLLs.
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ steps.package.outputs.name }}
-          path: dist/${{ steps.package.outputs.name }}.zip
+          path: dist/Matchmaker_*

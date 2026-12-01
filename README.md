@@ -118,7 +118,7 @@ dotnet test  tests/Jellyfin.Plugin.Matchmaker.Tests
 dotnet publish src/Jellyfin.Plugin.Matchmaker -c Release -o out   # then take both DLLs from out/
 ```
 
-Pull requests are built and tested on GitHub, which uploads the plugin zip as a workflow artifact.
+Pull requests are built and tested on GitHub, which uploads the `Matchmaker_<version>.0` folder as a workflow artifact.
 
 ## Versions and releases
 
@@ -150,9 +150,17 @@ Jellyfin then offers each new release as an update.
 ### By hand
 
 1. Stop Jellyfin.
-2. Copy the `Matchmaker_<version>.0` folder, with **both** DLLs, into your server's plugins directory:
+2. Put both DLLs in a `Matchmaker_<version>.0` folder inside your server's plugins directory:
    - Docker: `/config/plugins/` inside your config volume (linuxserver images: `/config/data/plugins/`)
    - Windows: `%ProgramData%\Jellyfin\Server\plugins\`
+
+   The release zip has the DLLs at its top level, because Jellyfin's catalog installer makes the folder itself. Unzip it into the folder:
+
+   ```sh
+   unzip matchmaker_1.2.2.0.zip -d Matchmaker_1.2.2.0
+   ```
+
+   The zip from a pull request's build already holds the `Matchmaker_<version>.0` folder, so unzip it in the plugins directory as it is.
 3. Delete any older `Matchmaker_…` folder, so Jellyfin doesn't see two copies.
 4. Start Jellyfin. **Matchmaker** should appear under Dashboard → Plugins.
 
