@@ -162,7 +162,7 @@ public class SwitchTests
         {
             UseDirectors = false, UseWriters = false, UseCreators = false, UseProducers = false, UseComposers = false,
             UseActors = false, UseOtherCrew = false, UseGenres = false, UseTags = false, UseStudios = false,
-            UseCollection = false, UseMyCollections = false, UseYear = false, UseRating = false, UseSharedPeople = false, UseCharacters = false,
+            UseCollection = false, UseMyCollections = false, UseLanguage = false, UseCountry = false, UseYear = false, UseRating = false, UseSharedPeople = false, UseCharacters = false,
             UseRarity = false, UseGenreMismatch = false, UseWatchedPenalty = false, UseBillingCurve = false, MergeDuplicates = false
         });
 
