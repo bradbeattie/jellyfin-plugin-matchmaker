@@ -135,9 +135,19 @@ public sealed class SimilarityService
         (HashSet<Guid> Allowed, HashSet<Guid>? Played)? access = user is null ? null : UserAccess(kind, user, true);
         var exclude = excludeIds.Count > 0 ? excludeIds.ToHashSet() : null;
 
+        // Jellyfin loads IMDb, TMDb and TVDb ids only when a request asks for them, and the
+        // Suggestions tab doesn't. Without them a source matches no sets, no TMDb collection and
+        // none of its own copies, so reload the sources with them.
+        var distinct = items.DistinctBy(i => i.Id).ToList();
+        var withIds = _libraryManager.GetItemList(new InternalItemsQuery
+        {
+            ItemIds = [.. distinct.Select(i => i.Id)],
+            DtoOptions = LibraryFeatureIndex.LeanOptions()
+        }).ToDictionary(i => i.Id);
+
         // Each source asks Meilisearch its own questions; run them side by side. The index is
         // immutable, so scoring in parallel is safe.
-        var scored = await Task.WhenAll(items.DistinctBy(i => i.Id).Select(async item =>
+        var scored = await Task.WhenAll(distinct.Select(loaded => withIds.GetValueOrDefault(loaded.Id) ?? loaded).Select(async item =>
         {
             var source = _index.GetFeatures(item);
             var request = new ScoreRequest
