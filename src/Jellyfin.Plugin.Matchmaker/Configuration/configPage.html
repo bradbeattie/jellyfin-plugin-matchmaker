@@ -36,9 +36,8 @@
                 <div class="verticalSection">
                     <h2 class="sectionTitle">Matchmaker</h2>
                     <p>
-                        Fills <em>More Like This</em> with the titles you've put in a set with this one first, in the order you listed them.
-                        The rest are scored on shared cast and crew, characters, plot and tags, genres, studios and collections,
-                        with points for a nearby year and a similar parental rating.
+                        Fills <em>More Like This</em> with titles scored on shared cast and crew, characters, plot and tags, genres, studios and collections,
+                        with points for a nearby year and a similar parental rating. Titles you've put in a set with this one get a large bonus, so they normally lead.
                         Values that many titles share count for less, and titles you've watched lose part of their score.
                     </p>
                     <p>
@@ -61,9 +60,10 @@
                 <form id="MatchmakerConfigForm">
                     <div class="ws-panel" role="tabpanel" id="wsPanel-sets" aria-labelledby="wsTab-sets" hidden>
                         <h3>Sets</h3>
-                        <p class="ws-hint" style="margin-top: -0.3em;">Titles you group here always lead each other's <em>More Like This</em>, in the order you list them, ahead of every scored title. They show even when watched or below the minimum score, but still only to users who can see them.</p>
-                        <div style="margin-bottom: 1em;">
-                            <label class="ws-check"><input type="checkbox" id="wsUseSets"> Put sets first</label>
+                        <p class="ws-hint" style="margin-top: -0.3em;">Titles you group here earn a bonus in each other's <em>More Like This</em> and Suggestions rows, on top of what they score, so they normally lead. The watched penalty applies to the bonus too, so a watched set member drops back. Set members show even below the minimum score, but still only to users who can see them.</p>
+                        <div style="margin-bottom: 1em; display: flex; align-items: center; gap: 0.8em; flex-wrap: wrap;">
+                            <label class="ws-check" style="margin: 0;"><input type="checkbox" id="wsUseSets"> Set member bonus (points)</label>
+                            <input type="number" step="any" min="0" id="wsSetBonus" style="width: 6em;" aria-label="Set member bonus (points)">
                         </div>
                         <!-- Sizing is inline on purpose: the emby-textarea stylesheet isn't always loaded for plugin pages. -->
                         <textarea id="wsSets" rows="24" spellcheck="false" aria-label="Sets (YAML)"
@@ -88,6 +88,8 @@
                             <label class="ws-check" style="margin-bottom: 0.4em;"><input type="checkbox" id="wsEnableMovies"> Movies</label>
                             <label class="ws-check" style="margin-bottom: 0.4em;"><input type="checkbox" id="wsEnableSeries"> Series</label>
                             <div class="ws-hint">When a type is off, Matchmaker, sets included, leaves its slots to the next provider in the library's order.</div>
+                            <label class="ws-check" style="margin: 0.8em 0 0.4em;"><input type="checkbox" id="wsEnableSuggestions"> Suggestions tab</label>
+                            <div class="ws-hint">Fills the "Because you watched" and "Because you like" rows of a movie library's Suggestions tab, with its own watched penalty (under Adjustments). Needs Movies ticked. Rows Matchmaker can't fill, and trailers, go to Jellyfin's own provider.</div>
                         </div>
 
                         <h3>People (points per person both titles share)</h3>
@@ -139,7 +141,8 @@
                         <div class="ws-grid">
                             <label class="ws-check"><input type="checkbox" id="wsUseRarity"> Discount common values (%)</label><input type="number" step="1" min="0" max="100" id="wsRarityStrengthPercent"><span class="ws-hint">How much less a genre, tag, studio or collection counts when many titles share it. At 100%, a genre half your library has is worth only a small fraction of a rare one. Shared people always earn their full weight. The <a href="#" data-goto-tab="preview" style="color: inherit;">preview</a> shows each discount.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseGenreMismatch"> Different genres penalty (%)</label><input type="number" step="1" min="0" max="100" id="wsGenreMismatchPercent"><span class="ws-hint">How much of its score a title loses when none of its genres match. Partly different genres lose proportionally less, and distinctive genres count more: Family against Horror costs far more than one film lacking "Drama". No penalty when either title has no genres.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseWatchedPenalty"> Watched penalty (%)</label><input type="number" step="1" min="0" max="100" id="wsWatchedPenaltyPercent"><span class="ws-hint">How much of its score a watched title loses. A series counts as watched once every episode is. Titles in a set with the viewed one always show.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseWatchedPenalty"> Watched penalty for More Like This (%)</label><input type="number" step="1" min="0" max="100" id="wsWatchedPenaltyPercent"><span class="ws-hint">How much of its score a watched title loses, set member bonus included. A series counts as watched once every episode is.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseSuggestionsWatchedPenalty"> Watched penalty for Suggestions (%)</label><input type="number" step="1" min="0" max="100" id="wsSuggestionsWatchedPenaltyPercent"><span class="ws-hint">The same for the Suggestions tab's "Because you watched" and "Because you like" rows. High by default, so watched titles, set members included, drop towards the end of a row rather than leaving it empty.</span>
                             <label class="ws-check"><input type="checkbox" id="wsMergeDuplicates"> Treat copies as one title</label><span></span><span class="ws-hint">Items with the same IMDb, TMDb or TVDb id (the same film in two libraries) never show for each other, show once in results, and watching one counts for all.</span>
                             <label for="wsMinimumScore">Minimum score</label><input type="number" step="any" min="0" id="wsMinimumScore"><span class="ws-hint">Titles below this are left for the next provider (set members always show). Use the <a href="#" data-goto-tab="preview" style="color: inherit;">preview</a> to pick a value.</span>
                         </div>
@@ -182,7 +185,7 @@
                 </form>
 
                 <div class="ws-panel" role="tabpanel" id="wsPanel-preview" aria-labelledby="wsTab-preview" hidden>
-                    <p class="ws-hint">Uses the values on the other tabs, even unsaved ones (sets included), with your own library access and watched history. Titles in a set with this one come first and are marked in blue. Enter a second title to see just that pair's score and why. The web client's details page asks for 12 titles; other apps may ask for more, so set "Show" to match. On the title's page, any provider above Matchmaker comes first, and Local Genre/Tag fills any slots Matchmaker leaves empty.</p>
+                    <p class="ws-hint">Uses the values on the other tabs, even unsaved ones (sets included), with your own library access and watched history. Titles in a set with this one are marked in blue. Enter a second title to see just that pair's score and why. The web client's details page asks for 12 titles; other apps may ask for more, so set "Show" to match. On the title's page, any provider above Matchmaker comes first, and Local Genre/Tag fills any slots Matchmaker leaves empty.</p>
                     <form id="wsPreviewForm" style="display: flex; gap: 1em; flex-wrap: wrap; align-items: center;">
                         <input type="text" id="wsPreviewTitle" placeholder="Title, details-page link or item id"
                             style="flex: 1 1 20em; box-sizing: border-box; padding: 0.45em 0.6em; font-size: 1em;">
@@ -202,7 +205,7 @@
 
                 // Keep in step with PluginConfiguration.cs.
                 var defaults = {
-                    EnableMovies: true, EnableSeries: true,
+                    EnableMovies: true, EnableSeries: true, EnableSuggestions: true,
                     UseDirectors: true, DirectorWeight: 1, UseWriters: true, WriterWeight: 1, UseCreators: true, CreatorWeight: 1,
                     UseProducers: true, ProducerWeight: 1, UseComposers: true, ComposerWeight: 1, UseOtherCrew: true, OtherCrewWeight: 1,
                     UseActors: true, ActorWeight: 1, UseBillingCurve: true, ActorHalfPointBilling: 5,
@@ -211,15 +214,15 @@
                     UseCollection: true, CollectionWeight: 2, UseMyCollections: true, MyCollectionWeight: 2,
                     UseLanguage: true, LanguageWeight: 2, UseCountry: true, CountryWeight: 1,
                     UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3,
-                    UseRarity: true, RarityStrengthPercent: 40, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20,
+                    UseRarity: true, RarityStrengthPercent: 40, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
                     MergeDuplicates: true, MinimumScore: 0,
-                    UseSets: true, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
+                    UseSets: true, SetBonus: 100, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
                     UsePlot: true, PlotWeight: 40, PlotUseMeilisearchPlugin: true,
                     PlotMeilisearchUrl: '', PlotMeilisearchApiKey: '', PlotIndexName: 'jellyfin-similarity-plot', TagsIndexName: 'jellyfin-similarity-tags', PlotModel: 'Alibaba-NLP/gte-modernbert-base',
                     UseSimilarTags: true, SimilarTagsWeight: 40,
                     IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, sequel, prequel, remake, reboot, spin off, 3d, imax'
                 };
-                var integerKeys = ['ActorHalfPointBilling', 'YearRange', 'RatingRange', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent'];
+                var integerKeys = ['ActorHalfPointBilling', 'YearRange', 'RatingRange', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
 
                 // Which inputs each checkbox switches on and off.
                 var toggles = {
@@ -230,7 +233,7 @@
                     UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
                     UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange'],
-                    UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent']
+                    UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
                 };
 
                 function setEnabled(input, on) {
@@ -312,16 +315,15 @@
                     result.Results.forEach(function (r, i) {
                         var box = el('div');
                         box.className = 'ws-result' + (r.Sets && r.Sets.length ? ' ws-in-set' : '');
-                        var inSet = r.Sets && r.Sets.length;
                         box.appendChild(el('div',
                             (comparing ? 'Score' : (i + 1) + '. ' + r.Name + (r.Year ? ' (' + r.Year + ')' : '')) + ': '
-                            + (inSet && !comparing ? 'set (' + r.Score.toFixed(1) + ' points)' : r.Score.toFixed(1))
+                            + r.Score.toFixed(1)
                             + (r.Watched ? '  · watched' : '')
                             + (!comparing && result.WithoutPlugin && result.WithoutPlugin.length && !r.InJellyfinList ? '  · not in Jellyfin\'s own list' : '')));
                         var list = el('ul');
                         r.Reasons.forEach(function (reason) {
                             if (reason.IsSet) {
-                                var setLine = el('li', reason.Reason + ' (always first)');
+                                var setLine = el('li', (reason.Points > 0 ? '+' + reason.Points.toFixed(1) + '  ' : '') + reason.Reason);
                                 setLine.className = 'ws-set';
                                 list.appendChild(setLine);
                                 return;

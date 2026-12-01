@@ -14,6 +14,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether the provider scores series.</summary>
     public bool EnableSeries { get; set; } = true;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether Matchmaker also fills the "Because you watched" and
+    /// "Because you like" rows of a movie library's Suggestions tab.
+    /// </summary>
+    public bool EnableSuggestions { get; set; } = true;
+
     /// <summary>The sets a fresh install starts with.</summary>
     public const string DefaultSets =
         "# Each group: a unique name, then a list of ids that all relate to each other.\n"
@@ -23,9 +29,15 @@ public class PluginConfiguration : BasePluginConfiguration
         + "# quote tmdb: and tvdb: ids inside [ ].\n";
 
     /// <summary>
-    /// Gets or sets a value indicating whether hand-made sets come first in More Like This.
+    /// Gets or sets a value indicating whether hand-made sets are used.
     /// </summary>
     public bool UseSets { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the points a title earns for being related to the viewed one by a set. Added
+    /// before the watched penalty, so a watched set member loses its share of them.
+    /// </summary>
+    public double SetBonus { get; set; } = 100;
 
     /// <summary>
     /// Gets or sets the set definitions, in YAML (see <see cref="Jellyfin.Plugin.Matchmaker.Sets.FilmSetIndex"/>).
@@ -247,6 +259,15 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets the percentage of its score a watched title loses (0–100).</summary>
     public int WatchedPenaltyPercent { get; set; } = 20;
+
+    /// <summary>Gets or sets a value indicating whether to use the watched penalty in the Suggestions tab's rows.</summary>
+    public bool UseSuggestionsWatchedPenalty { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the percentage of its score a watched title loses in the Suggestions tab's
+    /// rows (0–100). High, so watched titles sink to the end of a row without leaving it empty.
+    /// </summary>
+    public int SuggestionsWatchedPenaltyPercent { get; set; } = 95;
 
     /// <summary>
     /// Gets or sets a value indicating whether items with the same IMDb, TMDb or TVDb id count

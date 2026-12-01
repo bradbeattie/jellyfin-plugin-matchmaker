@@ -80,6 +80,12 @@ public sealed class SimilarityWeights
     /// </summary>
     public double GenreMismatch { get; set; }
 
+    /// <summary>
+    /// Gets or sets the points a title earns for being related to the viewed one by a hand-made
+    /// set, added before the watched penalty.
+    /// </summary>
+    public double SetBonus { get; set; } = 100;
+
     /// <summary>Gets or sets the fraction of the score a watched title loses (0.5 = half).</summary>
     public double WatchedPenalty { get; set; }
 
@@ -93,8 +99,9 @@ public sealed class SimilarityWeights
 
     /// <summary>Converts the saved configuration, clamping out-of-range values.</summary>
     /// <param name="c">The configuration.</param>
+    /// <param name="suggestions">Whether the weights are for the Suggestions tab, which has its own watched penalty.</param>
     /// <returns>The weights.</returns>
-    public static SimilarityWeights FromConfiguration(PluginConfiguration c)
+    public static SimilarityWeights FromConfiguration(PluginConfiguration c, bool suggestions = false)
     {
         ArgumentNullException.ThrowIfNull(c);
 
@@ -111,8 +118,11 @@ public sealed class SimilarityWeights
             RarityStrength = c.UseRarity ? Math.Clamp(c.RarityStrengthPercent, 0, 100) / 100.0 : 0,
             ActorHalfPointBilling = !c.UseBillingCurve || c.ActorHalfPointBilling <= 0 ? 0 : Math.Max(2, c.ActorHalfPointBilling),
             GenreMismatch = c.UseGenreMismatch ? Math.Clamp(c.GenreMismatchPercent, 0, 100) / 100.0 : 0,
-            WatchedPenalty = c.UseWatchedPenalty ? Math.Clamp(c.WatchedPenaltyPercent, 0, 100) / 100.0 : 0,
+            WatchedPenalty = suggestions
+                ? (c.UseSuggestionsWatchedPenalty ? Math.Clamp(c.SuggestionsWatchedPenaltyPercent, 0, 100) / 100.0 : 0)
+                : (c.UseWatchedPenalty ? Math.Clamp(c.WatchedPenaltyPercent, 0, 100) / 100.0 : 0),
             MinimumScore = NonNegative(c.MinimumScore),
+            SetBonus = c.UseSets ? NonNegative(c.SetBonus) : 0,
             MergeDuplicates = c.MergeDuplicates,
             IgnoredTags = Jellyfin.Plugin.Matchmaker.Plot.TagText.Ignored(c).Select(t => t.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal)
         };

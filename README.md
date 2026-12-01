@@ -3,7 +3,7 @@
 > [!WARNING]
 > This repository is entirely vibecoded: an AI wrote the code, tests and documentation, and a person directed it. No one has reviewed the code line by line. Use it at your own risk.
 
-A **More Like This** provider for movies and series. Titles you've grouped into **sets** by hand come first, in the order you listed them. The rest are scored on what they actually share: the people who made them, the characters in them, plot and tags by meaning (via Meilisearch), genres, studios, TMDb and personal collections, release year and parental rating. Values that many titles share count for less, and titles you've already watched lose 20% of their score instead of disappearing.
+A **More Like This** provider for movies and series. Titles you've grouped into **sets** by hand get a large bonus, so they normally lead. Titles are scored on what they actually share: the people who made them, the characters in them, plot and tags by meaning (via Meilisearch), genres, studios, TMDb and personal collections, release year and parental rating. Values that many titles share count for less, and titles you've already watched lose 20% of their score instead of disappearing.
 ## Why
 
 Jellyfin 12's built-in "Local Genre/Tag" provider scores movies on genres, tags, studios, directors and actors. It leaves out:
@@ -30,7 +30,7 @@ Lead actor's later role:
 
 Each set is a name and a list of titles. Everything in the list relates to everything else in it. A nested list is a sub-group: its titles relate to the rest of the set but not to each other. Above, Film C shows Films A and B, and each of them shows Film C, but A and B don't show each other.
 
-Titles related by a set come before every scored title, in the order the sets list them. They show even when watched or below the minimum score, and they keep their computed score, which the preview shows next to the set's name. They still respect each user's library access and parental limits, and titles not in your library are skipped. A title in several sets shows everything they relate it to, once.
+Titles related by a set earn a **set member bonus**, +100 points by default, on top of what they score. That's far more than titles usually score from what they share, so set members normally lead, with the ones that also share the most first. The bonus is counted once, however many sets relate a title. It's added before the watched penalty, so a watched set member loses its share of the bonus too: at the default 20% it keeps 80 of the 100 points and still leads, while at 95% it keeps 5 and falls back among the rest. Set members show even below the minimum score, and the preview lists the bonus next to the set's name. They still respect each user's library access and parental limits, and titles not in your library are skipped. A title in several sets shows everything they relate it to, once.
 
 | Syntax | Meaning |
 |---|---|
@@ -51,7 +51,7 @@ Rules:
 - TMDb numbers movies and shows separately, so `tmdb:` ids only ever match movies. Relate series by IMDb or TVDb id.
 - The older one-line format (`tt1, tt2/tt3  # name`) is still accepted and detected automatically. Inside YAML, `tt1/tt2` also works as a shorthand for `[tt1, tt2]`.
 
-As you type, the settings page checks the text with the plugin's own parser and lists any problems with line numbers. It won't save text it can't read at all. If unreadable sets reach the server some other way, the plugin keeps the last good sets and logs the error. Untick **Put sets first** to switch sets off without losing them.
+As you type, the settings page checks the text with the plugin's own parser and lists any problems with line numbers. It won't save text it can't read at all. If unreadable sets reach the server some other way, the plugin keeps the last good sets and logs the error. Untick **Set member bonus** to switch sets off without losing them.
 
 ## How a score is built
 
@@ -103,9 +103,9 @@ Titles that share at least one of the above then get:
 
 Then **different genres** scale the score down. The plugin works out what share of the two titles' combined genres only one of them has, with each genre weighted by rarity, and the score loses up to 40% in proportion. Completely different genres cut it by 40%, and identical genres leave it alone. Because of the rarity weighting, an animated family comedy (Animation, Family, Comedy) against a horror comedy loses most of the 40%, while a film that only lacks "Drama" loses almost nothing. There's no penalty when either title has no genres, since that's missing metadata rather than a difference. Tags aren't penalised: TMDb keywords are too numerous and inconsistent.
 
-Last, a **watched** title loses 20% of its total. A series counts as watched once every episode has been played.
+Last, a **watched** title loses 20% of its total (95% in the Suggestions tab's rows; see below). A series counts as watched once every episode has been played.
 
-The plugin's settings page has four tabs: **Sets**; **Scoring** for people, metadata, year, rating and adjustments; **Meilisearch** for plot and tag similarity, the connection, and index status; and **Preview**. Save covers every settings tab at once, while "Reset to defaults" resets only the tab you are viewing (the Sets tab has no reset, since there's no sensible default for your own sets). The page reopens on the tab you last used. Every feature has a checkbox, so you can switch off anything you don't want, such as character matching or the watched penalty, and every number is adjustable. Unticking a role also leaves it out of the people-carried-over bonus. On the **Preview** tab, type a title (or paste a details-page link) to see the top 15 (set "Show" to match your app) with a line-by-line breakdown of each score. Titles from sets come first, marked in blue with the set's name. The preview uses the values on the other tabs before you save them, plus your own library access and watched history. Below the list, the preview also shows what More Like This would show **without this plugin**: it asks Jellyfin's own similar-items manager, with your library's providers and order, while this plugin stands aside for that one request (other requests are unaffected). Titles both lists share are marked. Enter a second title under "Compare with" to see just that pair's score, line by line, even when it's below the minimum score. Comparisons work between two movies or two series, and the order matters slightly: character and plot scores are measured from the first title's point of view.
+The plugin's settings page has four tabs: **Sets**; **Scoring** for people, metadata, year, rating and adjustments; **Meilisearch** for plot and tag similarity, the connection, and index status; and **Preview**. Save covers every settings tab at once, while "Reset to defaults" resets only the tab you are viewing (the Sets tab has no reset, since there's no sensible default for your own sets). The page reopens on the tab you last used. Every feature has a checkbox, so you can switch off anything you don't want, such as character matching or the watched penalty, and every number is adjustable. Unticking a role also leaves it out of the people-carried-over bonus. On the **Preview** tab, type a title (or paste a details-page link) to see the top 15 (set "Show" to match your app) with a line-by-line breakdown of each score. Titles from sets are marked in blue with the set's name. The preview uses the values on the other tabs before you save them, plus your own library access and watched history. Below the list, the preview also shows what More Like This would show **without this plugin**: it asks Jellyfin's own similar-items manager, with your library's providers and order, while this plugin stands aside for that one request (other requests are unaffected). Titles both lists share are marked. Enter a second title under "Compare with" to see just that pair's score, line by line, even when it's below the minimum score. Comparisons work between two movies or two series, and the order matters slightly: character and plot scores are measured from the first title's point of view.
 
 ## Build
 
@@ -181,20 +181,29 @@ When Matchmaker finds fewer matches than the page asks for (12 on the web detail
 ## How it works
 
 - Two local providers (`ILocalSimilarItemsProvider<Movie>` and `<Series>`), both named **Matchmaker**. A local provider returns library items itself, so it can score on people and metadata rather than only on external ids.
-- Sets are parsed once when saved and resolved against the same in-memory index, through each title's IMDb, TMDb and TVDb ids. That's why one provider can put set members first and fill the rest by score, instead of needing a separate provider ranked above it.
+- Sets are parsed once when saved and resolved against the same in-memory index, through each title's IMDb, TMDb and TVDb ids. That's why one provider can rank set members and scored titles together, instead of needing a separate provider ranked above it.
 - On first use after a restart, the plugin reads every movie (or series) and its credits, including character names, into an in-memory index. Credits come from one bulk query per 500 titles. That takes a few seconds on large libraries, and the server log reports the count and time. After library changes, the index is rebuilt in the background, at most once a minute. A newly added title still gets its own More Like This right away, because the viewed title is always read live.
 - Each request scores the index in memory. It then makes two quick database queries: one for which titles the user may see (allowed libraries, parental limit, blocked tags), and one for which they have watched.
 - Items with the same IMDb, TMDb or TVDb id count as one title: a copy of the film you're viewing never shows, duplicates in the results show once (the copy you can access), and watching any copy counts as watching the title. Chains of copies are linked too: if A and B share an IMDb id and B and C a TMDb id, all three are one title. You can switch this off.
 - Settings take effect on the next page load. Results aren't cached.
 
+## Suggestions tab
+
+A movie library's **Suggestions** tab has "Because you watched…" and "Because you like…" rows. Jellyfin fills them through a separate batch request, which goes to one provider only: the first one it finds that supports batches. Plugins are found before the server's own providers, so Matchmaker gets these requests. Library provider order doesn't apply here.
+
+- The rows use the same scoring and sets as More Like This, but with their own **watched penalty**, 95% by default rather than 20%. Watched titles drop to the end of a row instead of crowding out ones you haven't seen, but a row is never left empty just because you've seen everything in it. The penalty applies to the set member bonus too, so a watched set member falls back with the other watched titles, while unwatched set members still lead. Both penalties are under Adjustments on the Scoring tab, each with its own checkbox.
+- Anything Matchmaker can't answer goes to Jellyfin's own provider (Local Genre/Tag), so no row goes missing. That covers trailers (shown when "Enable external content in suggestions" is on), titles with no matches, and every row when Matchmaker is off.
+- Untick **Suggestions tab** (or **Movies**) under **Use for** on the Scoring tab to hand all of these rows back to Jellyfin's own provider.
+- If another plugin also answers batch requests, whichever Jellyfin finds first gets them.
+
 ## Limits
 
 - **Memory.** The index lives in RAM: roughly 120 MB per 10,000 movies and series with TMDb's default of 15 actors per title, or about 210 MB with 40. Character matching accounts for 30–45% of that; while **Characters** is unticked, character names aren't kept, and ticking it again rebuilds the index in the background. While the index rebuilds after library changes, the old one stays in use, so usage briefly doubles. These figures come from synthetic libraries built with the plugin's own index code; your library's mix of cast, crew, tags and characters will move them.
 - It covers Movies and Series. Trailers, music and Live TV keep their built-in providers.
-- The Movies **Suggestions** tab ("Because you watched…") still uses the built-in scoring. Jellyfin builds that tab with a separate batch API, which this plugin doesn't take over.
+- On the Movies **Suggestions** tab, Matchmaker fills only the "Because you watched…" and "Because you like…" rows. The "Directed by…" and "Starring…" rows are plain searches for that person, which Jellyfin runs itself.
 - Matching is by name, ignoring case and surrounding spaces, which is how Jellyfin itself stores people. Two different people with the same name count as one.
 - Sets match the provider ids Jellyfin has for each title. If a set member doesn't show, check its IMDb, TMDb or TVDb id under **Edit metadata → External IDs**.
-- The web details page shows 12 titles. If a title has more set members than that, only the first 12 in your order appear.
+- The web details page shows 12 titles. If a title has more set members than that, only the 12 highest-scoring appear.
 
 ## Logging
 

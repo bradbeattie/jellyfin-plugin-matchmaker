@@ -7,7 +7,7 @@ using Xunit;
 
 namespace Jellyfin.Plugin.Matchmaker.Tests;
 
-/// <summary>Hand-made sets come before everything that's scored.</summary>
+/// <summary>Hand-made sets earn a bonus on top of what they score, and always show.</summary>
 public class SetsTests
 {
     private static ItemFeatures Film(string name, params string[] externalIds)
@@ -29,7 +29,7 @@ public class SetsTests
     }
 
     [Fact]
-    public void SetMembersComeFirstInTheOrderWritten_EvenSharingNothing()
+    public void SetMembersEarnTheBonusAndLead_EvenSharingNothing()
     {
         var source = Film("Source", "Imdb:tt1000001").With(Dimension.Director, "Director D");
         var first = Film("First in set", "Imdb:tt1000002");
@@ -38,12 +38,15 @@ public class SetsTests
 
         var results = Score(source, [sameDirector, second, first], "My set: [tt1000001, tt1000002, tt1000003]");
 
-        Assert.Equal(new[] { "First in set", "Second in set", "Same director" }, results.Select(r => r.Name));
+        // Ties between set members can come in either order.
+        Assert.Equal(new[] { "First in set", "Second in set" }, results.Take(2).Select(r => r.Name).Order());
+        Assert.Equal("Same director", results[2].Name);
         Assert.Equal(new[] { "My set" }, results[0].Sets);
         Assert.Null(results[2].Sets);
-        Assert.Equal(0, results[0].Score, 6);
+        Assert.Equal(100, results[0].Score, 6);
         var line = Assert.Single(results[0].Reasons!);
         Assert.Equal("Set: My set", line.Reason);
+        Assert.Equal(100, line.Points, 6);
         Assert.Equal(ReasonKind.Set, line.Kind);
     }
 
@@ -55,9 +58,33 @@ public class SetsTests
 
         var only = Assert.Single(Score(a, [b], "pair: [tt01, tt02]"));
 
-        Assert.Equal(30, only.Score, 6);
+        Assert.Equal(130, only.Score, 6);
         Assert.Equal(ReasonKind.Set, only.Reasons![0].Kind);
         Assert.Equal(ReasonKind.Director, only.Reasons[1].Kind);
+    }
+
+    [Fact]
+    public void WithNoBonusSetMembersStillShowOnTheirOwnScore()
+    {
+        var a = Film("A", "Imdb:tt01").With(Dimension.Director, "D");
+        var member = Film("Member", "Imdb:tt02");
+        var sameDirector = Film("Same director", "Imdb:tt03").With(Dimension.Director, "D");
+        var weights = DirectorWeights();
+        weights.SetBonus = 0;
+
+        var results = Score(a, [member, sameDirector], "pair: [tt01, tt02]", weights);
+
+        Assert.Equal(new[] { "Same director", "Member" }, results.Select(r => r.Name));
+        Assert.Equal(0, results[1].Score, 6);
+        Assert.Equal("Set: pair", Assert.Single(results[1].Reasons!).Reason);
+    }
+
+    [Fact]
+    public void TheBonusComesFromTheSettings()
+    {
+        Assert.Equal(100, SimilarityWeights.FromConfiguration(new Configuration.PluginConfiguration()).SetBonus, 6);
+        Assert.Equal(25, SimilarityWeights.FromConfiguration(new Configuration.PluginConfiguration { SetBonus = 25 }).SetBonus, 6);
+        Assert.Equal(0, SimilarityWeights.FromConfiguration(new Configuration.PluginConfiguration { UseSets = false }).SetBonus);
     }
 
     [Fact]

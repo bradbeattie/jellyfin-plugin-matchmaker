@@ -464,6 +464,74 @@ public class FeatureIndexTests
     }
 
     [Fact]
+    public void SuggestionsHaveTheirOwnWatchedPenalty()
+    {
+        var config = new PluginConfiguration { WatchedPenaltyPercent = 20, SuggestionsWatchedPenaltyPercent = 95 };
+
+        Assert.Equal(0.2, SimilarityWeights.FromConfiguration(config).WatchedPenalty, 6);
+        Assert.Equal(0.95, SimilarityWeights.FromConfiguration(config, suggestions: true).WatchedPenalty, 6);
+
+        // Each has its own switch.
+        config.UseWatchedPenalty = false;
+        Assert.Equal(0, SimilarityWeights.FromConfiguration(config).WatchedPenalty);
+        Assert.Equal(0.95, SimilarityWeights.FromConfiguration(config, suggestions: true).WatchedPenalty, 6);
+
+        config.UseWatchedPenalty = true;
+        config.UseSuggestionsWatchedPenalty = false;
+        Assert.Equal(0.2, SimilarityWeights.FromConfiguration(config).WatchedPenalty, 6);
+        Assert.Equal(0, SimilarityWeights.FromConfiguration(config, suggestions: true).WatchedPenalty);
+    }
+
+    [Fact]
+    public void AHighWatchedPenaltySinksWatchedTitlesWithoutDroppingThem()
+    {
+        var weights = Weights((Dimension.Director, 10), (Dimension.Genre, 1));
+        weights.WatchedPenalty = 0.95;
+        var source = Film("Source").With(Dimension.Director, "D").With(Dimension.Genre, "Drama");
+        var watched = Film("Watched").With(Dimension.Director, "D");
+        var unwatched = Film("Unwatched").With(Dimension.Genre, "Drama");
+        var watchedSetMember = Film("Set member").Also(f => f.ExternalIds = ["imdb:tt0000002"]);
+
+        var results = Score(source, [watched, unwatched, watchedSetMember], weights, new ScoreRequest
+        {
+            Played = new HashSet<Guid> { watched.Id, watchedSetMember.Id },
+            SetMembers = [("imdb:tt0000002", "Pair")]
+        });
+
+        Assert.Equal(new[] { "Set member", "Unwatched", "Watched" }, results.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void TheWatchedPenaltyAppliesToTheSetBonus()
+    {
+        var source = Film("Source").With(Dimension.Director, "D").With(Dimension.Genre, "Drama");
+        var unwatched = Film("Unwatched").With(Dimension.Genre, "Drama");
+        var watchedSetMember = Film("Watched set member").With(Dimension.Director, "D").Also(f => f.ExternalIds = ["imdb:tt0000002"]);
+        var unwatchedSetMember = Film("Unwatched set member").Also(f => f.ExternalIds = ["imdb:tt0000003"]);
+
+        IReadOnlyList<ScoredItem> Ranked(double penalty)
+        {
+            var weights = Weights((Dimension.Director, 10), (Dimension.Genre, 5));
+            weights.WatchedPenalty = penalty;
+            return Score(source, [unwatched, watchedSetMember, unwatchedSetMember], weights, new ScoreRequest
+            {
+                Played = new HashSet<Guid> { watchedSetMember.Id },
+                SetMembers = [("imdb:tt0000002", "Pair"), ("imdb:tt0000003", "Pair")]
+            });
+        }
+
+        // 20%: the watched set member keeps 88 of its 110 points and stays near the top.
+        var mild = Ranked(0.2);
+        Assert.Equal(new[] { "Unwatched set member", "Watched set member", "Unwatched" }, mild.Select(r => r.Name));
+        Assert.Equal(88, mild[1].Score, 6);
+
+        // 99%: it keeps 1.1 points, behind the unwatched title's 5, but still shows.
+        var harsh = Ranked(0.99);
+        Assert.Equal(new[] { "Unwatched set member", "Unwatched", "Watched set member" }, harsh.Select(r => r.Name));
+        Assert.Equal(1.1, harsh[2].Score, 6);
+    }
+
+    [Fact]
     public void LanguageAndCountryOnlyAddToTitlesThatShareSomethingElse()
     {
         var weights = Weights((Dimension.Director, 10), (Dimension.Language, 3), (Dimension.Country, 2));
@@ -858,5 +926,6 @@ public class FeatureIndexTests
         Assert.Equal(0.4, w.RarityStrength, 6);
         Assert.Equal(0.4, w.GenreMismatch, 6);
         Assert.Equal(0.2, w.WatchedPenalty, 6);
+        Assert.Equal(0.95, SimilarityWeights.FromConfiguration(new PluginConfiguration(), suggestions: true).WatchedPenalty, 6);
     }
 }
