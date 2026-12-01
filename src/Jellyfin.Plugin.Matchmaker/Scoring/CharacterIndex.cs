@@ -69,16 +69,19 @@ internal sealed class CharacterIndex
         for (var d = 0; d < titles.Count; d++)
         {
             documents[d] = [];
-            foreach (var (_, term, billing) in Terms(titles[d]))
+            foreach (var (_, word, billing) in Terms(titles[d]))
             {
-                var occurrence = new Occurrence(d, term, billing);
-                documents[d].Add(occurrence);
-                if (!postings.TryGetValue(term, out var list))
+                // Every occurrence points at the one copy of its term held as the key, rather
+                // than keeping its own; most of the index's memory is occurrences.
+                if (!postings.TryGetValue(word, out var list))
                 {
                     list = [];
-                    postings[term] = list;
+                    postings[word] = list;
                 }
 
+                var term = list.Count > 0 ? list[0].Term : word;
+                var occurrence = new Occurrence(d, term, billing);
+                documents[d].Add(occurrence);
                 list.Add(occurrence);
             }
         }
