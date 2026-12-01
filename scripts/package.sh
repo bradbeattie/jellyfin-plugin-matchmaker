@@ -1,6 +1,7 @@
 #!/bin/sh
 # Build the plugin and package it the way Jellyfin installs it:
-#   dist/matchmaker_<a.b.c.0>.zip       containing Matchmaker_<a.b.c.0>/ with both DLLs
+#   dist/matchmaker_<a.b.c.0>.zip       with both DLLs at the top level (Jellyfin unzips it
+#                                       into its own Matchmaker_<a.b.c.0> folder)
 #   dist/matchmaker_<a.b.c.0>.zip.md5   (Jellyfin repository manifests use MD5 checksums)
 #
 # Usage: scripts/package.sh [semver]
@@ -22,6 +23,8 @@ dotnet publish src/Jellyfin.Plugin.Matchmaker -c Release -o out -p:Version="$sem
 mkdir -p "dist/Matchmaker_$v"
 cp out/Jellyfin.Plugin.Matchmaker.dll out/YamlDotNet.dll "dist/Matchmaker_$v/"
 cd dist
-zip -qr "matchmaker_$v.zip" "Matchmaker_$v"
+# The DLLs go at the top of the zip. A folder inside it would end up nested as
+# plugins/Matchmaker_<v>/Matchmaker_<v>/ after Jellyfin installs it.
+(cd "Matchmaker_$v" && zip -qj "../matchmaker_$v.zip" Jellyfin.Plugin.Matchmaker.dll YamlDotNet.dll)
 md5sum "matchmaker_$v.zip" > "matchmaker_$v.zip.md5"
 echo "Packaged dist/matchmaker_$v.zip"
