@@ -155,7 +155,10 @@ public sealed class SimilarityService
                 Limit = limit,
                 Exclude = exclude,
                 IsAllowed = access is null ? null : access.Value.Allowed.Contains,
-                Played = access?.Played
+                Played = access?.Played,
+
+                // A watched set member shouldn't outrank the penalty set for these rows.
+                WatchedSetMembersFirst = false
             };
 
             await AddSetsAndNeighboursAsync(item, kind, source, request, weights, config, cancellationToken).ConfigureAwait(false);

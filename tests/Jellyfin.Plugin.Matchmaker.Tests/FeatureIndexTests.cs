@@ -495,6 +495,31 @@ public class FeatureIndexTests
     }
 
     [Fact]
+    public void WatchedSetMembersCanLoseTheirPlaceAtTheFront()
+    {
+        var weights = Weights((Dimension.Director, 10), (Dimension.Genre, 1));
+        weights.WatchedPenalty = 0.95;
+        var source = Film("Source").With(Dimension.Director, "D").With(Dimension.Genre, "Drama");
+        var unwatched = Film("Unwatched").With(Dimension.Genre, "Drama");
+        var watchedSetMember = Film("Watched set member").With(Dimension.Director, "D").Also(f => f.ExternalIds = ["imdb:tt0000002"]);
+        var unwatchedSetMember = Film("Unwatched set member").Also(f => f.ExternalIds = ["imdb:tt0000003"]);
+
+        ScoreRequest Request(bool first) => new()
+        {
+            Played = new HashSet<Guid> { watchedSetMember.Id },
+            SetMembers = [("imdb:tt0000002", "Pair"), ("imdb:tt0000003", "Pair")],
+            WatchedSetMembersFirst = first
+        };
+
+        var pinned = Score(source, [unwatched, watchedSetMember, unwatchedSetMember], weights, Request(true));
+        Assert.Equal(new[] { "Watched set member", "Unwatched set member", "Unwatched" }, pinned.Select(r => r.Name));
+
+        // 10 points less 95% is 0.5, below the unwatched title's 1, but it still shows.
+        var ranked = Score(source, [unwatched, watchedSetMember, unwatchedSetMember], weights, Request(false));
+        Assert.Equal(new[] { "Unwatched set member", "Unwatched", "Watched set member" }, ranked.Select(r => r.Name));
+    }
+
+    [Fact]
     public void LanguageAndCountryOnlyAddToTitlesThatShareSomethingElse()
     {
         var weights = Weights((Dimension.Director, 10), (Dimension.Language, 3), (Dimension.Country, 2));

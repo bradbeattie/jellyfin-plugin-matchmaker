@@ -516,7 +516,7 @@ public sealed class FeatureIndex
         var shown = new List<ScoredItem>();
         var shownTitles = new HashSet<int>();
         var ranked = results
-            .OrderBy(r => setRank.TryGetValue(r.Index, out var rank) ? rank : int.MaxValue)
+            .OrderBy(r => setRank.TryGetValue(r.Index, out var rank) && (request.WatchedSetMembersFirst || !r.Item.Watched) ? rank : int.MaxValue)
             .ThenByDescending(r => r.Item.Score)
             .ThenBy(r => r.Index);
         foreach (var (scored, i) in ranked)
@@ -891,6 +891,13 @@ public sealed class ScoreRequest
     /// in the library come before every scored title, whatever they score.
     /// </summary>
     public IReadOnlyList<(string ExternalId, string Group)>? SetMembers { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether watched set members still come first. When false,
+    /// they're ranked by their score (after the watched penalty) like any other title, though
+    /// they still show whatever they score.
+    /// </summary>
+    public bool WatchedSetMembersFirst { get; set; } = true;
 }
 
 /// <summary>One scored title.</summary>
