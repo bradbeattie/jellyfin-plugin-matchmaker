@@ -46,17 +46,36 @@ internal sealed class CharacterIndex
     ];
 
     private readonly int _documentCount;
-    private readonly Dictionary<string, List<Occurrence>> _postings;
-    private readonly Dictionary<string, int> _documentFrequency;
-    private readonly List<Occurrence>[] _documents;
+
+    // Terms are numbered; everything else is stored per term number, in plain arrays. Each
+    // term's postings are in document order, and a document appears once per occurrence.
+    private readonly Dictionary<string, int> _termIds;
+    private readonly int[][] _postingDocuments;
+    private readonly ushort[][] _postingBillings;
+    private readonly int[] _documentFrequency;
+    private readonly bool[] _isPhrase;
     private readonly ConcurrentDictionary<int, (double[] Lengths, double Average)> _lengthsByHalfAt = new();
 
-    private CharacterIndex(int documentCount, Dictionary<string, List<Occurrence>> postings, List<Occurrence>[] documents)
+    private CharacterIndex(int documentCount, Dictionary<string, int> termIds, int[][] postingDocuments, ushort[][] postingBillings)
     {
         _documentCount = documentCount;
-        _postings = postings;
-        _documents = documents;
-        _documentFrequency = postings.ToDictionary(p => p.Key, p => p.Value.Select(o => o.Document).Distinct().Count(), StringComparer.Ordinal);
+        _termIds = termIds;
+        _postingDocuments = postingDocuments;
+        _postingBillings = postingBillings;
+        _documentFrequency = new int[postingDocuments.Length];
+        _isPhrase = new bool[postingDocuments.Length];
+        foreach (var (term, id) in termIds)
+        {
+            _isPhrase[id] = IsPhrase(term);
+            var documents = postingDocuments[id];
+            for (var i = 0; i < documents.Length; i++)
+            {
+                if (i == 0 || documents[i] != documents[i - 1])
+                {
+                    _documentFrequency[id]++;
+                }
+            }
+        }
     }
 
     /// <summary>Builds the index; document i is title i.</summary>
@@ -64,29 +83,32 @@ internal sealed class CharacterIndex
     /// <returns>The index.</returns>
     public static CharacterIndex Build(IReadOnlyList<IReadOnlyList<CharacterCredit>> titles)
     {
-        var postings = new Dictionary<string, List<Occurrence>>(StringComparer.Ordinal);
-        var documents = new List<Occurrence>[titles.Count];
+        var termIds = new Dictionary<string, int>(StringComparer.Ordinal);
+        var documents = new List<List<int>>();
+        var billings = new List<List<ushort>>();
         for (var d = 0; d < titles.Count; d++)
         {
-            documents[d] = [];
-            foreach (var (_, word, billing) in Terms(titles[d]))
+            foreach (var (_, term, billing) in Terms(titles[d]))
             {
-                // Every occurrence points at the one copy of its term held as the key, rather
-                // than keeping its own; most of the index's memory is occurrences.
-                if (!postings.TryGetValue(word, out var list))
+                if (!termIds.TryGetValue(term, out var id))
                 {
-                    list = [];
-                    postings[word] = list;
+                    id = termIds.Count;
+                    termIds[term] = id;
+                    documents.Add([]);
+                    billings.Add([]);
                 }
 
-                var term = list.Count > 0 ? list[0].Term : word;
-                var occurrence = new Occurrence(d, term, billing);
-                documents[d].Add(occurrence);
-                list.Add(occurrence);
+                documents[id].Add(d);
+                billings[id].Add((ushort)Math.Clamp(billing, 0, ushort.MaxValue));
             }
         }
 
-        return new CharacterIndex(titles.Count, postings, documents);
+        termIds.TrimExcess();
+        return new CharacterIndex(
+            titles.Count,
+            termIds,
+            [.. documents.Select(list => list.ToArray())],
+            [.. billings.Select(list => list.ToArray())]);
     }
 
     /// <summary>
@@ -123,7 +145,7 @@ internal sealed class CharacterIndex
         var best = 0.0;
         foreach (var (term, queryWeight) in query)
         {
-            best += TermScore(term, queryWeight, sourceTf[term], sourceLength, average);
+            best += TermScore(DocumentFrequency(term), IsPhrase(term), queryWeight, sourceTf[term], sourceLength, average);
         }
 
         if (best <= 0)
@@ -134,25 +156,29 @@ internal sealed class CharacterIndex
         var raw = new Dictionary<int, double>();
         foreach (var (term, queryWeight) in query)
         {
-            if (!_postings.TryGetValue(term, out var list))
+            if (!_termIds.TryGetValue(term, out var id))
             {
                 continue;
             }
 
             // Postings are in document order, so each title's occurrences are adjacent.
+            var documents = _postingDocuments[id];
+            var billings = _postingBillings[id];
+            var df = _documentFrequency[id];
+            var phrase = _isPhrase[id];
             var i = 0;
-            while (i < list.Count)
+            while (i < documents.Length)
             {
-                var document = list[i].Document;
+                var document = documents[i];
                 var tf = 0.0;
-                for (; i < list.Count && list[i].Document == document; i++)
+                for (; i < documents.Length && documents[i] == document; i++)
                 {
-                    tf += FeatureIndex.Billing(list[i].Billing, halfAt);
+                    tf += FeatureIndex.Billing(billings[i], halfAt);
                 }
 
                 if (!skip.Contains(document))
                 {
-                    raw[document] = raw.GetValueOrDefault(document) + TermScore(term, queryWeight, tf, lengths[document], average);
+                    raw[document] = raw.GetValueOrDefault(document) + TermScore(df, phrase, queryWeight, tf, lengths[document], average);
                 }
             }
         }
@@ -174,9 +200,8 @@ internal sealed class CharacterIndex
     /// <returns>Display names.</returns>
     public IReadOnlyList<string> Shared(IReadOnlyList<CharacterCredit> source, int document)
     {
-        var terms = _documents[document].Select(o => o.Term).ToHashSet(StringComparer.Ordinal);
         return Terms(source)
-            .Where(t => terms.Contains(t.Term))
+            .Where(t => _termIds.TryGetValue(t.Term, out var id) && Array.BinarySearch(_postingDocuments[id], document) >= 0)
             .Select(t => t.Display)
             .Distinct(StringComparer.OrdinalIgnoreCase)
             .ToList();
@@ -297,45 +322,48 @@ internal sealed class CharacterIndex
         return query;
     }
 
-    private double TermScore(string term, double queryWeight, double tf, double length, double averageLength)
+    private static bool IsPhrase(string term) => term.StartsWith(PhrasePrefix, StringComparison.Ordinal);
+
+    // A term no indexed title has (the source isn't indexed) counts as unique.
+    private int DocumentFrequency(string term)
+        => _termIds.TryGetValue(term, out var id) ? _documentFrequency[id] : 1;
+
+    private double TermScore(int df, bool phrase, double queryWeight, double tf, double length, double averageLength)
     {
         if (tf <= 0)
         {
             return 0;
         }
 
-        // BM25 idf, kept positive; a term no indexed title has (the source isn't indexed) counts as unique.
-        var df = _documentFrequency.GetValueOrDefault(term, 1);
+        // BM25 idf, kept positive.
         var idf = Math.Log(1 + ((_documentCount - df + 0.5) / (df + 0.5)));
         var norm = averageLength > 0 ? 1 - B + (B * length / averageLength) : 1;
-        var boost = term.StartsWith(PhrasePrefix, StringComparison.Ordinal) ? PhraseBoost : 1;
+        var boost = phrase ? PhraseBoost : 1;
         return boost * idf * queryWeight * (tf * (K1 + 1) / (tf + (K1 * norm)));
     }
 
-    // Document lengths depend on the billing curve, so they're computed once per setting.
+    // Document lengths depend on the billing curve, so they're computed once per setting. A
+    // document's length is the billing-weighted count of its words (full names aren't counted).
     private (double[] Lengths, double Average) LengthsFor(int halfAt)
         => _lengthsByHalfAt.GetOrAdd(halfAt, h =>
         {
-            var lengths = new double[_documents.Length];
-            var withCharacters = 0;
-            for (var d = 0; d < _documents.Length; d++)
+            var lengths = new double[_documentCount];
+            for (var id = 0; id < _postingDocuments.Length; id++)
             {
-                foreach (var occurrence in _documents[d])
+                if (_isPhrase[id])
                 {
-                    if (!occurrence.Term.StartsWith(PhrasePrefix, StringComparison.Ordinal))
-                    {
-                        lengths[d] += FeatureIndex.Billing(occurrence.Billing, h);
-                    }
+                    continue;
                 }
 
-                if (lengths[d] > 0)
+                var documents = _postingDocuments[id];
+                var billings = _postingBillings[id];
+                for (var i = 0; i < documents.Length; i++)
                 {
-                    withCharacters++;
+                    lengths[documents[i]] += FeatureIndex.Billing(billings[i], h);
                 }
             }
 
+            var withCharacters = lengths.Count(l => l > 0);
             return (lengths, withCharacters > 0 ? lengths.Sum() / withCharacters : 0);
         });
-
-    private readonly record struct Occurrence(int Document, string Term, int Billing);
 }
