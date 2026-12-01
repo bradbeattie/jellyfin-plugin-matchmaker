@@ -255,6 +255,12 @@ public class PluginConfiguration : BasePluginConfiguration
     public int WatchedPenaltyPercent { get; set; } = 20;
 
     /// <summary>
+    /// Gets or sets the percentage of its score a watched title loses in the Suggestions tab's
+    /// rows (0–100). High, so watched titles sink to the end of a row without leaving it empty.
+    /// </summary>
+    public int SuggestionsWatchedPenaltyPercent { get; set; } = 95;
+
+    /// <summary>
     /// Gets or sets a value indicating whether items with the same IMDb, TMDb or TVDb id count
     /// as one title (never shown for each other, shown once in results).
     /// </summary>

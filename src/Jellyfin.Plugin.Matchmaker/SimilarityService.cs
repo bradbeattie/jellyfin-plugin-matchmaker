@@ -101,7 +101,7 @@ public sealed class SimilarityService
     /// <summary>
     /// Scores the library against several items at once for one user, for the Suggestions tab.
     /// The user's library access and watched titles are read once for the whole batch, and
-    /// watched titles are left out rather than losing points.
+    /// watched titles lose the Suggestions watched penalty instead of the usual one.
     /// </summary>
     /// <param name="items">The items to find matches for.</param>
     /// <param name="kind">The item type to compare against (Movie or Series).</param>
@@ -130,9 +130,9 @@ public sealed class SimilarityService
             return results;
         }
 
-        var weights = SimilarityWeights.FromConfiguration(config);
+        var weights = SimilarityWeights.FromConfiguration(config, suggestions: true);
         var index = await _index.GetAsync(kind, cancellationToken).ConfigureAwait(false);
-        (HashSet<Guid> Allowed, HashSet<Guid>? Played)? access = user is null ? null : UserAccess(kind, user, true);
+        (HashSet<Guid> Allowed, HashSet<Guid>? Played)? access = user is null ? null : UserAccess(kind, user, weights.WatchedPenalty > 0);
         var exclude = excludeIds.Count > 0 ? excludeIds.ToHashSet() : null;
 
         // Jellyfin loads IMDb, TMDb and TVDb ids only when a request asks for them, and the
@@ -155,8 +155,7 @@ public sealed class SimilarityService
                 Limit = limit,
                 Exclude = exclude,
                 IsAllowed = access is null ? null : access.Value.Allowed.Contains,
-                Played = access?.Played,
-                HideWatched = true
+                Played = access?.Played
             };
 
             await AddSetsAndNeighboursAsync(item, kind, source, request, weights, config, cancellationToken).ConfigureAwait(false);

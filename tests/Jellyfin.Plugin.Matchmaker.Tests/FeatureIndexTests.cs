@@ -464,29 +464,34 @@ public class FeatureIndexTests
     }
 
     [Fact]
-    public void HideWatchedLeavesOutWatchedTitlesSetMembersAndCopiesIncluded()
+    public void SuggestionsHaveTheirOwnWatchedPenalty()
     {
-        var weights = Weights((Dimension.Director, 10));
-        weights.WatchedPenalty = 0.2;
-        var source = Film("Source").With(Dimension.Director, "D");
-        var unwatched = Film("Unwatched").With(Dimension.Director, "D");
-        var watched = Film("Watched").With(Dimension.Director, "D").Also(f => f.ExternalIds = ["imdb:tt0000001"]);
-        var otherCopy = Film("Watched (other copy)").Also(f => { f.PresentationKey = "other copy"; f.ExternalIds = ["imdb:tt0000001"]; });
+        var config = new PluginConfiguration { WatchedPenaltyPercent = 20, SuggestionsWatchedPenaltyPercent = 95 };
+
+        Assert.Equal(0.2, SimilarityWeights.FromConfiguration(config).WatchedPenalty, 6);
+        Assert.Equal(0.95, SimilarityWeights.FromConfiguration(config, suggestions: true).WatchedPenalty, 6);
+
+        config.UseWatchedPenalty = false;
+        Assert.Equal(0, SimilarityWeights.FromConfiguration(config, suggestions: true).WatchedPenalty);
+    }
+
+    [Fact]
+    public void AHighWatchedPenaltySinksWatchedTitlesWithoutDroppingThem()
+    {
+        var weights = Weights((Dimension.Director, 10), (Dimension.Genre, 1));
+        weights.WatchedPenalty = 0.95;
+        var source = Film("Source").With(Dimension.Director, "D").With(Dimension.Genre, "Drama");
+        var watched = Film("Watched").With(Dimension.Director, "D");
+        var unwatched = Film("Unwatched").With(Dimension.Genre, "Drama");
         var watchedSetMember = Film("Set member").Also(f => f.ExternalIds = ["imdb:tt0000002"]);
-        var library = new[] { unwatched, watched, otherCopy, watchedSetMember };
 
-        ScoreRequest Request(bool hide) => new()
+        var results = Score(source, [watched, unwatched, watchedSetMember], weights, new ScoreRequest
         {
-            Played = new HashSet<Guid> { otherCopy.Id, watchedSetMember.Id },
-            SetMembers = [("imdb:tt0000002", "Pair")],
-            HideWatched = hide
-        };
+            Played = new HashSet<Guid> { watched.Id, watchedSetMember.Id },
+            SetMembers = [("imdb:tt0000002", "Pair")]
+        });
 
-        var penalised = Score(source, library, weights, Request(false));
-        Assert.Equal(new[] { "Set member", "Unwatched", "Watched" }, penalised.Select(r => r.Name));
-
-        var hidden = Score(source, library, weights, Request(true));
-        Assert.Equal("Unwatched", Assert.Single(hidden).Name);
+        Assert.Equal(new[] { "Set member", "Unwatched", "Watched" }, results.Select(r => r.Name));
     }
 
     [Fact]
@@ -884,5 +889,6 @@ public class FeatureIndexTests
         Assert.Equal(0.4, w.RarityStrength, 6);
         Assert.Equal(0.4, w.GenreMismatch, 6);
         Assert.Equal(0.2, w.WatchedPenalty, 6);
+        Assert.Equal(0.95, SimilarityWeights.FromConfiguration(new PluginConfiguration(), suggestions: true).WatchedPenalty, 6);
     }
 }

@@ -58,12 +58,13 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         var c = Configuration;
         LoadSets(c.Sets);
         _logger.LogInformation(
-            "Matchmaker: settings saved (movies {Movies}, series {Series}, sets {UseSets}, rarity {Rarity}%, watched penalty {Watched}%)",
+            "Matchmaker: settings saved (movies {Movies}, series {Series}, sets {UseSets}, rarity {Rarity}%, watched penalty {Watched}% in More Like This and {SuggestionsWatched}% in Suggestions)",
             c.EnableMovies,
             c.EnableSeries,
             c.UseSets,
             c.RarityStrengthPercent,
-            c.WatchedPenaltyPercent);
+            c.WatchedPenaltyPercent,
+            c.SuggestionsWatchedPenaltyPercent);
     }
 
     /// <summary>
