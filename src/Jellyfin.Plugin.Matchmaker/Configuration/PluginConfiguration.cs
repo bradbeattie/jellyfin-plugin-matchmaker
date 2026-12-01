@@ -195,6 +195,24 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public double MyCollectionWeight { get; set; } = 2;
 
+    /// <summary>Gets or sets a value indicating whether to use the same original language.</summary>
+    public bool UseLanguage { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the points for the same original language. Only added to titles that already
+    /// share something else.
+    /// </summary>
+    public double LanguageWeight { get; set; } = 2;
+
+    /// <summary>Gets or sets a value indicating whether to use production countries.</summary>
+    public bool UseCountry { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the points per shared production country. Only added to titles that already
+    /// share something else.
+    /// </summary>
+    public double CountryWeight { get; set; } = 1;
+
     /// <summary>Gets or sets a value indicating whether to use year proximity.</summary>
     public bool UseYear { get; set; } = true;
 

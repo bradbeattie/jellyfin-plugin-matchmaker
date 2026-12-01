@@ -489,6 +489,41 @@ public class FeatureIndexTests
         Assert.Equal("Unwatched", Assert.Single(hidden).Name);
     }
 
+    [Fact]
+    public void LanguageAndCountryOnlyAddToTitlesThatShareSomethingElse()
+    {
+        var weights = Weights((Dimension.Director, 10), (Dimension.Language, 3), (Dimension.Country, 2));
+        var source = Film("Harbour Lights").With(Dimension.Director, "Min Seo").With(Dimension.Language, "ko").With(Dimension.Country, "South Korea");
+        var sameDirector = Film("Night Ferry").With(Dimension.Director, "Min Seo").With(Dimension.Language, "ko").With(Dimension.Country, "South Korea", "Japan");
+        var onlyLanguage = Film("Unrelated").With(Dimension.Language, "ko").With(Dimension.Country, "South Korea");
+
+        var results = Score(source, [sameDirector, onlyLanguage], weights, new ScoreRequest { Explain = true });
+
+        var result = Assert.Single(results);
+        Assert.Equal("Night Ferry", result.Name);
+        Assert.Equal(15, result.Score, 6);
+        Assert.Contains(result.Reasons!, r => r.Reason == "Original language: Korean" && r.Kind == ReasonKind.Language);
+        Assert.Contains(result.Reasons!, r => r.Reason == "Country: South Korea" && r.Kind == ReasonKind.Country);
+    }
+
+    [Fact]
+    public void LanguageAndCountryCountForLessWhenCommon()
+    {
+        var weights = Weights((Dimension.Genre, 1), (Dimension.Language, 10));
+        weights.RarityStrength = 1;
+        var source = Film("Source").With(Dimension.Genre, "Thriller").With(Dimension.Language, "ko");
+        var korean = Film("Korean").With(Dimension.Genre, "Thriller").With(Dimension.Language, "ko");
+        var english = Enumerable.Range(0, 40).Select(i => Film("English " + i).With(Dimension.Language, "en")).ToList();
+        var englishSource = Film("English source").With(Dimension.Genre, "Thriller").With(Dimension.Language, "en");
+        var englishThriller = Film("English thriller").With(Dimension.Genre, "Thriller").With(Dimension.Language, "en");
+
+        var index = FeatureIndex.Build(english.Concat([source, korean, englishSource, englishThriller]));
+        var koreanScore = index.Score(source, new ScoreRequest(), weights).Single(r => r.Name == "Korean").Score;
+        var englishScore = index.Score(englishSource, new ScoreRequest(), weights).Single(r => r.Name == "English thriller").Score;
+
+        Assert.True(koreanScore > englishScore + 3, $"{koreanScore} vs {englishScore}");
+    }
+
     private static SimilarityWeights MismatchWeights(double rarity = 0)
     {
         var w = Weights((Dimension.Director, 30), (Dimension.Genre, 10));

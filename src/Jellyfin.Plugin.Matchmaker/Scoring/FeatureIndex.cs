@@ -342,9 +342,17 @@ public sealed class FeatureIndex
                 // something. The discount is for genres, tags, studios and collections.
                 var rarity = IsPerson(dimension) ? 1 : Rarity(list.Count, weights.RarityStrength);
                 var documentFrequency = list.Count;
+                var supporting = IsSupporting(dimension);
                 foreach (var posting in list)
                 {
                     if (self.Contains(posting.Item))
+                    {
+                        continue;
+                    }
+
+                    // Sharing a language or a country alone doesn't make two films similar, so
+                    // these only add to titles that already share something.
+                    if (supporting && !acc.IsTouched(posting.Item))
                     {
                         continue;
                     }
@@ -743,8 +751,18 @@ public sealed class FeatureIndex
         Dimension.Studio => ReasonKind.Studio,
         Dimension.Collection => ReasonKind.Collection,
         Dimension.MyCollection => ReasonKind.MyCollection,
+        Dimension.Language => ReasonKind.Language,
+        Dimension.Country => ReasonKind.Country,
         _ => ReasonKind.Other
     };
+
+    /// <summary>
+    /// Whether a dimension only adds to titles that already share something else. These come last
+    /// in <see cref="Dimension"/>, so every other dimension has been scored by the time they are.
+    /// </summary>
+    /// <param name="dimension">The dimension.</param>
+    /// <returns>True for language and country.</returns>
+    internal static bool IsSupporting(Dimension dimension) => dimension is Dimension.Language or Dimension.Country;
 
     /// <summary>Whether a dimension is a role people are credited in (exempt from the rarity discount).</summary>
     /// <param name="dimension">The dimension.</param>
@@ -761,6 +779,7 @@ public sealed class FeatureIndex
             Dimension.Collection => string.Create(CultureInfo.InvariantCulture, $"Same collection (TMDb {display})"),
             Dimension.OtherCrew => string.Create(CultureInfo.InvariantCulture, $"Crew: {display}"),
             Dimension.MyCollection => string.Create(CultureInfo.InvariantCulture, $"In your collection: {display}"),
+            Dimension.Language => string.Create(CultureInfo.InvariantCulture, $"Original language: {Languages.DisplayName(display)}"),
             _ => string.Create(CultureInfo.InvariantCulture, $"{dimension}: {display}")
         };
 
@@ -791,6 +810,8 @@ public sealed class FeatureIndex
         public double[] Scores { get; }
 
         public List<int> Touched { get; } = [];
+
+        public bool IsTouched(int item) => _seen[item];
 
         public void Touch(int item)
         {
@@ -954,6 +975,12 @@ public enum ReasonKind
 
     /// <summary>A shared collection of yours.</summary>
     MyCollection,
+
+    /// <summary>The same original language.</summary>
+    Language,
+
+    /// <summary>A shared production country.</summary>
+    Country,
 
     /// <summary>Year released.</summary>
     Year,

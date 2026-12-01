@@ -122,6 +122,8 @@ public sealed class SimilarityWeights
         w.PerMatch[Dimension.Studio] = c.UseStudios ? NonNegative(c.StudioWeight) : 0;
         w.PerMatch[Dimension.Collection] = c.UseCollection ? NonNegative(c.CollectionWeight) : 0;
         w.PerMatch[Dimension.MyCollection] = c.UseMyCollections ? NonNegative(c.MyCollectionWeight) : 0;
+        w.PerMatch[Dimension.Language] = c.UseLanguage ? NonNegative(c.LanguageWeight) : 0;
+        w.PerMatch[Dimension.Country] = c.UseCountry ? NonNegative(c.CountryWeight) : 0;
         w.PerMatch[Dimension.Director] = c.UseDirectors ? NonNegative(c.DirectorWeight) : 0;
         w.PerMatch[Dimension.Writer] = c.UseWriters ? NonNegative(c.WriterWeight) : 0;
         w.PerMatch[Dimension.Producer] = c.UseProducers ? NonNegative(c.ProducerWeight) : 0;

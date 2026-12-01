@@ -39,5 +39,16 @@ public enum Dimension
     Actor,
 
     /// <summary>Any other credited role (editor, narrator, and so on).</summary>
-    OtherCrew
+    OtherCrew,
+
+    /// <summary>
+    /// Original language, as a lower-case ISO 639-1 code where one is known. Adds points only to
+    /// titles that already share something else.
+    /// </summary>
+    Language,
+
+    /// <summary>
+    /// Production countries. Adds points only to titles that already share something else.
+    /// </summary>
+    Country
 }

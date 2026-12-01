@@ -118,6 +118,8 @@
                             <label class="ws-check"><input type="checkbox" id="wsUseStudios"> Studio or network</label><input type="number" step="any" min="0" id="wsStudioWeight"><span></span>
                             <label class="ws-check"><input type="checkbox" id="wsUseCollection"> Same TMDb collection</label><input type="number" step="any" min="0" id="wsCollectionWeight"><span class="ws-hint">The franchise TMDb assigns (every film in one series, say).</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseMyCollections"> Same collection of yours</label><input type="number" step="any" min="0" id="wsMyCollectionWeight"><span class="ws-hint">Per shared collection you made in Jellyfin ("Christmas", "Heist films"). Big collections count less. Collections Jellyfin made from TMDb are left to the setting above, so they don't count twice.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseLanguage"> Original language</label><input type="number" step="any" min="0" id="wsLanguageWeight"><span class="ws-hint">Only added to titles that already share something else. Common languages count less.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseCountry"> Production country</label><input type="number" step="any" min="0" id="wsCountryWeight"><span class="ws-hint">Per shared country. Only added to titles that already share something else. Common countries count less. TMDb supplies countries for movies but not for series.</span>
                         </div>
 
                         <div style="margin: -0.5em 0 1.5em;">
@@ -209,6 +211,7 @@
                     UseSharedPeople: true, SharedPeopleWeight: 10, UseCharacters: true, CharacterWeight: 10,
                     UseGenres: true, GenreWeight: 2, UseTags: true, TagWeight: 4, UseStudios: true, StudioWeight: 1,
                     UseCollection: true, CollectionWeight: 2, UseMyCollections: true, MyCollectionWeight: 2,
+                    UseLanguage: true, LanguageWeight: 2, UseCountry: true, CountryWeight: 1,
                     UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3,
                     UseRarity: true, RarityStrengthPercent: 40, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20,
                     MergeDuplicates: true, MinimumScore: 0,
@@ -227,6 +230,7 @@
                     UseActors: ['ActorWeight'], UseBillingCurve: ['ActorHalfPointBilling'],
                     UseSharedPeople: ['SharedPeopleWeight'], UseCharacters: ['CharacterWeight'],
                     UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseMyCollections: ['MyCollectionWeight'],
+                    UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
                     UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange'],
                     UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent']
                 };
