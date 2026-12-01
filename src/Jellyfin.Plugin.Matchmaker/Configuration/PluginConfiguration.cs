@@ -260,6 +260,9 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the percentage of its score a watched title loses (0–100).</summary>
     public int WatchedPenaltyPercent { get; set; } = 20;
 
+    /// <summary>Gets or sets a value indicating whether to use the watched penalty in the Suggestions tab's rows.</summary>
+    public bool UseSuggestionsWatchedPenalty { get; set; } = true;
+
     /// <summary>
     /// Gets or sets the percentage of its score a watched title loses in the Suggestions tab's
     /// rows (0–100). High, so watched titles sink to the end of a row without leaving it empty.

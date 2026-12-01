@@ -118,7 +118,9 @@ public sealed class SimilarityWeights
             RarityStrength = c.UseRarity ? Math.Clamp(c.RarityStrengthPercent, 0, 100) / 100.0 : 0,
             ActorHalfPointBilling = !c.UseBillingCurve || c.ActorHalfPointBilling <= 0 ? 0 : Math.Max(2, c.ActorHalfPointBilling),
             GenreMismatch = c.UseGenreMismatch ? Math.Clamp(c.GenreMismatchPercent, 0, 100) / 100.0 : 0,
-            WatchedPenalty = c.UseWatchedPenalty ? Math.Clamp(suggestions ? c.SuggestionsWatchedPenaltyPercent : c.WatchedPenaltyPercent, 0, 100) / 100.0 : 0,
+            WatchedPenalty = suggestions
+                ? (c.UseSuggestionsWatchedPenalty ? Math.Clamp(c.SuggestionsWatchedPenaltyPercent, 0, 100) / 100.0 : 0)
+                : (c.UseWatchedPenalty ? Math.Clamp(c.WatchedPenaltyPercent, 0, 100) / 100.0 : 0),
             MinimumScore = NonNegative(c.MinimumScore),
             SetBonus = c.UseSets ? NonNegative(c.SetBonus) : 0,
             MergeDuplicates = c.MergeDuplicates,

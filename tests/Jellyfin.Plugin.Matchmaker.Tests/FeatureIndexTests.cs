@@ -471,7 +471,14 @@ public class FeatureIndexTests
         Assert.Equal(0.2, SimilarityWeights.FromConfiguration(config).WatchedPenalty, 6);
         Assert.Equal(0.95, SimilarityWeights.FromConfiguration(config, suggestions: true).WatchedPenalty, 6);
 
+        // Each has its own switch.
         config.UseWatchedPenalty = false;
+        Assert.Equal(0, SimilarityWeights.FromConfiguration(config).WatchedPenalty);
+        Assert.Equal(0.95, SimilarityWeights.FromConfiguration(config, suggestions: true).WatchedPenalty, 6);
+
+        config.UseWatchedPenalty = true;
+        config.UseSuggestionsWatchedPenalty = false;
+        Assert.Equal(0.2, SimilarityWeights.FromConfiguration(config).WatchedPenalty, 6);
         Assert.Equal(0, SimilarityWeights.FromConfiguration(config, suggestions: true).WatchedPenalty);
     }
 
