@@ -42,10 +42,10 @@
 
   <rect width="960" height="540" fill="url(#bg)"/>
 
-  <!-- Light source and the beam, visible above and below the posters -->
+  <!-- The spotlight scene, scaled up top so the name can sit in the pool of light below -->
+  <g transform="translate(480 18) scale(0.8) translate(-480 -38)">
   <circle cx="480" cy="38" r="46" fill="url(#source)"/>
-  <polygon points="480,38 412,478 548,478" fill="url(#beam)" filter="url(#soft)"/>
-  <ellipse cx="480" cy="478" rx="120" ry="18" fill="url(#pool)"/>
+  <polygon points="480,38 400,530 560,530" fill="url(#beam)" filter="url(#soft)"/>
 
   <!-- The two posters -->
   <rect x="305" y="115" width="210" height="310" rx="14" fill="url(#posterA)" transform="rotate(-9 410 270)"/>
@@ -57,7 +57,10 @@
     <rect x="445" y="115" width="210" height="310" rx="14" fill="url(#lit)" transform="rotate(9 550 270)"/>
   </g>
 
-  <!-- Heart standing in the light -->
-  <path d="M0 30 C-50 -5 -45 -45 -20 -45 C-8 -45 0 -36 0 -28 C0 -36 8 -45 20 -45 C45 -45 50 -5 0 30Z"
-        fill="#c2185b" transform="translate(480 322) scale(0.85)"/>
+  </g>
+
+  <!-- The name, standing in the pool of light -->
+  <ellipse cx="480" cy="438" rx="300" ry="62" fill="url(#pool)"/>
+  <text x="480" y="462" text-anchor="middle" font-family="Inter, 'Helvetica Neue', Arial, sans-serif"
+        font-weight="700" font-size="76" letter-spacing="-1.5" fill="#fff8e6">Matchmaker</text>
 </svg>
