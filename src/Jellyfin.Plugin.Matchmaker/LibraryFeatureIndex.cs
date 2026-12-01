@@ -280,6 +280,11 @@ public sealed class LibraryFeatureIndex : IDisposable
             features.Values[Dimension.Genre] = item.Genres ?? [];
             features.Values[Dimension.Tag] = item.Tags ?? [];
             features.Values[Dimension.Studio] = item.Studios ?? [];
+            features.Values[Dimension.Country] = item.ProductionLocations ?? [];
+            if (Languages.Key(item.OriginalLanguage) is { } language)
+            {
+                features.Values[Dimension.Language] = [language];
+            }
             features.ExternalIds = new[] { MetadataProvider.Imdb, MetadataProvider.Tmdb, MetadataProvider.Tvdb }
                 .Select(p => item.TryGetProviderId(p, out var id) ? p.ToString() + ":" + id : null)
                 .OfType<string>()
