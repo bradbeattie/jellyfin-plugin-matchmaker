@@ -179,7 +179,7 @@ When Matchmaker finds fewer matches than the page asks for (12 on the web detail
 
 ## Limits
 
-- **Memory.** The index lives in RAM: roughly 120 MB per 10,000 movies and series with TMDb's default of 15 actors per title, or about 210 MB with 40. Character matching accounts for 30–45% of that. While the index rebuilds after library changes, the old one stays in use, so usage briefly doubles. These figures come from synthetic libraries built with the plugin's own index code; your library's mix of cast, crew, tags and characters will move them.
+- **Memory.** The index lives in RAM: roughly 120 MB per 10,000 movies and series with TMDb's default of 15 actors per title, or about 210 MB with 40. Character matching accounts for 30–45% of that; while **Characters** is unticked, character names aren't kept, and ticking it again rebuilds the index in the background. While the index rebuilds after library changes, the old one stays in use, so usage briefly doubles. These figures come from synthetic libraries built with the plugin's own index code; your library's mix of cast, crew, tags and characters will move them.
 - It covers Movies and Series. Trailers, music and Live TV keep their built-in providers.
 - The Movies **Suggestions** tab ("Because you watched…") still uses the built-in scoring. Jellyfin builds that tab with a separate batch API, which this plugin doesn't take over.
 - Matching is by name, ignoring case and surrounding spaces, which is how Jellyfin itself stores people. Two different people with the same name count as one.
