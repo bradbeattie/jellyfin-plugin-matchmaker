@@ -97,6 +97,7 @@ public sealed class FeatureIndex
 
         var byId = new Dictionary<Guid, int>(chosen.Count);
         var people = new Dictionary<string, List<int>>(StringComparer.Ordinal);
+        var peopleKeys = new Dictionary<string, string>(StringComparer.Ordinal);
         var credits = new Credit[chosen.Count][];
         var byExternalId = new Dictionary<string, List<int>>(StringComparer.Ordinal);
         for (var i = 0; i < chosen.Count; i++)
@@ -129,8 +130,9 @@ public sealed class FeatureIndex
                 copies.Add(i);
             }
 
-            // Every credit, whatever the role, for the shared-people bonus.
-            credits[i] = [.. CreditsOf(chosen[i])];
+            // Every credit, whatever the role, for the shared-people bonus. Each credit points at
+            // the one copy of the person's name held as the key, rather than keeping its own.
+            credits[i] = [.. CreditsOf(chosen[i]).Select(c => c with { Key = Canonical(peopleKeys, c.Key) })];
             foreach (var key in credits[i].Select(c => c.Key).Distinct(StringComparer.Ordinal))
             {
                 if (!people.TryGetValue(key, out var titles))
@@ -703,6 +705,17 @@ public sealed class FeatureIndex
                 yield return new Credit(key, role, rank);
             }
         }
+    }
+
+    private static string Canonical(Dictionary<string, string> pool, string value)
+    {
+        if (pool.TryGetValue(value, out var existing))
+        {
+            return existing;
+        }
+
+        pool[value] = value;
+        return value;
     }
 
     private static string KeyOf(ItemFeatures item)

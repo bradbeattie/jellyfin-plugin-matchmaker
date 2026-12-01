@@ -71,6 +71,14 @@ public sealed class LibraryFeatureIndex : IDisposable
     {
         var slot = _slots[kind];
         var current = slot.Index;
+
+        // Character names take up much of the index, so they're only kept while character
+        // matching is on. Switching it either way rebuilds the index in the background.
+        if (current is not null && slot.WithCharacters != WantCharacters())
+        {
+            slot.Dirty = true;
+        }
+
         if (current is null)
         {
             await slot.Lock.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -79,7 +87,7 @@ public sealed class LibraryFeatureIndex : IDisposable
                 if (slot.Index is null)
                 {
                     slot.Dirty = false;
-                    slot.Index = await Task.Run(() => Build(kind), cancellationToken).ConfigureAwait(false);
+                    (slot.Index, slot.WithCharacters) = await Task.Run(() => Build(kind), cancellationToken).ConfigureAwait(false);
                     slot.BuiltAt = DateTime.UtcNow;
                 }
 
@@ -98,7 +106,7 @@ public sealed class LibraryFeatureIndex : IDisposable
             {
                 try
                 {
-                    slot.Index = Build(kind);
+                    (slot.Index, slot.WithCharacters) = Build(kind);
                 }
                 catch (Exception ex)
                 {
@@ -136,7 +144,7 @@ public sealed class LibraryFeatureIndex : IDisposable
     /// <param name="item">The item.</param>
     /// <returns>Its features.</returns>
     public ItemFeatures GetFeatures(BaseItem item)
-        => ReadFeatures([item], _collections)[0];
+        => ReadFeatures([item], _collections, true)[0];
 
     /// <inheritdoc />
     public void Dispose()
@@ -171,22 +179,26 @@ public sealed class LibraryFeatureIndex : IDisposable
         }
     }
 
-    private FeatureIndex Build(BaseItemKind kind)
+    private static bool WantCharacters() => Plugin.Instance?.Configuration.UseCharacters ?? true;
+
+    private (FeatureIndex Index, bool WithCharacters) Build(BaseItemKind kind)
     {
         var stopwatch = Stopwatch.StartNew();
+        var withCharacters = WantCharacters();
 
         var items = ReadItems(kind);
 
         var collections = ReadCollections();
         _collections = collections;
-        var index = FeatureIndex.Build(ReadFeatures(items, collections));
+        var index = FeatureIndex.Build(ReadFeatures(items, collections, withCharacters));
         _plot.QueueSync(kind, PlotDocuments(kind, items, Plugin.Instance?.Configuration));
         _logger.LogInformation(
-            "Matchmaker: indexed {Count} {Kind} item(s) in {Elapsed} ms",
+            "Matchmaker: indexed {Count} {Kind} item(s){Characters} in {Elapsed} ms",
             index.Count,
             kind,
+            withCharacters ? string.Empty : " without characters",
             stopwatch.ElapsedMilliseconds);
-        return index;
+        return (index, withCharacters);
     }
 
     /// <summary>
@@ -254,7 +266,7 @@ public sealed class LibraryFeatureIndex : IDisposable
             .ToList();
     }
 
-    private List<ItemFeatures> ReadFeatures(IReadOnlyList<BaseItem> items, IReadOnlyDictionary<Guid, List<string>> collections)
+    private List<ItemFeatures> ReadFeatures(IReadOnlyList<BaseItem> items, IReadOnlyDictionary<Guid, List<string>> collections, bool withCharacters)
     {
         // Every credit, in billing order (the repository sorts by ListOrder), in one query per batch.
         var credits = new Dictionary<Guid, IReadOnlyList<PersonInfo>>();
@@ -302,7 +314,7 @@ public sealed class LibraryFeatureIndex : IDisposable
 
             if (credits.TryGetValue(item.Id, out var people))
             {
-                AddPeople(features, people);
+                AddPeople(features, people, withCharacters);
             }
 
             result.Add(features);
@@ -312,7 +324,7 @@ public sealed class LibraryFeatureIndex : IDisposable
     }
 
     /// <summary>Sorts credits into roles, and records each actor's character with their billing.</summary>
-    private static void AddPeople(ItemFeatures features, IReadOnlyList<PersonInfo> people)
+    private static void AddPeople(ItemFeatures features, IReadOnlyList<PersonInfo> people, bool withCharacters)
     {
         var byRole = new Dictionary<Dimension, List<string>>();
         var characters = new List<CharacterCredit>();
@@ -344,7 +356,7 @@ public sealed class LibraryFeatureIndex : IDisposable
                     actorBilling[name] = billing;
                 }
 
-                if (!string.IsNullOrWhiteSpace(person.Role))
+                if (withCharacters && !string.IsNullOrWhiteSpace(person.Role))
                 {
                     characters.Add(new CharacterCredit(person.Role, billing));
                 }
@@ -374,6 +386,7 @@ public sealed class LibraryFeatureIndex : IDisposable
     {
         private volatile FeatureIndex? _index;
         private volatile bool _dirty;
+        private volatile bool _withCharacters;
         private long _builtAtTicks;
 
         public SemaphoreSlim Lock { get; } = new(1, 1);
@@ -382,6 +395,12 @@ public sealed class LibraryFeatureIndex : IDisposable
         {
             get => _index;
             set => _index = value;
+        }
+
+        public bool WithCharacters
+        {
+            get => _withCharacters;
+            set => _withCharacters = value;
         }
 
         public bool Dirty
