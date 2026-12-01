@@ -199,11 +199,12 @@ public sealed class MovieMatchmakerProvider : MatchmakerProvider<Movie>, IBatchL
             }
         }
 
-        _logger.LogDebug(
-            "Matchmaker: Suggestions batch of {Sources} title(s): {Mine} row(s) from Matchmaker, {Rest} handed over",
+        // Once per Suggestions tab load, so it's logged where people will see it.
+        _logger.LogInformation(
+            "Matchmaker: Suggestions for {Sources} title(s). From Matchmaker: {Mine}. Handed to Jellyfin's own provider: {Rest}",
             sourceItems.Count,
-            sourceItems.Count - rest.Count,
-            rest.Count);
+            sourceItems.Count - rest.Count == 0 ? "none" : string.Join(", ", sourceItems.Where(i => !rest.Contains(i)).Select(i => i.Name)),
+            rest.Count == 0 ? "none" : string.Join(", ", rest.Select(i => i.Name)));
         return result;
     }
 
