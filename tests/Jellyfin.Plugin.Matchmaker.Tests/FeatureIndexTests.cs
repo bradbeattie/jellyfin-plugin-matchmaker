@@ -463,6 +463,32 @@ public class FeatureIndexTests
         Assert.True(results[1].Score < 10);    // "Everything" holds nearly every title
     }
 
+    [Fact]
+    public void HideWatchedLeavesOutWatchedTitlesSetMembersAndCopiesIncluded()
+    {
+        var weights = Weights((Dimension.Director, 10));
+        weights.WatchedPenalty = 0.2;
+        var source = Film("Source").With(Dimension.Director, "D");
+        var unwatched = Film("Unwatched").With(Dimension.Director, "D");
+        var watched = Film("Watched").With(Dimension.Director, "D").Also(f => f.ExternalIds = ["imdb:tt0000001"]);
+        var otherCopy = Film("Watched (other copy)").Also(f => { f.PresentationKey = "other copy"; f.ExternalIds = ["imdb:tt0000001"]; });
+        var watchedSetMember = Film("Set member").Also(f => f.ExternalIds = ["imdb:tt0000002"]);
+        var library = new[] { unwatched, watched, otherCopy, watchedSetMember };
+
+        ScoreRequest Request(bool hide) => new()
+        {
+            Played = new HashSet<Guid> { otherCopy.Id, watchedSetMember.Id },
+            SetMembers = [("imdb:tt0000002", "Pair")],
+            HideWatched = hide
+        };
+
+        var penalised = Score(source, library, weights, Request(false));
+        Assert.Equal(new[] { "Set member", "Unwatched", "Watched" }, penalised.Select(r => r.Name));
+
+        var hidden = Score(source, library, weights, Request(true));
+        Assert.Equal("Unwatched", Assert.Single(hidden).Name);
+    }
+
     private static SimilarityWeights MismatchWeights(double rarity = 0)
     {
         var w = Weights((Dimension.Director, 30), (Dimension.Genre, 10));

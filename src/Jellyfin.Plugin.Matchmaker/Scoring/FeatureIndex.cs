@@ -475,6 +475,11 @@ public sealed class FeatureIndex
 
             // Watching any copy of a title counts as watching it.
             var watched = request.Played is { } played && Copies(i, merge).Any(c => played.Contains(_items[c].Id));
+            if (watched && request.HideWatched)
+            {
+                continue;
+            }
+
             if (watched && weights.WatchedPenalty > 0)
             {
                 var lost = score * weights.WatchedPenalty;
@@ -860,6 +865,12 @@ public sealed class ScoreRequest
     /// by meaning.
     /// </summary>
     public IReadOnlyDictionary<Guid, double>? SimilarTags { get; set; }
+
+    /// <summary>
+    /// Gets or sets a value indicating whether watched titles (any copy) are left out entirely,
+    /// set members included, instead of losing points.
+    /// </summary>
+    public bool HideWatched { get; set; }
 
     /// <summary>Gets or sets a value indicating whether to record why each title scored.</summary>
     public bool Explain { get; set; }

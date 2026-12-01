@@ -83,37 +83,123 @@ public sealed class SimilarityService
 
         if (user is not null)
         {
-            // The same per-user filtering the library views use: allowed libraries, parental
-            // rating limit and blocked tags.
-            var allowed = _libraryManager.GetItemIds(new InternalItemsQuery(user)
-            {
-                IncludeItemTypes = [kind],
-                IsVirtualItem = false
-            }).ToHashSet();
-            request.IsAllowed = allowed.Contains;
-
-            if (weights.WatchedPenalty > 0)
-            {
-                // For series, "played" means every episode has been watched.
-                request.Played = _libraryManager.GetItemIds(new InternalItemsQuery(user)
-                {
-                    IncludeItemTypes = [kind],
-                    IsVirtualItem = false,
-                    IsPlayed = true
-                }).ToHashSet();
-            }
-        }
-
-        if (config.UseSets)
-        {
-            var sets = Plugin.Instance?.SetsFor(config.Sets) ?? FilmSetIndex.Parse(config.Sets);
-            request.SetMembers = sets.MembersFor(source.ExternalIds, kind == BaseItemKind.Series);
+            var access = UserAccess(kind, user, weights.WatchedPenalty > 0);
+            request.IsAllowed = access.Allowed.Contains;
+            request.Played = access.Played;
         }
 
         if (only is { } onlyId)
         {
             var allowedSoFar = request.IsAllowed;
             request.IsAllowed = id => id == onlyId && (allowedSoFar is null || allowedSoFar(id));
+        }
+
+        await AddSetsAndNeighboursAsync(item, kind, source, request, weights, config, cancellationToken).ConfigureAwait(false);
+        return index.Score(source, request, weights);
+    }
+
+    /// <summary>
+    /// Scores the library against several items at once for one user, for the Suggestions tab.
+    /// The user's library access and watched titles are read once for the whole batch, and
+    /// watched titles are left out rather than losing points.
+    /// </summary>
+    /// <param name="items">The items to find matches for.</param>
+    /// <param name="kind">The item type to compare against (Movie or Series).</param>
+    /// <param name="user">The user, for library access and watched state; null for none.</param>
+    /// <param name="excludeIds">Ids never to return.</param>
+    /// <param name="limit">How many to return per item.</param>
+    /// <param name="config">The settings.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The best matches for each item, best first, keyed by item id.</returns>
+    public async Task<Dictionary<Guid, IReadOnlyList<ScoredItem>>> ScoreBatchAsync(
+        IReadOnlyList<BaseItem> items,
+        BaseItemKind kind,
+        User? user,
+        IReadOnlyList<Guid> excludeIds,
+        int limit,
+        PluginConfiguration config,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        ArgumentNullException.ThrowIfNull(excludeIds);
+        ArgumentNullException.ThrowIfNull(config);
+
+        var results = new Dictionary<Guid, IReadOnlyList<ScoredItem>>();
+        if (items.Count == 0)
+        {
+            return results;
+        }
+
+        var weights = SimilarityWeights.FromConfiguration(config);
+        var index = await _index.GetAsync(kind, cancellationToken).ConfigureAwait(false);
+        (HashSet<Guid> Allowed, HashSet<Guid>? Played)? access = user is null ? null : UserAccess(kind, user, true);
+        var exclude = excludeIds.Count > 0 ? excludeIds.ToHashSet() : null;
+
+        // Each source asks Meilisearch its own questions; run them side by side. The index is
+        // immutable, so scoring in parallel is safe.
+        var scored = await Task.WhenAll(items.DistinctBy(i => i.Id).Select(async item =>
+        {
+            var source = _index.GetFeatures(item);
+            var request = new ScoreRequest
+            {
+                Limit = limit,
+                Exclude = exclude,
+                IsAllowed = access is null ? null : access.Value.Allowed.Contains,
+                Played = access?.Played,
+                HideWatched = true
+            };
+
+            await AddSetsAndNeighboursAsync(item, kind, source, request, weights, config, cancellationToken).ConfigureAwait(false);
+            return (item.Id, Results: index.Score(source, request, weights));
+        })).ConfigureAwait(false);
+
+        foreach (var (id, matches) in scored)
+        {
+            results[id] = matches;
+        }
+
+        return results;
+    }
+
+    /// <summary>
+    /// The titles a user may see (allowed libraries, parental rating limit and blocked tags, the
+    /// same filtering the library views use) and, when asked, the ones they've watched. For
+    /// series, "watched" means every episode has been played.
+    /// </summary>
+    private (HashSet<Guid> Allowed, HashSet<Guid>? Played) UserAccess(BaseItemKind kind, User user, bool withPlayed)
+    {
+        var allowed = _libraryManager.GetItemIds(new InternalItemsQuery(user)
+        {
+            IncludeItemTypes = [kind],
+            IsVirtualItem = false
+        }).ToHashSet();
+
+        var played = withPlayed
+            ? _libraryManager.GetItemIds(new InternalItemsQuery(user)
+            {
+                IncludeItemTypes = [kind],
+                IsVirtualItem = false,
+                IsPlayed = true
+            }).ToHashSet()
+            : null;
+
+        return (allowed, played);
+    }
+
+    /// <summary>Adds the item's set members and its Meilisearch plot and tag neighbours to a request.</summary>
+    private async Task AddSetsAndNeighboursAsync(
+        BaseItem item,
+        BaseItemKind kind,
+        ItemFeatures source,
+        ScoreRequest request,
+        SimilarityWeights weights,
+        PluginConfiguration config,
+        CancellationToken cancellationToken)
+    {
+        if (config.UseSets)
+        {
+            var sets = Plugin.Instance?.SetsFor(config.Sets) ?? FilmSetIndex.Parse(config.Sets);
+            request.SetMembers = sets.MembersFor(source.ExternalIds, kind == BaseItemKind.Series);
         }
 
         // The two Meilisearch questions run side by side.
@@ -128,7 +214,5 @@ public sealed class SimilarityService
         {
             request.SimilarTags = await tags.ConfigureAwait(false);
         }
-
-        return index.Score(source, request, weights);
     }
 }

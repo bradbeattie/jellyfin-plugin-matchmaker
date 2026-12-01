@@ -88,6 +88,8 @@
                             <label class="ws-check" style="margin-bottom: 0.4em;"><input type="checkbox" id="wsEnableMovies"> Movies</label>
                             <label class="ws-check" style="margin-bottom: 0.4em;"><input type="checkbox" id="wsEnableSeries"> Series</label>
                             <div class="ws-hint">When a type is off, Matchmaker, sets included, leaves its slots to the next provider in the library's order.</div>
+                            <label class="ws-check" style="margin: 0.8em 0 0.4em;"><input type="checkbox" id="wsEnableSuggestions"> Suggestions tab</label>
+                            <div class="ws-hint">Fills the "Because you watched" and "Because you like" rows of a movie library's Suggestions tab, leaving out titles you've watched. Needs Movies ticked. Rows Matchmaker can't fill, and trailers, go to Jellyfin's own provider.</div>
                         </div>
 
                         <h3>People (points per person both titles share)</h3>
@@ -200,7 +202,7 @@
 
                 // Keep in step with PluginConfiguration.cs.
                 var defaults = {
-                    EnableMovies: true, EnableSeries: true,
+                    EnableMovies: true, EnableSeries: true, EnableSuggestions: true,
                     UseDirectors: true, DirectorWeight: 1, UseWriters: true, WriterWeight: 1, UseCreators: true, CreatorWeight: 1,
                     UseProducers: true, ProducerWeight: 1, UseComposers: true, ComposerWeight: 1, UseOtherCrew: true, OtherCrewWeight: 1,
                     UseActors: true, ActorWeight: 1, UseBillingCurve: true, ActorHalfPointBilling: 5,

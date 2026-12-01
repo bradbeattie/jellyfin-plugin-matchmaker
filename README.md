@@ -177,11 +177,20 @@ When Matchmaker finds fewer matches than the page asks for (12 on the web detail
 - Items with the same IMDb, TMDb or TVDb id count as one title: a copy of the film you're viewing never shows, duplicates in the results show once (the copy you can access), and watching any copy counts as watching the title. Chains of copies are linked too: if A and B share an IMDb id and B and C a TMDb id, all three are one title. You can switch this off.
 - Settings take effect on the next page load. Results aren't cached.
 
+## Suggestions tab
+
+A movie library's **Suggestions** tab has "Because you watched…" and "Because you like…" rows. Jellyfin fills them through a separate batch request, which goes to one provider only: the first one it finds that supports batches. Plugins are found before the server's own providers, so Matchmaker gets these requests. Library provider order doesn't apply here.
+
+- The rows use the same scoring and sets as More Like This, but **leave out titles you've watched**, set members included, as Jellyfin's own provider does.
+- Anything Matchmaker can't answer goes to Jellyfin's own provider (Local Genre/Tag), so no row goes missing. That covers trailers (shown when "Enable external content in suggestions" is on), titles with no matches, and every row when Matchmaker is off.
+- Untick **Suggestions tab** (or **Movies**) under **Use for** on the Scoring tab to hand all of these rows back to Jellyfin's own provider.
+- If another plugin also answers batch requests, whichever Jellyfin finds first gets them.
+
 ## Limits
 
 - **Memory.** The index lives in RAM: roughly 200 MB per 10,000 movies and series with TMDb's default of 15 actors per title, or about 400 MB with 40. Characters account for about 40% of that. While the index rebuilds after library changes, the old one stays in use, so usage briefly doubles. These figures come from synthetic libraries built with the plugin's own index code; your library's mix of cast, crew, tags and characters will move them.
 - It covers Movies and Series. Trailers, music and Live TV keep their built-in providers.
-- The Movies **Suggestions** tab ("Because you watched…") still uses the built-in scoring. Jellyfin builds that tab with a separate batch API, which this plugin doesn't take over.
+- On the Movies **Suggestions** tab, Matchmaker fills only the "Because you watched…" and "Because you like…" rows. The "Directed by…" and "Starring…" rows are plain searches for that person, which Jellyfin runs itself.
 - Matching is by name, ignoring case and surrounding spaces, which is how Jellyfin itself stores people. Two different people with the same name count as one.
 - Sets match the provider ids Jellyfin has for each title. If a set member doesn't show, check its IMDb, TMDb or TVDb id under **Edit metadata → External IDs**.
 - The web details page shows 12 titles. If a title has more set members than that, only the first 12 in your order appear.

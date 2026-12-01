@@ -14,6 +14,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether the provider scores series.</summary>
     public bool EnableSeries { get; set; } = true;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether Matchmaker also fills the "Because you watched" and
+    /// "Because you like" rows of a movie library's Suggestions tab.
+    /// </summary>
+    public bool EnableSuggestions { get; set; } = true;
+
     /// <summary>The sets a fresh install starts with.</summary>
     public const string DefaultSets =
         "# Each group: a unique name, then a list of ids that all relate to each other.\n"
