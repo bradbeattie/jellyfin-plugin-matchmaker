@@ -36,9 +36,8 @@
                 <div class="verticalSection">
                     <h2 class="sectionTitle">Matchmaker</h2>
                     <p>
-                        Fills <em>More Like This</em> with the titles you've put in a set with this one first, in the order you listed them.
-                        The rest are scored on shared cast and crew, characters, plot and tags, genres, studios and collections,
-                        with points for a nearby year and a similar parental rating.
+                        Fills <em>More Like This</em> with titles scored on shared cast and crew, characters, plot and tags, genres, studios and collections,
+                        with points for a nearby year and a similar parental rating. Titles you've put in a set with this one get a large bonus, so they normally lead.
                         Values that many titles share count for less, and titles you've watched lose part of their score.
                     </p>
                     <p>
@@ -61,9 +60,10 @@
                 <form id="MatchmakerConfigForm">
                     <div class="ws-panel" role="tabpanel" id="wsPanel-sets" aria-labelledby="wsTab-sets" hidden>
                         <h3>Sets</h3>
-                        <p class="ws-hint" style="margin-top: -0.3em;">Titles you group here always lead each other's <em>More Like This</em>, in the order you list them, ahead of every scored title. They show even when watched or below the minimum score, but still only to users who can see them.</p>
-                        <div style="margin-bottom: 1em;">
-                            <label class="ws-check"><input type="checkbox" id="wsUseSets"> Put sets first</label>
+                        <p class="ws-hint" style="margin-top: -0.3em;">Titles you group here earn a bonus in each other's <em>More Like This</em> and Suggestions rows, on top of what they score, so they normally lead. The watched penalty applies to the bonus too, so a watched set member drops back. Set members show even below the minimum score, but still only to users who can see them.</p>
+                        <div style="margin-bottom: 1em; display: flex; align-items: center; gap: 0.8em; flex-wrap: wrap;">
+                            <label class="ws-check" style="margin: 0;"><input type="checkbox" id="wsUseSets"> Set member bonus (points)</label>
+                            <input type="number" step="any" min="0" id="wsSetBonus" style="width: 6em;" aria-label="Set member bonus (points)">
                         </div>
                         <!-- Sizing is inline on purpose: the emby-textarea stylesheet isn't always loaded for plugin pages. -->
                         <textarea id="wsSets" rows="24" spellcheck="false" aria-label="Sets (YAML)"
@@ -185,7 +185,7 @@
                 </form>
 
                 <div class="ws-panel" role="tabpanel" id="wsPanel-preview" aria-labelledby="wsTab-preview" hidden>
-                    <p class="ws-hint">Uses the values on the other tabs, even unsaved ones (sets included), with your own library access and watched history. Titles in a set with this one come first and are marked in blue. Enter a second title to see just that pair's score and why. The web client's details page asks for 12 titles; other apps may ask for more, so set "Show" to match. On the title's page, any provider above Matchmaker comes first, and Local Genre/Tag fills any slots Matchmaker leaves empty.</p>
+                    <p class="ws-hint">Uses the values on the other tabs, even unsaved ones (sets included), with your own library access and watched history. Titles in a set with this one are marked in blue. Enter a second title to see just that pair's score and why. The web client's details page asks for 12 titles; other apps may ask for more, so set "Show" to match. On the title's page, any provider above Matchmaker comes first, and Local Genre/Tag fills any slots Matchmaker leaves empty.</p>
                     <form id="wsPreviewForm" style="display: flex; gap: 1em; flex-wrap: wrap; align-items: center;">
                         <input type="text" id="wsPreviewTitle" placeholder="Title, details-page link or item id"
                             style="flex: 1 1 20em; box-sizing: border-box; padding: 0.45em 0.6em; font-size: 1em;">
@@ -216,7 +216,7 @@
                     UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3,
                     UseRarity: true, RarityStrengthPercent: 40, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, SuggestionsWatchedPenaltyPercent: 95,
                     MergeDuplicates: true, MinimumScore: 0,
-                    UseSets: true, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
+                    UseSets: true, SetBonus: 100, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
                     UsePlot: true, PlotWeight: 40, PlotUseMeilisearchPlugin: true,
                     PlotMeilisearchUrl: '', PlotMeilisearchApiKey: '', PlotIndexName: 'jellyfin-similarity-plot', TagsIndexName: 'jellyfin-similarity-tags', PlotModel: 'Alibaba-NLP/gte-modernbert-base',
                     UseSimilarTags: true, SimilarTagsWeight: 40,
@@ -233,7 +233,7 @@
                     UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
                     UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange'],
-                    UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent']
+                    UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
                 };
 
                 function setEnabled(input, on) {
@@ -315,16 +315,15 @@
                     result.Results.forEach(function (r, i) {
                         var box = el('div');
                         box.className = 'ws-result' + (r.Sets && r.Sets.length ? ' ws-in-set' : '');
-                        var inSet = r.Sets && r.Sets.length;
                         box.appendChild(el('div',
                             (comparing ? 'Score' : (i + 1) + '. ' + r.Name + (r.Year ? ' (' + r.Year + ')' : '')) + ': '
-                            + (inSet && !comparing ? 'set (' + r.Score.toFixed(1) + ' points)' : r.Score.toFixed(1))
+                            + r.Score.toFixed(1)
                             + (r.Watched ? '  · watched' : '')
                             + (!comparing && result.WithoutPlugin && result.WithoutPlugin.length && !r.InJellyfinList ? '  · not in Jellyfin\'s own list' : '')));
                         var list = el('ul');
                         r.Reasons.forEach(function (reason) {
                             if (reason.IsSet) {
-                                var setLine = el('li', reason.Reason + ' (always first)');
+                                var setLine = el('li', (reason.Points > 0 ? '+' + reason.Points.toFixed(1) + '  ' : '') + reason.Reason);
                                 setLine.className = 'ws-set';
                                 list.appendChild(setLine);
                                 return;

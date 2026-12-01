@@ -29,9 +29,15 @@ public class PluginConfiguration : BasePluginConfiguration
         + "# quote tmdb: and tvdb: ids inside [ ].\n";
 
     /// <summary>
-    /// Gets or sets a value indicating whether hand-made sets come first in More Like This.
+    /// Gets or sets a value indicating whether hand-made sets are used.
     /// </summary>
     public bool UseSets { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the points a title earns for being related to the viewed one by a set. Added
+    /// before the watched penalty, so a watched set member loses its share of them.
+    /// </summary>
+    public double SetBonus { get; set; } = 100;
 
     /// <summary>
     /// Gets or sets the set definitions, in YAML (see <see cref="Jellyfin.Plugin.Matchmaker.Sets.FilmSetIndex"/>).

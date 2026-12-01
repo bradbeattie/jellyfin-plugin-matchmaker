@@ -235,11 +235,9 @@ public sealed class FeatureIndex
         }
         var acc = new Accumulator(_items.Length, request.Explain);
 
-        // Hand-made sets, resolved through external ids. Members come first, in the order the
-        // sets list them, whatever they score.
-        var setRank = new Dictionary<int, int>();
+        // Hand-made sets, resolved through external ids. Members earn the set bonus and show
+        // whatever they score.
         var setGroups = new Dictionary<int, List<string>>();
-        var nextRank = 0;
         foreach (var (externalId, group) in request.SetMembers ?? [])
         {
             if (!_byExternalId.TryGetValue(externalId.Trim().ToLowerInvariant(), out var matches))
@@ -247,7 +245,6 @@ public sealed class FeatureIndex
                 continue; // not in this library
             }
 
-            var rank = nextRank++;
             foreach (var match in matches)
             {
                 foreach (var i in Copies(match, merge))
@@ -257,7 +254,6 @@ public sealed class FeatureIndex
                         continue;
                     }
 
-                    setRank.TryAdd(i, rank);
                     if (!setGroups.TryGetValue(i, out var groups))
                     {
                         groups = [];
@@ -481,6 +477,16 @@ public sealed class FeatureIndex
                 }
             }
 
+            // Titles a set relates get a flat bonus, once however many sets relate them. It comes
+            // after the different-genres penalty, which is about scored similarity, and before the
+            // watched penalty, so a watched set member loses its share like anything else.
+            setGroups.TryGetValue(i, out var inSets);
+            if (inSets is not null && weights.SetBonus > 0)
+            {
+                score += weights.SetBonus;
+                reasons?.Add(new ScoreReason("Set: " + string.Join(", ", inSets), weights.SetBonus, ReasonKind.Set));
+            }
+
             // Watching any copy of a title counts as watching it.
             var watched = request.Played is { } played && Copies(i, merge).Any(c => played.Contains(_items[c].Id));
             if (watched && weights.WatchedPenalty > 0)
@@ -491,18 +497,14 @@ public sealed class FeatureIndex
             }
 
             // Set members always show; everything else has to earn its place.
-            setGroups.TryGetValue(i, out var inSets);
             if (inSets is null && (score <= 0 || score < weights.MinimumScore))
             {
                 continue;
             }
 
-            if (inSets is not null && reasons is not null)
+            if (inSets is not null && reasons is not null && weights.SetBonus <= 0)
             {
-                foreach (var group in inSets)
-                {
-                    reasons.Add(new ScoreReason("Set: " + group, 0, ReasonKind.Set));
-                }
+                reasons.Add(new ScoreReason("Set: " + string.Join(", ", inSets), 0, ReasonKind.Set));
             }
 
             // Same order for every title: the settings page's order, ties in the order they arose
@@ -511,13 +513,11 @@ public sealed class FeatureIndex
             results.Add((new ScoredItem(item.Id, item.Name, score, watched, ordered, inSets), i));
         }
 
-        // Set members first, in the sets' order; then best first. One copy per title: the first
-        // (highest-scoring, accessible) copy wins.
+        // Best first. One copy per title: the first (highest-scoring, accessible) copy wins.
         var shown = new List<ScoredItem>();
         var shownTitles = new HashSet<int>();
         var ranked = results
-            .OrderBy(r => setRank.TryGetValue(r.Index, out var rank) && (request.WatchedSetMembersFirst || !r.Item.Watched) ? rank : int.MaxValue)
-            .ThenByDescending(r => r.Item.Score)
+            .OrderByDescending(r => r.Item.Score)
             .ThenBy(r => r.Index);
         foreach (var (scored, i) in ranked)
         {
@@ -892,12 +892,6 @@ public sealed class ScoreRequest
     /// </summary>
     public IReadOnlyList<(string ExternalId, string Group)>? SetMembers { get; set; }
 
-    /// <summary>
-    /// Gets or sets a value indicating whether watched set members still come first. When false,
-    /// they're ranked by their score (after the watched penalty) like any other title, though
-    /// they still show whatever they score.
-    /// </summary>
-    public bool WatchedSetMembersFirst { get; set; } = true;
 }
 
 /// <summary>One scored title.</summary>

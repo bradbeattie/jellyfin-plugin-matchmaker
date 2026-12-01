@@ -80,6 +80,12 @@ public sealed class SimilarityWeights
     /// </summary>
     public double GenreMismatch { get; set; }
 
+    /// <summary>
+    /// Gets or sets the points a title earns for being related to the viewed one by a hand-made
+    /// set, added before the watched penalty.
+    /// </summary>
+    public double SetBonus { get; set; } = 100;
+
     /// <summary>Gets or sets the fraction of the score a watched title loses (0.5 = half).</summary>
     public double WatchedPenalty { get; set; }
 
@@ -114,6 +120,7 @@ public sealed class SimilarityWeights
             GenreMismatch = c.UseGenreMismatch ? Math.Clamp(c.GenreMismatchPercent, 0, 100) / 100.0 : 0,
             WatchedPenalty = c.UseWatchedPenalty ? Math.Clamp(suggestions ? c.SuggestionsWatchedPenaltyPercent : c.WatchedPenaltyPercent, 0, 100) / 100.0 : 0,
             MinimumScore = NonNegative(c.MinimumScore),
+            SetBonus = c.UseSets ? NonNegative(c.SetBonus) : 0,
             MergeDuplicates = c.MergeDuplicates,
             IgnoredTags = Jellyfin.Plugin.Matchmaker.Plot.TagText.Ignored(c).Select(t => t.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal)
         };

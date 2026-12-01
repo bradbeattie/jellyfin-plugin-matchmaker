@@ -495,28 +495,33 @@ public class FeatureIndexTests
     }
 
     [Fact]
-    public void WatchedSetMembersCanLoseTheirPlaceAtTheFront()
+    public void TheWatchedPenaltyAppliesToTheSetBonus()
     {
-        var weights = Weights((Dimension.Director, 10), (Dimension.Genre, 1));
-        weights.WatchedPenalty = 0.95;
         var source = Film("Source").With(Dimension.Director, "D").With(Dimension.Genre, "Drama");
         var unwatched = Film("Unwatched").With(Dimension.Genre, "Drama");
         var watchedSetMember = Film("Watched set member").With(Dimension.Director, "D").Also(f => f.ExternalIds = ["imdb:tt0000002"]);
         var unwatchedSetMember = Film("Unwatched set member").Also(f => f.ExternalIds = ["imdb:tt0000003"]);
 
-        ScoreRequest Request(bool first) => new()
+        IReadOnlyList<ScoredItem> Ranked(double penalty)
         {
-            Played = new HashSet<Guid> { watchedSetMember.Id },
-            SetMembers = [("imdb:tt0000002", "Pair"), ("imdb:tt0000003", "Pair")],
-            WatchedSetMembersFirst = first
-        };
+            var weights = Weights((Dimension.Director, 10), (Dimension.Genre, 5));
+            weights.WatchedPenalty = penalty;
+            return Score(source, [unwatched, watchedSetMember, unwatchedSetMember], weights, new ScoreRequest
+            {
+                Played = new HashSet<Guid> { watchedSetMember.Id },
+                SetMembers = [("imdb:tt0000002", "Pair"), ("imdb:tt0000003", "Pair")]
+            });
+        }
 
-        var pinned = Score(source, [unwatched, watchedSetMember, unwatchedSetMember], weights, Request(true));
-        Assert.Equal(new[] { "Watched set member", "Unwatched set member", "Unwatched" }, pinned.Select(r => r.Name));
+        // 20%: the watched set member keeps 88 of its 110 points and stays near the top.
+        var mild = Ranked(0.2);
+        Assert.Equal(new[] { "Unwatched set member", "Watched set member", "Unwatched" }, mild.Select(r => r.Name));
+        Assert.Equal(88, mild[1].Score, 6);
 
-        // 10 points less 95% is 0.5, below the unwatched title's 1, but it still shows.
-        var ranked = Score(source, [unwatched, watchedSetMember, unwatchedSetMember], weights, Request(false));
-        Assert.Equal(new[] { "Unwatched set member", "Unwatched", "Watched set member" }, ranked.Select(r => r.Name));
+        // 99%: it keeps 1.1 points, behind the unwatched title's 5, but still shows.
+        var harsh = Ranked(0.99);
+        Assert.Equal(new[] { "Unwatched set member", "Unwatched", "Watched set member" }, harsh.Select(r => r.Name));
+        Assert.Equal(1.1, harsh[2].Score, 6);
     }
 
     [Fact]
