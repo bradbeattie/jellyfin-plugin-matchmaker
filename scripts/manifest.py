@@ -58,6 +58,8 @@ def main(build_path, releases_path):
         "category": meta["category"],
         "versions": versions,
     }]
+    if meta.get("imageUrl"):
+        manifest[0]["imageUrl"] = meta["imageUrl"]
     json.dump(manifest, sys.stdout, indent=2)
     sys.stdout.write("\n")
 

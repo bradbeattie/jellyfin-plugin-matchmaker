@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 540" width="960" height="540">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0e1326"/>
+      <stop offset="1" stop-color="#1c1236"/>
+    </linearGradient>
+    <linearGradient id="posterA" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0a8fc4"/>
+      <stop offset="1" stop-color="#05597f"/>
+    </linearGradient>
+    <linearGradient id="posterB" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9a52b3"/>
+      <stop offset="1" stop-color="#5e2f74"/>
+    </linearGradient>
+    <linearGradient id="lit" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fffdf2"/>
+      <stop offset="0.55" stop-color="#ffeec2"/>
+      <stop offset="1" stop-color="#ffd27a"/>
+    </linearGradient>
+    <linearGradient id="beam" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffefc0" stop-opacity="0.7"/>
+      <stop offset="1" stop-color="#ffd98a" stop-opacity="0.12"/>
+    </linearGradient>
+    <radialGradient id="source">
+      <stop offset="0" stop-color="#fffbea" stop-opacity="1"/>
+      <stop offset="1" stop-color="#fffbea" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="pool">
+      <stop offset="0" stop-color="#ffe2a0" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#ffe2a0" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="clipA">
+      <rect x="305" y="115" width="210" height="310" rx="14" transform="rotate(-9 410 270)"/>
+    </clipPath>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="14"/>
+    </filter>
+    <filter id="soft" x="-20%" y="-5%" width="140%" height="110%">
+      <feGaussianBlur stdDeviation="5"/>
+    </filter>
+  </defs>
+
+  <rect width="960" height="540" fill="url(#bg)"/>
+
+  <!-- Light source and the beam, visible above and below the posters -->
+  <circle cx="480" cy="38" r="46" fill="url(#source)"/>
+  <polygon points="480,38 412,478 548,478" fill="url(#beam)" filter="url(#soft)"/>
+  <ellipse cx="480" cy="478" rx="120" ry="18" fill="url(#pool)"/>
+
+  <!-- The two posters -->
+  <rect x="305" y="115" width="210" height="310" rx="14" fill="url(#posterA)" transform="rotate(-9 410 270)"/>
+  <rect x="445" y="115" width="210" height="310" rx="14" fill="url(#posterB)" transform="rotate(9 550 270)"/>
+
+  <!-- The overlap, lit by the spotlight: a soft halo, then the lit area itself -->
+  <g clip-path="url(#clipA)">
+    <rect x="445" y="115" width="210" height="310" rx="14" fill="#fff3cf" opacity="0.6" filter="url(#glow)" transform="rotate(9 550 270)"/>
+    <rect x="445" y="115" width="210" height="310" rx="14" fill="url(#lit)" transform="rotate(9 550 270)"/>
+  </g>
+
+  <!-- Heart standing in the light -->
+  <path d="M0 30 C-50 -5 -45 -45 -20 -45 C-8 -45 0 -36 0 -28 C0 -36 8 -45 20 -45 C45 -45 50 -5 0 30Z"
+        fill="#c2185b" transform="translate(480 322) scale(0.85)"/>
+</svg>

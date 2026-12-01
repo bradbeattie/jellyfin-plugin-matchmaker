@@ -14,6 +14,8 @@ description: >
   titles lose part of their score instead of disappearing.
 category: "Metadata"
 owner: "Brad Beattie"
+# Card image in the plugin catalogue; Jellyfin downloads it when it installs or updates the plugin.
+imageUrl: "https://raw.githubusercontent.com/bradbeattie/jellyfin-plugin-matchmaker/main/images/logo.png"
 artifacts:
   - "Jellyfin.Plugin.Matchmaker.dll"
   - "YamlDotNet.dll"
