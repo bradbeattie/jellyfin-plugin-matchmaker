@@ -46,7 +46,7 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
 
     /// <inheritdoc />
     public override string Description
-        => "More Like This led by your own sets, scored on shared cast and crew, characters, plot, tags, genres, studios, collections, year and parental rating.";
+        => "Finds similar movies and series by comparing their cast, crew, characters, plot, tags and more. Titles that you group into sets appear first.";
 
     /// <summary>Gets the saved sets currently in effect.</summary>
     public FilmSetIndex Sets => _sets;

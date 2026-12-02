@@ -5,13 +5,11 @@ name: "Matchmaker"
 guid: "e6ed036d-11ad-4361-9d81-a65fe447c10a"
 targetAbi: "12.0.0.0"
 framework: "net10.0"
-overview: "More Like This led by your own sets, scored on shared cast, crew, plot, tags, year and rating"
+overview: "Better More Like This results for movies and series"
 description: >
-  A similar-items provider for Jellyfin 12. Films and series you group into sets earn a
-  large bonus, so they normally lead. Titles are scored on shared directors, writers, actors and other
-  people, characters, plot and tag similarity (via Meilisearch), genres, tags, studios,
-  collections, release year and parental rating. Common values count for less, and watched
-  titles lose part of their score instead of disappearing.
+  Finds similar movies and series by comparing their cast, crew, characters, plot, tags,
+  genres and more. Titles that you group into sets appear first. Titles that you have
+  watched appear lower in the list instead of disappearing.
 category: "Metadata"
 owner: "Brad Beattie"
 # Card image in the plugin catalogue; Jellyfin downloads it when it installs or updates the plugin.
