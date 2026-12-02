@@ -135,7 +135,7 @@ public partial class MatchmakerController : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var item = FindItem(request.Title);
+        var item = await FindItemAsync(request.Title, cancellationToken).ConfigureAwait(false);
         if (item is null)
         {
             return new PreviewResult { Message = "No movie or series matches that title, link or id." };
@@ -225,7 +225,7 @@ public partial class MatchmakerController : ControllerBase
         CancellationToken cancellationToken)
     {
         var result = new PreviewResult { Title = item.Name, Year = item.ProductionYear, Type = kind.ToString() };
-        var other = FindItem(compareWith);
+        var other = await FindItemAsync(compareWith, cancellationToken).ConfigureAwait(false);
         if (other is null)
         {
             result.Message = "No movie or series matches the second title, link or id.";
@@ -291,7 +291,7 @@ public partial class MatchmakerController : ControllerBase
             .ToList()
     };
 
-    private BaseItem? FindItem(string? text)
+    private async Task<BaseItem?> FindItemAsync(string? text, CancellationToken cancellationToken)
     {
         text = text?.Trim();
         if (string.IsNullOrEmpty(text))
@@ -310,9 +310,24 @@ public partial class MatchmakerController : ControllerBase
             }
         }
 
-        // An IMDb, TMDb or TVDb id, or a link to an IMDb or TMDb page.
+        // An IMDb, TMDb or TVDb id, or a link to an IMDb or TMDb page. The plugin's own index
+        // maps these ids to items, the same way sets find their members.
         if (PreviewLookup.TryParse(text, out var provider, out var externalId, out var kinds))
         {
+            foreach (var kind in kinds)
+            {
+                var index = await _index.GetAsync(kind, cancellationToken).ConfigureAwait(false);
+                foreach (var match in index.FindByExternalId(provider + ":" + externalId))
+                {
+                    var found = _libraryManager.GetItemById(match);
+                    if (found is Movie or Series)
+                    {
+                        return found;
+                    }
+                }
+            }
+
+            // The index can lag behind a title added moments ago, so ask Jellyfin too.
             return _libraryManager.GetItemList(new InternalItemsQuery
             {
                 HasAnyProviderId = new Dictionary<string, string> { [provider] = externalId },

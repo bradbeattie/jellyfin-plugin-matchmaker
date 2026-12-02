@@ -54,6 +54,14 @@ public sealed class FeatureIndex
         _characters = characters;
     }
 
+    /// <summary>Gets the ids of every item with an external id, such as "imdb:tt0133093".</summary>
+    /// <param name="externalId">The provider and id, separated by a colon. Case doesn't matter.</param>
+    /// <returns>The matching items' ids, or none.</returns>
+    public IReadOnlyList<Guid> FindByExternalId(string externalId)
+        => _byExternalId.TryGetValue(externalId.Trim().ToLowerInvariant(), out var matches)
+            ? [.. matches.Select(i => _items[i].Id)]
+            : [];
+
     /// <summary>Gets an index with no items.</summary>
     public static FeatureIndex Empty { get; } = Build([]);
 
