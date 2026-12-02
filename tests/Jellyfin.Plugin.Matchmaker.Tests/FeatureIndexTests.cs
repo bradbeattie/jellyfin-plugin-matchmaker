@@ -36,6 +36,21 @@ public class FeatureIndexTests
         => FeatureIndex.Build(library.Prepend(source)).Score(source, request ?? new ScoreRequest { Limit = 50 }, weights);
 
     [Fact]
+    public void FindsItemsByExternalIdAsJellyfinStoresThem()
+    {
+        // Jellyfin's provider names are capitalised ("Imdb"), as LibraryFeatureIndex stores them.
+        var matrix = Film("The Matrix").Also(f => f.ExternalIds = ["Imdb:tt0133093", "Tmdb:603"]);
+        var copy = Film("The Matrix (4K)").Also(f => f.ExternalIds = ["Imdb:tt0133093"]);
+        var other = Film("Other").Also(f => f.ExternalIds = ["Imdb:tt0000001"]);
+        var index = FeatureIndex.Build([matrix, copy, other]);
+
+        Assert.Equal(new[] { matrix.Id, copy.Id }.Order(), index.FindByExternalId("Imdb:tt0133093").Order());
+        Assert.Equal([matrix.Id], index.FindByExternalId("Tmdb:603"));
+        Assert.Equal([matrix.Id], index.FindByExternalId("tmdb:603"));
+        Assert.Empty(index.FindByExternalId("Imdb:tt9999999"));
+    }
+
+    [Fact]
     public void SharedDirectorOutranksSharedGenre()
     {
         var source = Film("Quiet Hotel").With(Dimension.Director, "Dana Reyes").With(Dimension.Genre, "Drama");
