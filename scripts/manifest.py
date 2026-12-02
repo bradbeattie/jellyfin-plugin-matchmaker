@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """Write a Jellyfin plugin repository manifest covering every published GitHub release.
 
-Usage: manifest.py BUILD_JSON RELEASES_JSON > manifest.json
+Usage: manifest.py BUILD_JSON RELEASES_JSON [REQUIRED_VERSION] > manifest.json
 
 BUILD_JSON is build.yaml converted to JSON (plugin name, guid, targetAbi, ...).
 RELEASES_JSON is the output of `gh api repos/OWNER/REPO/releases --paginate --slurp`.
 Each release needs a matchmaker_<a.b.c.0>.zip asset and its .md5 asset.
+If REQUIRED_VERSION (a.b.c.0) is given and the releases don't include it yet, the script
+writes nothing and exits with status 2, so the caller can wait and try again.
 """
 import json
 import re
@@ -22,7 +24,7 @@ def flatten(pages):
     return pages
 
 
-def main(build_path, releases_path):
+def main(build_path, releases_path, required=None):
     with open(build_path) as f:
         meta = json.load(f)
     with open(releases_path) as f:
@@ -48,6 +50,10 @@ def main(build_path, releases_path):
                 "timestamp": release["published_at"],
             })
 
+    if required and required not in (v["version"] for v in versions):
+        sys.stderr.write(f"Release {required} isn't in the release list yet.\n")
+        sys.exit(2)
+
     versions.sort(key=lambda v: tuple(int(p) for p in v["version"].split(".")), reverse=True)
     manifest = [{
         "guid": meta["guid"],
@@ -65,4 +71,4 @@ def main(build_path, releases_path):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(*sys.argv[1:4])

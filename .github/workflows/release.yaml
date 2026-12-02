@@ -86,7 +86,18 @@ jobs:
           VERSION: ${{ steps.semrel.outputs.new_release_version || steps.manual.outputs.version }}
         run: |
           yq -o=json build.yaml > dist/build.json
-          gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --slurp > dist/releases.json
-          python3 scripts/manifest.py dist/build.json dist/releases.json > dist/manifest.json
+          # GitHub's release list can lag behind a release that was just created.
+          # Wait until it includes the new version, so the manifest lists it.
+          for attempt in 1 2 3 4 5 6 7 8 9 10 11 12; do
+            gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --slurp > dist/releases.json
+            status=0
+            python3 scripts/manifest.py dist/build.json dist/releases.json "$VERSION.0" > dist/manifest.json || status=$?
+            [ "$status" -eq 0 ] && break
+            if [ "$status" -ne 2 ] || [ "$attempt" -eq 12 ]; then
+              echo "::error::Couldn't build a manifest that includes $VERSION.0"
+              exit 1
+            fi
+            sleep 10
+          done
           cat dist/manifest.json
           gh release upload "v$VERSION" dist/manifest.json --clobber
