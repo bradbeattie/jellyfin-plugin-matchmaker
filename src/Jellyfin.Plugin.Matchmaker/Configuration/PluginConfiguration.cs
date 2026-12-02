@@ -239,6 +239,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public int RatingRange { get; set; } = 3;
 
+    /// <summary>
+    /// Gets or sets the youngest age used when comparing ratings. A lower rating, such as G (0),
+    /// is raised to this age first.
+    /// </summary>
+    public int RatingFloor { get; set; } = 6;
+
     /// <summary>Gets or sets a value indicating whether to use discounting common values.</summary>
     public bool UseRarity { get; set; } = true;
 

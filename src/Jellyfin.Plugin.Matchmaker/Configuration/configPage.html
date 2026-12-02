@@ -123,8 +123,9 @@
                         <div class="ws-grid">
                             <label class="ws-check"><input type="checkbox" id="wsUseYear"> Same year</label><input type="number" step="any" min="0" id="wsYearWeight"><span></span>
                             <label for="wsYearRange">Years until zero</label><input type="number" step="1" min="1" id="wsYearRange"><span></span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseRating"> Similar parental rating</label><input type="number" step="any" min="0" id="wsRatingWeight"><span class="ws-hint">Ratings are compared as ages: G is 0, PG-13 is 13 and R is 17.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseRating"> Similar parental rating</label><input type="number" step="any" min="0" id="wsRatingWeight"><span class="ws-hint">Ratings are compared as ages: PG-13 is 13 and R is 17.</span>
                             <label for="wsRatingRange">Rating years until zero</label><input type="number" step="1" min="1" id="wsRatingRange"><span></span>
+                            <label for="wsRatingFloor">Youngest age compared</label><input type="number" step="1" min="0" id="wsRatingFloor"><span class="ws-hint">Any rating below this age counts as this age. At 6, a G film and a 7+ film are 1 year apart.</span>
                         </div>
 
                         <h3>Adjustments</h3>
@@ -203,7 +204,7 @@
                     UseGenres: true, GenreWeight: 2, UseTags: true, TagWeight: 4, UseStudios: true, StudioWeight: 1,
                     UseCollection: true, CollectionWeight: 2, UseMyCollections: true, MyCollectionWeight: 2,
                     UseLanguage: true, LanguageWeight: 2, UseCountry: true, CountryWeight: 1,
-                    UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3,
+                    UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3, RatingFloor: 6,
                     UseRarity: true, RarityStrengthPercent: 40, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
                     MergeDuplicates: true, MinimumScore: 0,
                     UseSets: true, SetBonus: 100, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
@@ -212,7 +213,7 @@
                     UseSimilarTags: true, SimilarTagsWeight: 40,
                     IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, sequel, prequel, remake, reboot, spin off, 3d, imax'
                 };
-                var integerKeys = ['ActorHalfPointBilling', 'YearRange', 'RatingRange', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
+                var integerKeys = ['ActorHalfPointBilling', 'YearRange', 'RatingRange', 'RatingFloor', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
 
                 // Which inputs each checkbox switches on and off.
                 var toggles = {
@@ -222,7 +223,7 @@
                     UseSharedPeople: ['SharedPeopleWeight'], UseCharacters: ['CharacterWeight'],
                     UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
-                    UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange'],
+                    UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange', 'RatingFloor'],
                     UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
                 };
 

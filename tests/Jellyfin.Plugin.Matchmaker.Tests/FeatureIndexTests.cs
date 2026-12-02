@@ -418,6 +418,28 @@ public class FeatureIndexTests
     }
 
     [Fact]
+    public void RatingsBelowTheFloorAreRaisedToIt()
+    {
+        var source = Film("Rated G").With(Dimension.Genre, "G");
+        source.Rating = 0;
+        var sevenPlus = Film("For 7+").With(Dimension.Genre, "G");
+        sevenPlus.Rating = 7;
+        var alsoG = Film("Also G").With(Dimension.Genre, "G");
+        alsoG.Rating = 0;
+
+        var weights = Weights((Dimension.Genre, 1));
+        weights.Rating = 3;
+        weights.RatingRange = 3;
+        Assert.Equal(1, Score(source, [sevenPlus], weights).Single().Score, 6);  // 7 apart: nothing
+
+        weights.RatingFloor = 6;
+        var results = Score(source, [sevenPlus, alsoG], weights, new ScoreRequest { Limit = 50, Explain = true });
+        Assert.Equal(3, results.Single(x => x.Name == "For 7+").Score, 6);  // 1 + 3 × (1 - 1/3)
+        Assert.Equal(4, results.Single(x => x.Name == "Also G").Score, 6);  // both raised to 6: same
+        Assert.Contains(results.Single(x => x.Name == "For 7+").Reasons!, r => r.Reason == "Parental rating: 1 year apart");
+    }
+
+    [Fact]
     public void YearAndRatingAloneDontMakeATitleSimilar()
     {
         var source = Film("Source").With(Dimension.Genre, "G");
@@ -923,6 +945,7 @@ public class FeatureIndexTests
         Assert.Equal(40, w.SimilarTags);
         Assert.Equal(30, w.YearRange);
         Assert.Equal(3, w.RatingRange);
+        Assert.Equal(6, w.RatingFloor);
         Assert.Equal(0.4, w.RarityStrength, 6);
         Assert.Equal(0.4, w.GenreMismatch, 6);
         Assert.Equal(0.2, w.WatchedPenalty, 6);
