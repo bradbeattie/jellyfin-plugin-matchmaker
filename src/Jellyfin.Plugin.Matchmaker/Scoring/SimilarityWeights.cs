@@ -35,6 +35,12 @@ public sealed class SimilarityWeights
     public int RatingRange { get; set; } = 10;
 
     /// <summary>
+    /// Gets or sets the youngest age used when comparing ratings. A lower rating, such as G (0),
+    /// is raised to this age first.
+    /// </summary>
+    public int RatingFloor { get; set; }
+
+    /// <summary>
     /// Gets or sets how strongly common values are discounted, from 0 (no discount) to 1 (a value
     /// every title has is worth nothing).
     /// </summary>
@@ -111,6 +117,7 @@ public sealed class SimilarityWeights
             YearRange = Math.Max(1, c.YearRange),
             Rating = c.UseRating ? NonNegative(c.RatingWeight) : 0,
             RatingRange = Math.Max(1, c.RatingRange),
+            RatingFloor = Math.Max(0, c.RatingFloor),
             SharedPeople = c.UseSharedPeople ? NonNegative(c.SharedPeopleWeight) : 0,
             Characters = c.UseCharacters ? NonNegative(c.CharacterWeight) : 0,
             Plot = c.UsePlot ? NonNegative(c.PlotWeight) : 0,

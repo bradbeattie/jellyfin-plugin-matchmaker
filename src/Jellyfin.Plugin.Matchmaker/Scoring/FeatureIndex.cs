@@ -451,13 +451,15 @@ public sealed class FeatureIndex
 
             if (weights.Rating > 0 && source.Rating is int sourceRating && item.Rating is int rating)
             {
-                var gap = Math.Abs(sourceRating - rating);
+                // Ratings for young children (G is 0, TV-Y7 is 7) are raised to a floor, so the
+                // gap between an all-ages title and a 7+ title isn't exaggerated.
+                var gap = Math.Abs(Math.Max(sourceRating, weights.RatingFloor) - Math.Max(rating, weights.RatingFloor));
                 var points = weights.Rating * (1 - ((double)gap / weights.RatingRange));
                 if (points > 0)
                 {
                     score += points;
                     reasons?.Add(new ScoreReason(
-                        gap == 0 ? "Parental rating: same" : string.Create(CultureInfo.InvariantCulture, $"Parental rating: {gap} years apart"),
+                        gap == 0 ? "Parental rating: same" : string.Create(CultureInfo.InvariantCulture, $"Parental rating: {gap} {(gap == 1 ? "year" : "years")} apart"),
                         points,
                         ReasonKind.Rating));
                 }
