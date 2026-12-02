@@ -3,23 +3,23 @@
 > [!WARNING]
 > This repository is entirely vibecoded: an AI wrote the code, tests and documentation, and a person directed it. No one has reviewed the code line by line. Use it at your own risk.
 
-A **More Like This** provider for movies and series. It scores titles on what they share: cast and crew, characters, plot and tags (via Meilisearch), genres, studios, collections, year and parental rating. Common values count for less. Titles you group into **sets** get a large bonus, so they normally lead. Watched titles rank lower instead of disappearing.
+Matchmaker is a **More Like This** provider for movies and series. It compares titles on what they have in common: cast and crew, characters, plot and tags, genres, studios, collections, year and parental rating. Values that many titles share are worth less. Titles that you group into **sets** get a large bonus, so they usually appear first. Titles that you have watched appear lower in the list instead of disappearing.
 
 ## Why
 
-Jellyfin 12's built-in "Local Genre/Tag" provider:
+Jellyfin 12 has a built-in provider called "Local Genre/Tag". It has these gaps:
 
-- ignores writers, producers, composers and series creators;
-- ignores year and parental rating;
-- counts every actor the same, lead or extra;
-- counts "Drama" as much as a rare tag;
-- ignores TMDb collections;
-- hides watched films entirely;
-- for series, returns random shows that share a genre or tag.
+- It ignores writers, producers, composers and series creators.
+- It ignores year and parental rating.
+- It counts every actor the same, whether they are the lead or an extra.
+- It counts a common genre like "Drama" as much as a rare tag.
+- It ignores TMDb collections.
+- It hides watched films entirely.
+- For series, it returns random shows that share a genre or tag.
 
 ## Sets
 
-Sets are hand-made groups of related titles, entered on the settings page's **Sets** tab:
+A set is a group of titles that you decide belong together. You enter sets on the **Sets** tab of the settings page:
 
 ```yaml
 Same story, told twice: [tt1111111, tt2222222]
@@ -29,74 +29,77 @@ Lead actor's later role:
   - tt5555555                # Film C
 ```
 
-Everything in a set relates to everything else. A nested list isn't related within itself: above, Film C relates to A and B, but A and B don't relate to each other.
+Every title in a set relates to every other title in it. Titles in a nested list relate to the rest of the set but not to each other. In the example above, Film C relates to Films A and B, but A and B don't relate to each other.
 
-Set members get a **+100 bonus** by default, counted once however many sets they share. The watched penalty applies to the bonus too. Set members show even below the minimum score, but only to users who can see them.
+Each set member gets a bonus of 100 points by default. A title gets the bonus only once, even if it shares several sets. The watched penalty also reduces the bonus. Set members appear even if their score is below the minimum, but only to users who are allowed to see them.
 
 | Syntax | Meaning |
 |---|---|
-| `Name: [A, B, C]` | A, B and C all relate to each other |
-| `Name: [A, [B, C]]` | A relates to B and C; B and C don't relate |
-| One `- id` per line under `Name:` | Same as `[ … ]`, with room for a `# comment` |
-| `tt1234567` or `imdb:tt1234567` | IMDb id (movies and series) |
-| `"tmdb:12345"` | TMDb **movie** id (quote it inside `[ ]`) |
-| `"tvdb:123456"` | TVDb series id |
+| `Name: [A, B, C]` | A, B and C all relate to each other. |
+| `Name: [A, [B, C]]` | A relates to B and to C. B and C don't relate to each other. |
+| One `- id` per line under `Name:` | This is the same as `[ … ]`, and it leaves room for a `# comment` on each line. |
+| `tt1234567` or `imdb:tt1234567` | An IMDb id, for a movie or a series. |
+| `"tmdb:12345"` | A TMDb movie id. Quote it inside `[ ]`. |
+| `"tvdb:123456"` | A TVDb series id. |
 
-- Set names must be unique. Quote names containing `: ` or starting with a YAML special character.
-- Indent with spaces. The Tab key in the settings box inserts two spaces.
-- `tmdb:` ids only match movies. Use IMDb or TVDb ids for series.
+Some rules:
+
+- Each set needs a unique name. If a name contains `: ` or starts with a YAML special character, put it in quotes.
+- Indent with spaces. In the settings box, the Tab key inserts two spaces.
+- A `tmdb:` id only matches movies. For series, use IMDb or TVDb ids.
 - The older one-line format (`tt1, tt2/tt3  # name`) still works.
 
-The settings page checks sets as you type and won't save text it can't read.
+The settings page checks your sets as you type. It won't save sets that it can't read.
 
 ## Scoring
 
-For each title of the same type, the provider adds:
+For each pair of titles of the same type, Matchmaker adds these points:
 
-| Shared | Default points | Notes |
+| What both titles share | Default points | Notes |
 |---|---|---|
-| Director, writer, series creator, producer | 1 each | per shared person |
-| Composer, other crew | 1 each | from NFO files only |
-| Actor | 1 | scaled by billing in both titles: 2nd-billed 80%, 5th half, 15th about a fifth |
-| Genre | 2 | |
-| Tag | 4 | except tags on the "Tags to ignore" list |
-| Studio or network | 1 | |
-| TMDb collection | 2 | |
-| Your collections | 2 | collections you made, not ones from TMDb |
-| Original language | 2 | only if the titles already share something |
-| Production country | 1 | only if the titles already share something; movies only |
+| A director, writer, series creator or producer | 1 | The points are per shared person. |
+| A composer or other crew member | 1 | These credits come only from NFO files. |
+| An actor | 1 | Lower billing earns less. The 2nd-billed actor earns 80%, the 5th earns half and the 15th earns about a fifth. |
+| A genre | 2 | |
+| A tag | 4 | Tags on the "Tags to ignore" list don't count. |
+| A studio or network | 1 | |
+| A TMDb collection | 2 | |
+| A collection that you made | 2 | Collections that Jellyfin made from TMDb don't count here. |
+| An original language | 2 | This only counts if the titles already share something else. |
+| A production country | 1 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
 
-Genres, tags, studios, collections, languages and countries that many titles share are discounted (to 60% for a value every title has, at the default strength). People are never discounted.
+A genre, tag, studio, collection, language or country that many titles share is worth less. At the default strength, a value that every title has keeps 60% of its points. Shared people are never discounted.
 
-Bonuses:
+Matchmaker also adds these bonuses:
 
-- **People carried over** (up to 10): how much of one title's team also made the other, weighted by role. Needs 3 shared people. A sequel with the same director, writers and leads scores high.
-- **Characters** (up to 10): shared character names, compared with BM25. Rare and lead names count most; "Bartender" hardly counts. Two films about the same detective match even with different casts.
-- **Similar plot** (up to 40) and **similar tags** (up to 40): compared by meaning through Meilisearch. See below.
-- **Year** (up to 1) and **parental rating** (up to 2): only for titles that already share something. Points fall to zero at 30 years or 3 rating-years apart.
+- **People carried over** (up to 10 points): This grows with how much of one title's team also worked on the other. It needs at least 3 shared people. A sequel with the same director, writers and leads scores well here.
+- **Characters** (up to 10 points): This compares character names using BM25. Rare names and lead characters count most, and a name like "Bartender" barely counts. Two films about the same detective can match even if their casts differ.
+- **Similar plot** and **similar tags** (up to 40 points each): These compare descriptions and tags by meaning. They need Meilisearch, which is described below.
+- **Year** (up to 1 point) and **parental rating** (up to 2 points): These only count if the titles already share something else. The points fall to zero at a gap of 30 years, or 3 years of rating age.
 
-Penalties:
+Matchmaker then applies these penalties:
 
-- **Different genres**: up to 40% off when genres don't overlap.
-- **Watched**: 20% off in More Like This, 95% in Suggestions rows. A series counts as watched once every episode is.
+- **Different genres:** A title loses up to 40% of its score when none of its genres match.
+- **Watched:** A watched title loses 20% of its score in More Like This, and 95% in Suggestions rows. A series counts as watched once you have played every episode.
 
-Every feature can be switched off and every number changed on the settings page. The **Preview** tab shows any title's top results with a line-by-line breakdown, using unsaved settings. It also shows what Jellyfin would show without this plugin, and can score a single pair.
+You can switch off any feature and change any number on the settings page. The **Preview** tab shows the top results for any title, with a line-by-line breakdown of each score. The preview uses your unsaved settings. It also shows what Jellyfin would list without this plugin, and it can score a single pair of titles.
 
 ## Meilisearch
 
 Plot and tag similarity need a [Meilisearch](https://www.meilisearch.com) server. Without one, they do nothing.
 
-- By default the plugin reuses the Meilisearch plugin's address and API key.
-- It keeps its own two indexes, `jellyfin-similarity-plot` and `jellyfin-similarity-tags`, embedded by a Hugging Face model inside Meilisearch (`Alibaba-NLP/gte-modernbert-base` by default, which needs v1.26+). It doesn't share the Meilisearch plugin's index, because that one is rebuilt after every scan.
-- Only new, changed and removed titles are sent. The first sync downloads the model and embeds the whole library, which can take a while.
-- If Meilisearch is unreachable, scoring carries on without it and retries after a minute.
-- The API key needs to create indexes, change settings, add and delete documents, and search. A key limited to `jellyfin*` covers both indexes.
+- By default, Matchmaker uses the address and API key from the Meilisearch plugin's settings.
+- Matchmaker keeps two indexes of its own, called `jellyfin-similarity-plot` and `jellyfin-similarity-tags`. A Hugging Face model inside Meilisearch embeds them. The default model is `Alibaba-NLP/gte-modernbert-base`, which needs Meilisearch v1.26 or later.
+- Matchmaker doesn't use the Meilisearch plugin's index. That plugin rebuilds its index after every library scan, which would throw away the embeddings.
+- Matchmaker only sends titles that are new, changed or removed. The first sync downloads the model and embeds the whole library, which can take a while.
+- If Meilisearch can't be reached, scoring carries on without it. Matchmaker tries again after a minute.
+- The API key needs permission to create indexes, change their settings, add and delete documents, and search. A key that is limited to `jellyfin*` covers both indexes.
 
 ## Install
 
 ### From the plugin repository
 
-In **Dashboard → Plugins → Repositories**, add this URL, then install **Matchmaker** from the catalog:
+In **Dashboard → Plugins → Repositories**, add this URL. Then install **Matchmaker** from the catalog.
 
 ```
 https://github.com/bradbeattie/jellyfin-plugin-matchmaker/releases/latest/download/manifest.json
@@ -105,55 +108,55 @@ https://github.com/bradbeattie/jellyfin-plugin-matchmaker/releases/latest/downlo
 ### By hand
 
 1. Stop Jellyfin.
-2. Unzip the release into a `Matchmaker_<version>.0` folder in your plugins directory:
-   - Docker: `/config/plugins/` (linuxserver images: `/config/data/plugins/`)
+2. Unzip the release into a `Matchmaker_<version>.0` folder in your plugins directory. The plugins directory is in one of these places:
+   - Docker: `/config/plugins/`, or `/config/data/plugins/` for linuxserver images.
    - Windows: `%ProgramData%\Jellyfin\Server\plugins\`
 
    ```sh
    unzip matchmaker_1.2.2.0.zip -d Matchmaker_1.2.2.0
    ```
 
-   A pull request's build zip already contains the folder.
+   The zip from a pull request's build already contains the folder, so unzip it directly into the plugins directory.
 3. Delete any older `Matchmaker_…` folder.
 4. Start Jellyfin.
 
-Settings are stored in `Jellyfin.Plugin.Matchmaker.xml` in the plugin configuration directory, so they survive upgrades.
+Your settings are stored in `Jellyfin.Plugin.Matchmaker.xml` in the plugin configuration directory, so they survive upgrades.
 
 ## Library setup (required)
 
-Providers run in each library's saved order, and later ones stop once enough results are found.
+Each library runs its providers in a saved order. Once enough results are found, the remaining providers don't run.
 
 1. In **Dashboard → Libraries**, open a library's **⋯ → Manage library**.
 2. Move **Matchmaker** to the top of the similar item providers.
-3. Repeat for every movie library and the Series section of every TV library.
+3. Repeat this for every movie library, and for the Series section of every TV library.
 
-The tick box beside Matchmaker has no effect. To turn it off for movies or series, use the plugin's settings page. If Matchmaker finds too few matches, the next provider fills the rest.
+The tick box next to Matchmaker has no effect. To turn Matchmaker off for movies or series, use its settings page instead. If Matchmaker finds too few matches, the next provider fills the empty slots.
 
 ## Suggestions tab
 
-Matchmaker also fills the "Because you watched…" and "Because you like…" rows on a movie library's Suggestions tab, with the same scoring and sets. Library provider order doesn't apply here. Anything Matchmaker can't answer, including trailers, goes to Jellyfin's own provider. Untick **Suggestions tab** on the settings page to hand these rows back.
+A movie library's Suggestions tab has "Because you watched…" and "Because you like…" rows. Matchmaker fills these rows using the same scoring and sets. The library's provider order doesn't apply to them. If Matchmaker can't answer a request, such as one for trailers, Jellyfin's own provider answers it instead. To hand these rows back to Jellyfin, untick **Suggestions tab** on the settings page.
 
 ## Limits
 
-- **Memory.** The index lives in RAM: roughly 120 MB per 10,000 movies and series with TMDb's default of 15 actors per title, or about 210 MB with 40. Character names take 30–45% of that; unticking **Characters** drops them. Usage briefly doubles while the index rebuilds after library changes.
-- Only movies and series are covered.
-- People are matched by name, so two people with the same name count as one.
-- If a set member doesn't show, check its ids under **Edit metadata → External IDs**.
-- The web details page shows 12 titles.
+- **Memory:** Matchmaker keeps its index in RAM. It uses roughly 120 MB per 10,000 movies and series when each title has TMDb's default of 15 actors, or about 210 MB with 40 actors. Character names take up 30–45% of that, and unticking **Characters** removes them. Memory use briefly doubles while the index rebuilds after library changes.
+- Matchmaker only covers movies and series.
+- People are matched by name, so two different people with the same name count as one person.
+- If a set member doesn't appear, check its ids under **Edit metadata → External IDs**.
+- The web client's details page shows 12 titles.
 
 ## How it works
 
-- Two local providers, for movies and series. A local provider returns library items itself, so it can score on people and metadata.
-- On first use, the plugin reads every title and its credits into an in-memory index. It rebuilds in the background after library changes, at most once a minute. The viewed title is always read live.
-- Each request scores the index in memory, then checks the user's access and watch history.
-- Items with the same IMDb, TMDb or TVDb id count as one title. This can be switched off.
-- Results aren't cached; settings apply on the next page load.
+- Matchmaker has two local providers: one for movies and one for series. A local provider returns library items itself, so it can score titles on people and metadata.
+- The first time it's used, Matchmaker reads every title and its credits into an index in memory. After library changes, it rebuilds the index in the background, at most once a minute. It always reads the title being viewed directly from the library.
+- For each request, Matchmaker scores the titles in its index. Then it checks which titles the user is allowed to see and which ones they have watched.
+- Items that have the same IMDb, TMDb or TVDb id are treated as one title. You can switch this off.
+- Matchmaker doesn't cache results, so new settings apply on the next page load.
 
 ## Build
 
-With Docker: `./build.sh`. It runs the tests and puts the plugin in `dist/Matchmaker_<version>.0/`.
+If you have Docker, run `./build.sh`. It runs the tests and puts the plugin in `dist/Matchmaker_<version>.0/`.
 
-With the .NET 10 SDK:
+If you have the .NET 10 SDK, run these commands:
 
 ```sh
 dotnet test  tests/Jellyfin.Plugin.Matchmaker.Tests
@@ -162,9 +165,9 @@ dotnet publish src/Jellyfin.Plugin.Matchmaker -c Release -o out   # then take bo
 
 ## Releases
 
-Versions come from git tags and follow [semver](https://semver.org). Jellyfin uses four parts, so `1.4.2` ships as `1.4.2.0`.
+Version numbers come from git tags and follow [semver](https://semver.org). Jellyfin expects four parts, so version `1.4.2` ships as `1.4.2.0`.
 
-Each push to `main` runs [semantic-release](https://semantic-release.gitbook.io) on the [Conventional Commits](https://www.conventionalcommits.org) since the last tag:
+Each push to `main` runs [semantic-release](https://semantic-release.gitbook.io). It reads the [Conventional Commits](https://www.conventionalcommits.org) since the last tag and picks the next version:
 
 | Commit | Release |
 |---|---|
@@ -177,4 +180,4 @@ To release a specific version by hand, run the **Release** workflow from the Act
 
 ## Logging
 
-Index builds and settings changes log at Information. Per-request messages log at Debug under `Jellyfin.Plugin.Matchmaker`.
+Index builds and settings changes are logged at the Information level. Messages about each request are logged at the Debug level under `Jellyfin.Plugin.Matchmaker`.

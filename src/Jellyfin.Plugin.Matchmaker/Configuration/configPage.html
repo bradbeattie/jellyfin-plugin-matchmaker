@@ -36,11 +36,11 @@
                 <div class="verticalSection">
                     <h2 class="sectionTitle">Matchmaker</h2>
                     <p>
-                        Fills <em>More Like This</em> with titles that share cast, crew, characters, plot, tags, genres and more. Titles in a set together lead.
+                        Matchmaker fills <em>More Like This</em> with titles that share cast, crew, characters, plot, tags, genres and more. Titles that you put in the same set appear first.
                     </p>
                     <p>
-                        Setup: in <strong>Dashboard → Libraries</strong>, move <strong>Matchmaker</strong> to the top of each movie and TV library's similar item providers.
-                        Its tick box has no effect; only the order matters.
+                        To set it up, go to <strong>Dashboard → Libraries</strong>. In each movie and TV library, move <strong>Matchmaker</strong> to the top of the similar item providers.
+                        Only the order matters. The tick box next to Matchmaker has no effect.
                     </p>
                 </div>
 
@@ -53,7 +53,7 @@
                 <form id="MatchmakerConfigForm">
                     <div class="ws-panel" role="tabpanel" id="wsPanel-sets" aria-labelledby="wsTab-sets" hidden>
                         <h3>Sets</h3>
-                        <p class="ws-hint" style="margin-top: -0.3em;">Titles in a set get a bonus in each other's results, so they normally lead. They show even below the minimum score. The watched penalty applies to the bonus too.</p>
+                        <p class="ws-hint" style="margin-top: -0.3em;">Titles in the same set get a bonus in each other's results, so they usually appear first. They appear even if their score is below the minimum. The watched penalty also reduces the bonus.</p>
                         <div style="margin-bottom: 1em; display: flex; align-items: center; gap: 0.8em; flex-wrap: wrap;">
                             <label class="ws-check" style="margin: 0;"><input type="checkbox" id="wsUseSets"> Set member bonus (points)</label>
                             <input type="number" step="any" min="0" id="wsSetBonus" style="width: 6em;" aria-label="Set member bonus (points)">
@@ -64,11 +64,11 @@
                                    font-family: monospace; font-size: 0.95em; white-space: pre; overflow-x: auto; tab-size: 2;"></textarea>
                         <div id="wsSetsSummary" class="ws-status ws-hint"></div>
                         <div class="ws-hint">
-                            Each set is a unique name and a list of ids: <code>Same story, told twice: [tt1111111, tt2222222]</code>.
-                            A nested list isn't related within itself: <code>Name: [A, [B, C]]</code> relates A–B and A–C, not B–C.
-                            One <code>- id  # title</code> per line also works.
-                            Ids: <code>tt…</code> (IMDb), <code>"tmdb:…"</code> (TMDb movie), <code>"tvdb:…"</code> (TVDb series).
-                            Text that can't be read isn't saved.
+                            Each set has a unique name and a list of ids: <code>Same story, told twice: [tt1111111, tt2222222]</code>.
+                            Titles in a nested list relate to the rest of the set but not to each other. For example, <code>Name: [A, [B, C]]</code> relates A to B and A to C, but not B to C.
+                            You can also write one <code>- id  # title</code> per line.
+                            Use <code>tt…</code> for IMDb ids, <code>"tmdb:…"</code> for TMDb movie ids and <code>"tvdb:…"</code> for TVDb series ids.
+                            The page won't save sets that it can't read.
                         </div>
                     </div>
 
@@ -77,28 +77,28 @@
                         <div style="margin-bottom: 1.5em;">
                             <label class="ws-check" style="margin-bottom: 0.4em;"><input type="checkbox" id="wsEnableMovies"> Movies</label>
                             <label class="ws-check" style="margin-bottom: 0.4em;"><input type="checkbox" id="wsEnableSeries"> Series</label>
-                            <div class="ws-hint">Unticked types go to the next provider.</div>
+                            <div class="ws-hint">If a type is unticked, the next provider in the library's list handles it.</div>
                             <label class="ws-check" style="margin: 0.8em 0 0.4em;"><input type="checkbox" id="wsEnableSuggestions"> Suggestions tab</label>
-                            <div class="ws-hint">Fills the "Because you watched" and "Because you like" rows. Needs Movies ticked.</div>
+                            <div class="ws-hint">Matchmaker fills the "Because you watched" and "Because you like" rows. This needs Movies to be ticked.</div>
                         </div>
 
                         <h3>People (points per person both titles share)</h3>
-                        <p class="ws-hint" style="margin-top: -0.3em;">Unticked roles also don't count toward "People carried over".</p>
+                        <p class="ws-hint" style="margin-top: -0.3em;">A role that you untick also stops counting toward "People carried over".</p>
                         <div class="ws-grid">
                             <label class="ws-check"><input type="checkbox" id="wsUseDirectors"> Director</label><input type="number" step="any" min="0" id="wsDirectorWeight"><span></span>
                             <label class="ws-check"><input type="checkbox" id="wsUseWriters"> Writer</label><input type="number" step="any" min="0" id="wsWriterWeight"><span></span>
                             <label class="ws-check"><input type="checkbox" id="wsUseCreators"> Series creator</label><input type="number" step="any" min="0" id="wsCreatorWeight"><span></span>
                             <label class="ws-check"><input type="checkbox" id="wsUseProducers"> Producer</label><input type="number" step="any" min="0" id="wsProducerWeight"><span class="ws-hint">TMDb lists several per film.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseComposers"> Composer</label><input type="number" step="any" min="0" id="wsComposerWeight"><span class="ws-hint">From NFO files only.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseOtherCrew"> Other crew</label><input type="number" step="any" min="0" id="wsOtherCrewWeight"><span class="ws-hint">Editors, narrators and so on. From NFO files only.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseComposers"> Composer</label><input type="number" step="any" min="0" id="wsComposerWeight"><span class="ws-hint">These come only from NFO files.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseOtherCrew"> Other crew</label><input type="number" step="any" min="0" id="wsOtherCrewWeight"><span class="ws-hint">This covers editors, narrators and other roles. These come only from NFO files.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseActors"> Actor</label><input type="number" step="any" min="0" id="wsActorWeight"><span class="ws-hint">Full points when both are top-billed.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseBillingCurve"> Weight actors by billing</label><input type="number" step="1" min="0" id="wsActorHalfPointBilling"><span class="ws-hint">The billing position that counts half. At 5, the 2nd-billed counts 80% and the 15th about a fifth.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseBillingCurve"> Weight actors by billing</label><input type="number" step="1" min="0" id="wsActorHalfPointBilling"><span class="ws-hint">This is the billing position that earns half points. At 5, the 2nd-billed actor earns 80% and the 15th earns about a fifth.</span>
                         </div>
 
                         <h3>Carried over</h3>
                         <div class="ws-grid">
-                            <label class="ws-check"><input type="checkbox" id="wsUseSharedPeople"> People carried over</label><input type="number" step="any" min="0" id="wsSharedPeopleWeight"><span class="ws-hint">Bonus when much of one title's team also made the other. Whole team: full points; half: a quarter. Needs 3 shared people.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseCharacters"> Characters</label><input type="number" step="any" min="0" id="wsCharacterWeight"><span class="ws-hint">Shared character names, even with different casts. Rare and lead names count most; "Bartender" hardly counts. Unticking saves memory.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseSharedPeople"> People carried over</label><input type="number" step="any" min="0" id="wsSharedPeopleWeight"><span class="ws-hint">This bonus grows with how much of one title's team also worked on the other. A whole shared team earns full points, and half a team earns a quarter. At least 3 people must be shared.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseCharacters"> Characters</label><input type="number" step="any" min="0" id="wsCharacterWeight"><span class="ws-hint">This scores shared character names, even when the casts differ. Rare names and lead characters count most, and a name like "Bartender" barely counts. Unticking this saves memory.</span>
                         </div>
 
                         <h3>Metadata (points per shared value)</h3>
@@ -106,44 +106,44 @@
                             <label class="ws-check"><input type="checkbox" id="wsUseGenres"> Genre</label><input type="number" step="any" min="0" id="wsGenreWeight"><span></span>
                             <label class="ws-check"><input type="checkbox" id="wsUseTags"> Tag</label><input type="number" step="any" min="0" id="wsTagWeight"><span class="ws-hint">TMDb keywords, plus your own tags.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseStudios"> Studio or network</label><input type="number" step="any" min="0" id="wsStudioWeight"><span></span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseCollection"> Same TMDb collection</label><input type="number" step="any" min="0" id="wsCollectionWeight"><span class="ws-hint">The franchise TMDb assigns.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseMyCollections"> Same collection of yours</label><input type="number" step="any" min="0" id="wsMyCollectionWeight"><span class="ws-hint">Collections you made, such as "Christmas". TMDb collections are left to the setting above.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseLanguage"> Original language</label><input type="number" step="any" min="0" id="wsLanguageWeight"><span class="ws-hint">Only adds to titles that already share something.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseCountry"> Production country</label><input type="number" step="any" min="0" id="wsCountryWeight"><span class="ws-hint">Only adds to titles that already share something. Movies only from TMDb.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseCollection"> Same TMDb collection</label><input type="number" step="any" min="0" id="wsCollectionWeight"><span class="ws-hint">This is the franchise that TMDb assigns.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseMyCollections"> Same collection of yours</label><input type="number" step="any" min="0" id="wsMyCollectionWeight"><span class="ws-hint">These are collections that you made, such as "Christmas". The setting above handles TMDb collections.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseLanguage"> Original language</label><input type="number" step="any" min="0" id="wsLanguageWeight"><span class="ws-hint">These points only go to titles that already share something else.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseCountry"> Production country</label><input type="number" step="any" min="0" id="wsCountryWeight"><span class="ws-hint">These points only go to titles that already share something else. TMDb supplies countries for movies but not for series.</span>
                         </div>
 
                         <div style="margin: -0.5em 0 1.5em;">
                             <label for="wsIgnoredTags" style="display: block; margin-bottom: 0.3em;">Tags to ignore</label>
                             <textarea id="wsIgnoredTags" rows="4" style="width: 100%; box-sizing: border-box; padding: 0.45em 0.6em; font-size: 0.95em; font-family: inherit;"></textarea>
-                            <div class="ws-hint">Comma or line separated. These tags are ignored everywhere. The defaults are TMDb keywords about how a film was made, not what it's about.</div>
+                            <div class="ws-hint">Separate tags with commas or new lines. Matchmaker ignores these tags entirely. The default list holds TMDb keywords that describe how a film was made rather than what it's about.</div>
                         </div>
 
                         <h3>Year and rating</h3>
-                        <p class="ws-hint" style="margin-top: -0.3em;">Only adds to titles that already share something.</p>
+                        <p class="ws-hint" style="margin-top: -0.3em;">These points only go to titles that already share something else. They fall to zero at the gap that you set.</p>
                         <div class="ws-grid">
                             <label class="ws-check"><input type="checkbox" id="wsUseYear"> Same year</label><input type="number" step="any" min="0" id="wsYearWeight"><span></span>
                             <label for="wsYearRange">Years until zero</label><input type="number" step="1" min="1" id="wsYearRange"><span></span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseRating"> Similar parental rating</label><input type="number" step="any" min="0" id="wsRatingWeight"><span class="ws-hint">Compared as ages (G = 0, PG-13 = 13, R = 17).</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseRating"> Similar parental rating</label><input type="number" step="any" min="0" id="wsRatingWeight"><span class="ws-hint">Ratings are compared as ages: G is 0, PG-13 is 13 and R is 17.</span>
                             <label for="wsRatingRange">Rating years until zero</label><input type="number" step="1" min="1" id="wsRatingRange"><span></span>
                         </div>
 
                         <h3>Adjustments</h3>
                         <div class="ws-grid">
-                            <label class="ws-check"><input type="checkbox" id="wsUseRarity"> Discount common values (%)</label><input type="number" step="1" min="0" max="100" id="wsRarityStrengthPercent"><span class="ws-hint">Genres, tags, studios and collections that many titles share count for less. People are never discounted.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseGenreMismatch"> Different genres penalty (%)</label><input type="number" step="1" min="0" max="100" id="wsGenreMismatchPercent"><span class="ws-hint">Score lost when no genres match; less when some do.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseWatchedPenalty"> Watched penalty for More Like This (%)</label><input type="number" step="1" min="0" max="100" id="wsWatchedPenaltyPercent"><span class="ws-hint">Score a watched title loses.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseSuggestionsWatchedPenalty"> Watched penalty for Suggestions (%)</label><input type="number" step="1" min="0" max="100" id="wsSuggestionsWatchedPenaltyPercent"><span class="ws-hint">The same for Suggestions rows. High, so watched titles move to the end.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsMergeDuplicates"> Treat copies as one title</label><span></span><span class="ws-hint">Items with the same IMDb, TMDb or TVDb id count as one.</span>
-                            <label for="wsMinimumScore">Minimum score</label><input type="number" step="any" min="0" id="wsMinimumScore"><span class="ws-hint">Lower-scoring titles are left to the next provider. The <a href="#" data-goto-tab="preview" style="color: inherit;">preview</a> helps pick a value.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseRarity"> Discount common values (%)</label><input type="number" step="1" min="0" max="100" id="wsRarityStrengthPercent"><span class="ws-hint">A genre, tag, studio or collection that many titles share is worth less. Shared people are never discounted.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseGenreMismatch"> Different genres penalty (%)</label><input type="number" step="1" min="0" max="100" id="wsGenreMismatchPercent"><span class="ws-hint">This is the share of its score that a title loses when none of its genres match. A partial match loses less.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseWatchedPenalty"> Watched penalty for More Like This (%)</label><input type="number" step="1" min="0" max="100" id="wsWatchedPenaltyPercent"><span class="ws-hint">This is the share of its score that a watched title loses.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseSuggestionsWatchedPenalty"> Watched penalty for Suggestions (%)</label><input type="number" step="1" min="0" max="100" id="wsSuggestionsWatchedPenaltyPercent"><span class="ws-hint">This does the same for Suggestions rows. Its default is high, which moves watched titles to the end of each row.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsMergeDuplicates"> Treat copies as one title</label><span></span><span class="ws-hint">Items that have the same IMDb, TMDb or TVDb id are treated as one title.</span>
+                            <label for="wsMinimumScore">Minimum score</label><input type="number" step="any" min="0" id="wsMinimumScore"><span class="ws-hint">Titles that score below this are left to the next provider. Use the <a href="#" data-goto-tab="preview" style="color: inherit;">preview</a> to choose a value.</span>
                         </div>
                     </div>
 
                     <div class="ws-panel" role="tabpanel" id="wsPanel-meilisearch" aria-labelledby="wsTab-meilisearch" hidden>
                         <h3>Plot and tags by meaning</h3>
-                        <p class="ws-hint" style="margin-top: -0.3em;">Compares descriptions and tags by meaning, so a heist matches a robbery. Needs Meilisearch; without it, these do nothing.</p>
+                        <p class="ws-hint" style="margin-top: -0.3em;">These settings compare descriptions and tags by meaning, so a heist film can match a robbery film. They need a Meilisearch server and do nothing without one.</p>
                         <div class="ws-grid">
-                            <label class="ws-check"><input type="checkbox" id="wsUsePlot"> Similar plot</label><input type="number" step="any" min="0" id="wsPlotWeight"><span class="ws-hint">Full points for a near-identical description.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseSimilarTags"> Similar tags</label><input type="number" step="any" min="0" id="wsSimilarTagsWeight"><span class="ws-hint">The same for tags, so "bank robbery" matches "heist".</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUsePlot"> Similar plot</label><input type="number" step="any" min="0" id="wsPlotWeight"><span class="ws-hint">A nearly identical description earns full points.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseSimilarTags"> Similar tags</label><input type="number" step="any" min="0" id="wsSimilarTagsWeight"><span class="ws-hint">This does the same for tags, so "bank robbery" can match "heist".</span>
                         </div>
                         <h3>Connection</h3>
                         <div class="ws-wide">
@@ -154,13 +154,13 @@
                             <label for="wsTagsIndexName">Tags index</label><input type="text" id="wsTagsIndexName">
                             <label for="wsPlotModel">Hugging Face model</label><input type="text" id="wsPlotModel">
                         </div>
-                        <p class="ws-hint" style="margin-top: -0.5em;">Don't share these indexes with the Meilisearch plugin's. Changing the model re-embeds everything. The default needs Meilisearch v1.26+; bge-small-en-v1.5 is lighter, and paraphrase-multilingual-MiniLM-L12-v2 suits other languages.</p>
+                        <p class="ws-hint" style="margin-top: -0.5em;">Give these indexes their own names, separate from the Meilisearch plugin's index. Changing the model makes Meilisearch embed everything again. The default model needs Meilisearch v1.26 or later. The bge-small-en-v1.5 model is lighter, and paraphrase-multilingual-MiniLM-L12-v2 works better for languages other than English.</p>
                         <h3>Indexes</h3>
                         <div style="display: flex; gap: 1em; flex-wrap: wrap; margin-bottom: 0.4em;">
                             <button is="emby-button" type="button" id="wsPlotCheck" class="raised emby-button" style="flex: 0 1 12em;"><span>Check connection</span></button>
                             <button is="emby-button" type="button" id="wsPlotSync" class="raised emby-button" style="flex: 0 1 12em;"><span>Sync now</span></button>
                         </div>
-                        <div id="wsPlotStatus" class="ws-status ws-hint">Save, then Sync now. The first sync downloads the model and embeds the library, which can take a while. Later changes sync automatically.</div>
+                        <div id="wsPlotStatus" class="ws-status ws-hint">To start, press Save and then Sync now. The first sync downloads the model and embeds the whole library, which can take a while. After that, changes sync on their own.</div>
 
                     </div>
 
@@ -175,7 +175,7 @@
                 </form>
 
                 <div class="ws-panel" role="tabpanel" id="wsPanel-preview" aria-labelledby="wsTab-preview" hidden>
-                    <p class="ws-hint">Uses the settings on the other tabs, even unsaved, with your library access and watch history. Set members are in blue. Add a second title to score just that pair. The web details page shows 12.</p>
+                    <p class="ws-hint">The preview uses the settings on the other tabs, including unsaved changes, along with your own library access and watch history. Titles from a set are shown in blue. To score a single pair, enter a second title. The web client's details page shows 12 titles.</p>
                     <form id="wsPreviewForm" style="display: flex; gap: 1em; flex-wrap: wrap; align-items: center;">
                         <input type="text" id="wsPreviewTitle" placeholder="Title, details-page link or item id"
                             style="flex: 1 1 20em; box-sizing: border-box; padding: 0.45em 0.6em; font-size: 1em;">
@@ -330,7 +330,7 @@
                     // What Jellyfin's own providers would show if this plugin weren't installed.
                     if (!comparing && result.WithoutPlugin && result.WithoutPlugin.length) {
                         out.appendChild(el('p', 'Without this plugin, More Like This would show:', 'font-weight: bold; margin-top: 1.5em;'));
-                        out.appendChild(el('p', 'Titles this plugin also picks are marked.', 'opacity: 0.7; font-size: 0.9em; margin-top: -0.5em;'));
+                        out.appendChild(el('p', 'A check mark means Matchmaker also picks that title.', 'opacity: 0.7; font-size: 0.9em; margin-top: -0.5em;'));
                         var builtIn = el('ol', undefined, 'margin: 0.3em 0 0; padding-left: 1.6em;');
                         result.WithoutPlugin.forEach(function (t) {
                             var li = el('li', t.Name + (t.Year ? ' (' + t.Year + ')' : '') + (t.AlsoInPlugin ? '  ✓ also here' : ''));
@@ -529,7 +529,7 @@
                             if (ix.LastSync) line += '\n    Last sync: ' + ix.LastSync;
                             lines.push(line);
                         });
-                        if (s.QueuedTasks) lines.push('Meilisearch has ' + s.QueuedTasks + ' task(s) queued across all indexes. It runs them one at a time.');
+                        if (s.QueuedTasks) lines.push('Meilisearch has ' + s.QueuedTasks + ' task(s) queued across all indexes, and it runs them one at a time.');
                         if (s.LastSync) lines.push('Last sync finished: ' + new Date(s.LastSync).toLocaleString());
                         if (s.Problem) lines.push('Problem: ' + s.Problem);
                         if (isBusy(s) && !s.Problem) {
@@ -548,7 +548,7 @@
                 page.querySelector('#wsPlotSync').addEventListener('click', function () {
                     var unsaved = unsavedSyncChanges();
                     if (unsaved.length) {
-                        showPlotStatus('Not synced: unsaved changes to ' + unsaved.join(', ') + '. Press Save, then Sync now.');
+                        showPlotStatus('Nothing was synced because these settings have unsaved changes: ' + unsaved.join(', ') + '. Press Save, and then press Sync now.');
                         return;
                     }
                     showPlotStatus('Sending titles to Meilisearch…');
@@ -607,7 +607,7 @@
                     var title = page.querySelector('#wsPreviewTitle').value;
                     if (!title.trim()) return false;
                     var out = page.querySelector('#wsPreviewOutput');
-                    out.textContent = 'Scoring… (the first run after a restart takes longer)';
+                    out.textContent = 'Scoring… The first run after a restart takes longer.';
                     ApiClient.ajax({
                         type: 'POST',
                         url: ApiClient.getUrl('Matchmaker/Preview'),
