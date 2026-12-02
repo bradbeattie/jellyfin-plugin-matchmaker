@@ -82,7 +82,7 @@ Matchmaker then applies these penalties:
 - **Different genres:** A title loses up to 40% of its score when none of its genres match.
 - **Watched:** A watched title loses 20% of its score in More Like This, and 95% in Suggestions rows. A series counts as watched once you have played every episode.
 
-You can switch off any feature and change any number on the settings page. The **Preview** tab shows the top results for any title, with a line-by-line breakdown of each score. The preview uses your unsaved settings. It also shows what Jellyfin would list without this plugin, and it can score a single pair of titles.
+You can switch off any feature and change any number on the settings page. The **Preview** tab shows the top results for any title, with a line-by-line breakdown of each score. The preview uses your unsaved settings. It also shows what Jellyfin would list without this plugin, and it can score a single pair of titles. You can look a title up by its name, its details-page link, an IMDb or TMDb link, or an id such as `tt0133093`, `tmdb:603` or `tvdb:121361`. A `tmdb:` id means a movie, as it does in sets. For a series, use its TMDb link or its TVDb id.
 
 ## Meilisearch
 
