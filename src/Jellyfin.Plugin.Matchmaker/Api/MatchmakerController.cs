@@ -310,6 +310,19 @@ public partial class MatchmakerController : ControllerBase
             }
         }
 
+        // An IMDb, TMDb or TVDb id, or a link to an IMDb or TMDb page.
+        if (PreviewLookup.TryParse(text, out var provider, out var externalId, out var kinds))
+        {
+            return _libraryManager.GetItemList(new InternalItemsQuery
+            {
+                HasAnyProviderId = new Dictionary<string, string> { [provider] = externalId },
+                IncludeItemTypes = kinds,
+                IsVirtualItem = false,
+                Limit = 1,
+                DtoOptions = LibraryFeatureIndex.LeanOptions()
+            }).FirstOrDefault();
+        }
+
         return _libraryManager.GetItemList(new InternalItemsQuery
         {
             SearchTerm = text,
@@ -370,7 +383,7 @@ public class PlotSyncResult
 /// <summary>Body for <see cref="MatchmakerController.Preview"/>.</summary>
 public class PreviewRequest
 {
-    /// <summary>Gets or sets a title, a details-page link or an item id.</summary>
+    /// <summary>Gets or sets a title, a details-page link, an item id, or an IMDb, TMDb or TVDb id or link.</summary>
     public string? Title { get; set; }
 
     /// <summary>Gets or sets the user whose access and watched state to apply.</summary>
