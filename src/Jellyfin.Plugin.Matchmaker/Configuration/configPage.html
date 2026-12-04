@@ -53,11 +53,7 @@
                 <form id="MatchmakerConfigForm">
                     <div class="ws-panel" role="tabpanel" id="wsPanel-sets" aria-labelledby="wsTab-sets" hidden>
                         <h3>Sets</h3>
-                        <p class="ws-hint" style="margin-top: -0.3em;">Titles in the same set get a bonus in each other's results, so they usually appear first. They appear even if their score is below the minimum. The watched penalty also reduces the bonus.</p>
-                        <div style="margin-bottom: 1em; display: flex; align-items: center; gap: 0.8em; flex-wrap: wrap;">
-                            <label class="ws-check" style="margin: 0;"><input type="checkbox" id="wsUseSets"> Set member bonus (points)</label>
-                            <input type="number" step="any" min="0" id="wsSetBonus" style="width: 6em;" aria-label="Set member bonus (points)">
-                        </div>
+                        <p class="ws-hint" style="margin-top: -0.3em;">Titles in the same set get a bonus in each other's results, so they usually appear first. They appear even if their score is below the minimum. The bonus is on the <a href="#" data-goto-tab="scoring" style="color: inherit;">Scoring</a> tab.</p>
                         <!-- Sizing is inline on purpose: the emby-textarea stylesheet isn't always loaded for plugin pages. -->
                         <textarea id="wsSets" rows="24" spellcheck="false" aria-label="Sets (YAML)"
                             style="display: block; width: 100%; box-sizing: border-box; min-height: 20em; resize: vertical; padding: 0.5em 0.6em;
@@ -80,6 +76,11 @@
                             <div class="ws-hint">If a type is unticked, the next provider in the library's list handles it.</div>
                             <label class="ws-check" style="margin: 0.8em 0 0.4em;"><input type="checkbox" id="wsEnableSuggestions"> Suggestions tab</label>
                             <div class="ws-hint">Matchmaker fills the "Because you watched" and "Because you like" rows. This needs Movies to be ticked.</div>
+                        </div>
+
+                        <h3>Sets</h3>
+                        <div class="ws-grid">
+                            <label class="ws-check"><input type="checkbox" id="wsUseSets"> Set member bonus</label><input type="number" step="any" min="0" id="wsSetBonus"><span class="ws-hint">Titles that share a <a href="#" data-goto-tab="sets" style="color: inherit;">set</a> earn these points once, however many sets they share. The watched penalty also reduces the bonus. Unticking this ignores your sets.</span>
                         </div>
 
                         <h3>People (points per person both titles share)</h3>
@@ -177,7 +178,7 @@
                         <button is="emby-button" type="button" id="wsExport" class="raised emby-button" style="flex: 0 1 10em;"><span>Export</span></button>
                         <button is="emby-button" type="button" id="wsImport" class="raised emby-button" style="flex: 0 1 10em;"><span>Import</span></button>
                         <input type="file" id="wsImportFile" accept=".json,application/json" hidden>
-                        <p id="wsTransferHint" class="ws-hint" style="flex: 1 1 100%; margin: 0;">Export saves the settings on this tab to a file, including unsaved changes. It leaves out your sets and your Meilisearch connection. Import fills in this tab from such a file. Press Save afterwards to keep them.</p>
+                        <p id="wsTransferHint" class="ws-hint" style="flex: 1 1 100%; margin: 0;">Export saves the settings on this tab to a file, including unsaved changes. It leaves out your sets themselves and your Meilisearch connection. Import fills in this tab from such a file. Press Save afterwards to keep them.</p>
                     </div>
                 </form>
 

@@ -31,7 +31,7 @@ Lead actor's later role:
 
 Every title in a set relates to every other title in it. Titles in a nested list relate to the rest of the set but not to each other. In the example above, Film C relates to Films A and B, but A and B don't relate to each other.
 
-Each set member gets a bonus of 100 points by default. A title gets the bonus only once, even if it shares several sets. The watched penalty also reduces the bonus. Set members appear even if their score is below the minimum, but only to users who are allowed to see them.
+Each set member gets a bonus of 100 points by default. You can change it on the **Scoring** tab. A title gets the bonus only once, even if it shares several sets. The watched penalty also reduces the bonus. Set members appear even if their score is below the minimum, but only to users who are allowed to see them.
 
 | Syntax | Meaning |
 |---|---|
@@ -84,7 +84,7 @@ Matchmaker then applies these penalties:
 
 You can switch off any feature and change any number on the settings page. The **Preview** tab shows the top results for any title, with a line-by-line breakdown of each score. The preview uses your unsaved settings. It also shows what Jellyfin would list without this plugin, and it can score a single pair of titles. You can look a title up by its name, its details-page link, an IMDb or TMDb link, or an id such as `tt0133093`, `tmdb:603` or `tvdb:121361`. A `tmdb:` id means a movie, as it does in sets. For a series, use its TMDb link or its TVDb id.
 
-The **Scoring** tab has **Export** and **Import** buttons for sharing your weights. Export saves that tab's settings to a JSON file, including any unsaved changes. It leaves out your sets and your Meilisearch connection. Import fills in the Scoring tab from such a file. A setting that the file leaves out keeps its current value. Nothing is stored until you press **Save**.
+The **Scoring** tab has **Export** and **Import** buttons for sharing your weights. Export saves that tab's settings to a JSON file, including any unsaved changes. It includes the set bonus but leaves out the sets themselves and your Meilisearch connection. Import fills in the Scoring tab from such a file. A setting that the file leaves out keeps its current value. Nothing is stored until you press **Save**.
 
 ## Meilisearch
 
