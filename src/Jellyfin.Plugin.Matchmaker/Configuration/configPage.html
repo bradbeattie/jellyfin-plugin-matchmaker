@@ -172,6 +172,10 @@
                         <button is="emby-button" type="button" id="wsReset" class="raised emby-button" style="flex: 0 1 16em;">
                             <span id="wsResetLabel">Reset Scoring to defaults</span>
                         </button>
+                        <button is="emby-button" type="button" id="wsExport" class="raised emby-button" style="flex: 0 1 10em;"><span>Export</span></button>
+                        <button is="emby-button" type="button" id="wsImport" class="raised emby-button" style="flex: 0 1 10em;"><span>Import</span></button>
+                        <input type="file" id="wsImportFile" accept=".json,application/json" hidden>
+                        <p class="ws-hint" style="flex: 1 1 100%; margin: 0;">Export saves the settings on all tabs to a file, including unsaved changes. The file leaves out the Meilisearch API key. Import fills in the settings from such a file. Press Save afterwards to keep them.</p>
                     </div>
                 </form>
 
@@ -580,6 +584,88 @@
                     });
                     syncToggles();
                 });
+
+                // Export writes what the form shows, so unsaved changes are included. The API key
+                // is a secret, so it never goes into the file.
+                var exportFormat = 'jellyfin-plugin-matchmaker';
+                var notExported = ['PlotMeilisearchApiKey'];
+
+                page.querySelector('#wsExport').addEventListener('click', function () {
+                    var settings = read({});
+                    notExported.forEach(function (key) { delete settings[key]; });
+                    var file = { Format: exportFormat, Version: 1, Settings: settings };
+                    var blob = new Blob([JSON.stringify(file, null, 2) + '\n'], { type: 'application/json' });
+                    var link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = 'matchmaker-settings-' + new Date().toISOString().slice(0, 10) + '.json';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(function () { URL.revokeObjectURL(link.href); }, 0);
+                });
+
+                // Import fills in the form only. Nothing is stored until you press Save, as with Reset.
+                // Settings the file leaves out keep their current values.
+                var importFile = page.querySelector('#wsImportFile');
+
+                page.querySelector('#wsImport').addEventListener('click', function () {
+                    importFile.value = '';
+                    importFile.click();
+                });
+
+                importFile.addEventListener('change', function () {
+                    var chosen = importFile.files && importFile.files[0];
+                    if (!chosen) return;
+                    var reader = new FileReader();
+                    reader.onload = function () {
+                        var settings;
+                        try {
+                            var parsed = JSON.parse(reader.result);
+                            settings = parsed && parsed.Format === exportFormat ? parsed.Settings : null;
+                        } catch (e) {
+                            settings = null;
+                        }
+                        if (!settings || typeof settings !== 'object') {
+                            Dashboard.alert('Nothing was imported: this isn’t a Matchmaker settings file.');
+                            return;
+                        }
+                        var result = applyImport(settings);
+                        var message = result.applied
+                            ? 'Imported ' + result.applied + (result.applied === 1 ? ' setting' : ' settings') + '. Press Save to keep them.'
+                            : 'Nothing was imported: the file has no settings that this version understands.';
+                        if (result.skipped.length) {
+                            message += ' These were skipped because their values are the wrong type: ' + result.skipped.join(', ') + '.';
+                        }
+                        Dashboard.alert(message);
+                    };
+                    reader.onerror = function () {
+                        Dashboard.alert('Nothing was imported: the file couldn’t be read.');
+                    };
+                    reader.readAsText(chosen);
+                });
+
+                function applyImport(settings) {
+                    var applied = 0;
+                    var skipped = [];
+                    Object.keys(defaults).forEach(function (key) {
+                        if (notExported.indexOf(key) >= 0 || !Object.prototype.hasOwnProperty.call(settings, key)) return;
+                        var value = settings[key];
+                        var type = typeof defaults[key];
+                        var ok = type === 'number'
+                            ? typeof value === 'number' && isFinite(value) && value >= 0
+                            : typeof value === type;
+                        if (!ok) {
+                            skipped.push(key);
+                            return;
+                        }
+                        if (type === 'boolean') field(key).checked = value;
+                        else field(key).value = value;
+                        applied++;
+                    });
+                    syncToggles();
+                    validateSets();
+                    return { applied: applied, skipped: skipped };
+                }
 
                 page.querySelector('#MatchmakerConfigForm').addEventListener('submit', function (e) {
                     e.preventDefault();
