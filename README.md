@@ -84,7 +84,7 @@ Matchmaker then applies these penalties:
 
 You can switch off any feature and change any number on the settings page. The **Preview** tab shows the top results for any title, with a line-by-line breakdown of each score. The preview uses your unsaved settings. It also shows what Jellyfin would list without this plugin, and it can score a single pair of titles. You can look a title up by its name, its details-page link, an IMDb or TMDb link, or an id such as `tt0133093`, `tmdb:603` or `tvdb:121361`. A `tmdb:` id means a movie, as it does in sets. For a series, use its TMDb link or its TVDb id.
 
-The **Export** button saves the settings from every tab to a JSON file, including any unsaved changes. The file leaves out the Meilisearch API key. The **Import** button fills in the settings from such a file. A setting that the file leaves out keeps its current value. Nothing is stored until you press **Save**.
+The **Scoring** tab has **Export** and **Import** buttons for sharing your weights. Export saves that tab's settings to a JSON file, including any unsaved changes. It leaves out your sets and your Meilisearch connection. Import fills in the Scoring tab from such a file. A setting that the file leaves out keeps its current value. Nothing is stored until you press **Save**.
 
 ## Meilisearch
 
