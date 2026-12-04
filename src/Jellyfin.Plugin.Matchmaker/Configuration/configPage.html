@@ -53,11 +53,7 @@
                 <form id="MatchmakerConfigForm">
                     <div class="ws-panel" role="tabpanel" id="wsPanel-sets" aria-labelledby="wsTab-sets" hidden>
                         <h3>Sets</h3>
-                        <p class="ws-hint" style="margin-top: -0.3em;">Titles in the same set get a bonus in each other's results, so they usually appear first. They appear even if their score is below the minimum. The watched penalty also reduces the bonus.</p>
-                        <div style="margin-bottom: 1em; display: flex; align-items: center; gap: 0.8em; flex-wrap: wrap;">
-                            <label class="ws-check" style="margin: 0;"><input type="checkbox" id="wsUseSets"> Set member bonus (points)</label>
-                            <input type="number" step="any" min="0" id="wsSetBonus" style="width: 6em;" aria-label="Set member bonus (points)">
-                        </div>
+                        <p class="ws-hint" style="margin-top: -0.3em;">Titles in the same set get a bonus in each other's results, so they usually appear first. They appear even if their score is below the minimum. The bonus is on the <a href="#" data-goto-tab="scoring" style="color: inherit;">Scoring</a> tab.</p>
                         <!-- Sizing is inline on purpose: the emby-textarea stylesheet isn't always loaded for plugin pages. -->
                         <textarea id="wsSets" rows="24" spellcheck="false" aria-label="Sets (YAML)"
                             style="display: block; width: 100%; box-sizing: border-box; min-height: 20em; resize: vertical; padding: 0.5em 0.6em;
@@ -80,6 +76,11 @@
                             <div class="ws-hint">If a type is unticked, the next provider in the library's list handles it.</div>
                             <label class="ws-check" style="margin: 0.8em 0 0.4em;"><input type="checkbox" id="wsEnableSuggestions"> Suggestions tab</label>
                             <div class="ws-hint">Matchmaker fills the "Because you watched" and "Because you like" rows. This needs Movies to be ticked.</div>
+                        </div>
+
+                        <h3>Sets</h3>
+                        <div class="ws-grid">
+                            <label class="ws-check"><input type="checkbox" id="wsUseSets"> Set member bonus</label><input type="number" step="any" min="0" id="wsSetBonus"><span class="ws-hint">Titles that share a <a href="#" data-goto-tab="sets" style="color: inherit;">set</a> earn these points once, however many sets they share. The watched penalty also reduces the bonus. Unticking this ignores your sets.</span>
                         </div>
 
                         <h3>People (points per person both titles share)</h3>
@@ -118,6 +119,13 @@
                             <div class="ws-hint">Separate tags with commas or new lines. Matchmaker ignores these tags entirely. The default list holds TMDb keywords that describe how a film was made rather than what it's about.</div>
                         </div>
 
+                        <h3>Plot and tags by meaning</h3>
+                        <p class="ws-hint" style="margin-top: -0.3em;">These compare descriptions and tags by meaning, so a heist film can match a robbery film. They need a <a href="#" data-goto-tab="meilisearch" style="color: inherit;">Meilisearch</a> server and do nothing without one.</p>
+                        <div class="ws-grid">
+                            <label class="ws-check"><input type="checkbox" id="wsUsePlot"> Similar plot</label><input type="number" step="any" min="0" id="wsPlotWeight"><span class="ws-hint">A nearly identical description earns full points.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseSimilarTags"> Similar tags</label><input type="number" step="any" min="0" id="wsSimilarTagsWeight"><span class="ws-hint">This does the same for tags, so "bank robbery" can match "heist".</span>
+                        </div>
+
                         <h3>Year and rating</h3>
                         <p class="ws-hint" style="margin-top: -0.3em;">These points only go to titles that already share something else. They fall to zero at the gap that you set.</p>
                         <div class="ws-grid">
@@ -140,12 +148,7 @@
                     </div>
 
                     <div class="ws-panel" role="tabpanel" id="wsPanel-meilisearch" aria-labelledby="wsTab-meilisearch" hidden>
-                        <h3>Plot and tags by meaning</h3>
-                        <p class="ws-hint" style="margin-top: -0.3em;">These settings compare descriptions and tags by meaning, so a heist film can match a robbery film. They need a Meilisearch server and do nothing without one.</p>
-                        <div class="ws-grid">
-                            <label class="ws-check"><input type="checkbox" id="wsUsePlot"> Similar plot</label><input type="number" step="any" min="0" id="wsPlotWeight"><span class="ws-hint">A nearly identical description earns full points.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseSimilarTags"> Similar tags</label><input type="number" step="any" min="0" id="wsSimilarTagsWeight"><span class="ws-hint">This does the same for tags, so "bank robbery" can match "heist".</span>
-                        </div>
+                        <p class="ws-hint">Matchmaker uses a Meilisearch server to compare plots and tags by meaning. The points for these are on the <a href="#" data-goto-tab="scoring" style="color: inherit;">Scoring</a> tab.</p>
                         <h3>Connection</h3>
                         <div class="ws-wide">
                             <label class="ws-check"><input type="checkbox" id="wsPlotUseMeilisearchPlugin"> Use the Meilisearch plugin's connection</label><span></span>
@@ -172,6 +175,10 @@
                         <button is="emby-button" type="button" id="wsReset" class="raised emby-button" style="flex: 0 1 16em;">
                             <span id="wsResetLabel">Reset Scoring to defaults</span>
                         </button>
+                        <button is="emby-button" type="button" id="wsExport" class="raised emby-button" style="flex: 0 1 10em;"><span>Export</span></button>
+                        <button is="emby-button" type="button" id="wsImport" class="raised emby-button" style="flex: 0 1 10em;"><span>Import</span></button>
+                        <input type="file" id="wsImportFile" accept=".json,application/json" hidden>
+                        <p id="wsTransferHint" class="ws-hint" style="flex: 1 1 100%; margin: 0;">Export saves the settings on this tab to a file, including unsaved changes. It leaves out your sets themselves and your Meilisearch connection. Import fills in this tab from such a file. Press Save afterwards to keep them.</p>
                     </div>
                 </form>
 
@@ -415,6 +422,11 @@
                     page.querySelector('#wsSaveRow').hidden = name === 'preview';
                     // The sets are yours: there's no sensible default to reset them to.
                     page.querySelector('#wsReset').hidden = name === 'sets';
+                    // Only the Scoring tab can be exported: sets are your own, and the Meilisearch
+                    // connection belongs to this server.
+                    ['#wsExport', '#wsImport', '#wsTransferHint'].forEach(function (id) {
+                        page.querySelector(id).hidden = name !== 'scoring';
+                    });
                     if (name !== 'preview') {
                         currentTab = name;
                         page.querySelector('#wsResetLabel').textContent = 'Reset ' + tabTitle(name) + ' to defaults';
@@ -580,6 +592,93 @@
                     });
                     syncToggles();
                 });
+
+                // Export and import cover the Scoring tab only. Export writes what the form shows,
+                // so unsaved changes are included.
+                var exportFormat = 'jellyfin-plugin-matchmaker';
+
+                function scoringKeys() {
+                    var panel = page.querySelector('#wsPanel-scoring');
+                    return Object.keys(defaults).filter(function (key) { return panel.contains(field(key)); });
+                }
+
+                page.querySelector('#wsExport').addEventListener('click', function () {
+                    var all = read({});
+                    var settings = {};
+                    scoringKeys().forEach(function (key) { settings[key] = all[key]; });
+                    var file = { Format: exportFormat, Version: 1, Settings: settings };
+                    var blob = new Blob([JSON.stringify(file, null, 2) + '\n'], { type: 'application/json' });
+                    var link = document.createElement('a');
+                    link.href = URL.createObjectURL(blob);
+                    link.download = 'matchmaker-settings-' + new Date().toISOString().slice(0, 10) + '.json';
+                    document.body.appendChild(link);
+                    link.click();
+                    link.remove();
+                    setTimeout(function () { URL.revokeObjectURL(link.href); }, 0);
+                });
+
+                // Import fills in the form only. Nothing is stored until you press Save, as with Reset.
+                // Settings the file leaves out keep their current values, and anything in the file
+                // from another tab is ignored.
+                var importFile = page.querySelector('#wsImportFile');
+
+                page.querySelector('#wsImport').addEventListener('click', function () {
+                    importFile.value = '';
+                    importFile.click();
+                });
+
+                importFile.addEventListener('change', function () {
+                    var chosen = importFile.files && importFile.files[0];
+                    if (!chosen) return;
+                    var reader = new FileReader();
+                    reader.onload = function () {
+                        var settings;
+                        try {
+                            var parsed = JSON.parse(reader.result);
+                            settings = parsed && parsed.Format === exportFormat ? parsed.Settings : null;
+                        } catch (e) {
+                            settings = null;
+                        }
+                        if (!settings || typeof settings !== 'object') {
+                            Dashboard.alert('Nothing was imported: this isn’t a Matchmaker settings file.');
+                            return;
+                        }
+                        var result = applyImport(settings);
+                        var message = result.applied
+                            ? 'Imported ' + result.applied + (result.applied === 1 ? ' setting' : ' settings') + '. Press Save to keep them.'
+                            : 'Nothing was imported: the file has no settings that this version understands.';
+                        if (result.skipped.length) {
+                            message += ' These were skipped because their values are the wrong type: ' + result.skipped.join(', ') + '.';
+                        }
+                        Dashboard.alert(message);
+                    };
+                    reader.onerror = function () {
+                        Dashboard.alert('Nothing was imported: the file couldn’t be read.');
+                    };
+                    reader.readAsText(chosen);
+                });
+
+                function applyImport(settings) {
+                    var applied = 0;
+                    var skipped = [];
+                    scoringKeys().forEach(function (key) {
+                        if (!Object.prototype.hasOwnProperty.call(settings, key)) return;
+                        var value = settings[key];
+                        var type = typeof defaults[key];
+                        var ok = type === 'number'
+                            ? typeof value === 'number' && isFinite(value) && value >= 0
+                            : typeof value === type;
+                        if (!ok) {
+                            skipped.push(key);
+                            return;
+                        }
+                        if (type === 'boolean') field(key).checked = value;
+                        else field(key).value = value;
+                        applied++;
+                    });
+                    syncToggles();
+                    return { applied: applied, skipped: skipped };
+                }
 
                 page.querySelector('#MatchmakerConfigForm').addEventListener('submit', function (e) {
                     e.preventDefault();
