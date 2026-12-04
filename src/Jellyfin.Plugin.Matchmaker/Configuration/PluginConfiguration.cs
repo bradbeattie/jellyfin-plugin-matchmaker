@@ -190,7 +190,7 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool UseCollection { get; set; } = true;
 
     /// <summary>Gets or sets the points for being in the same TMDb collection.</summary>
-    public double CollectionWeight { get; set; } = 2;
+    public double CollectionWeight { get; set; } = 1;
 
     /// <summary>Gets or sets a value indicating whether to use collections you made yourself.</summary>
     public bool UseMyCollections { get; set; } = true;
@@ -199,7 +199,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the points per shared collection you made yourself (collections Jellyfin
     /// created from TMDb are covered by <see cref="CollectionWeight"/> instead).
     /// </summary>
-    public double MyCollectionWeight { get; set; } = 2;
+    public double MyCollectionWeight { get; set; } = 1;
 
     /// <summary>Gets or sets a value indicating whether to use the same original language.</summary>
     public bool UseLanguage { get; set; } = true;
@@ -208,7 +208,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the points for the same original language. Only added to titles that already
     /// share something else.
     /// </summary>
-    public double LanguageWeight { get; set; } = 2;
+    public double LanguageWeight { get; set; } = 3;
 
     /// <summary>Gets or sets a value indicating whether to use production countries.</summary>
     public bool UseCountry { get; set; } = true;
@@ -217,7 +217,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the points per shared production country. Only added to titles that already
     /// share something else.
     /// </summary>
-    public double CountryWeight { get; set; } = 1;
+    public double CountryWeight { get; set; } = 3;
 
     /// <summary>Gets or sets a value indicating whether to use year proximity.</summary>
     public bool UseYear { get; set; } = true;
@@ -249,7 +249,7 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool UseRarity { get; set; } = true;
 
     /// <summary>Gets or sets how strongly common genres, tags, studios and collections are discounted (0–100); people are exempt.</summary>
-    public int RarityStrengthPercent { get; set; } = 40;
+    public int RarityStrengthPercent { get; set; } = 90;
 
     /// <summary>Gets or sets a value indicating whether genres only one title has lower the score.</summary>
     public bool UseGenreMismatch { get; set; } = true;
