@@ -4,10 +4,12 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>Jellyfin.Plugin.Matchmaker</RootNamespace>
     <!-- Release tags (vA.B.C) are the source of the version: scripts/package.sh passes
-         -p:Version=A.B.C. Jellyfin compares four-part versions, so the assembly gets A.B.C.0. -->
+         -p:Version=A.B.C. Jellyfin compares four-part versions, so the assembly gets A.B.C.0.
+         Preview builds also pass -p:Revision=N, which makes A.B.C.N. -->
     <Version>0.0.0</Version>
-    <AssemblyVersion>$(Version).0</AssemblyVersion>
-    <FileVersion>$(Version).0</FileVersion>
+    <Revision>0</Revision>
+    <AssemblyVersion>$(Version).$(Revision)</AssemblyVersion>
+    <FileVersion>$(Version).$(Revision)</FileVersion>
     <Nullable>enable</Nullable>
     <LangVersion>latest</LangVersion>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>

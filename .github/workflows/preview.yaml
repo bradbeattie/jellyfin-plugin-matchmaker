@@ -1,0 +1,74 @@
+name: Preview
+
+# Publishes a test build of a pull request to a separate plugin repository, so a test server
+# can install it without anyone downloading build artifacts. Each push to a pull request from
+# this repository replaces the preview, and so does a manual run (Actions -> Preview -> Run
+# workflow) on any branch. The newest run wins.
+#
+# The build goes to a GitHub release tagged "preview", marked as a prerelease. GitHub never
+# treats a prerelease as "latest", and scripts/manifest.py skips prereleases, so the normal
+# plugin repository never lists a preview. Only servers that add this URL see it:
+#   https://github.com/<owner>/<repo>/releases/download/preview/manifest.json
+#
+# A preview's version is the newest release with the run number as its fourth part, such as
+# 2.3.0.57. Jellyfin sees each preview as an update to the last one. The next real release,
+# such as 2.3.1.0 or 2.4.0.0, outranks every preview, so a test server moves back to releases.
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: preview
+  cancel-in-progress: true
+
+jobs:
+  preview:
+    # A pull request from a fork gets a read-only token and can't publish.
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the version comes from the newest release tag
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Test
+        run: dotnet test tests/Jellyfin.Plugin.Matchmaker.Tests -c Release
+
+      - name: Package
+        id: package
+        run: |
+          base=$(git tag -l 'v[0-9]*' --sort=-v:refname | head -1 | sed 's/^v//')
+          base="${base:-0.0.0}"
+          scripts/package.sh "$base" "$GITHUB_RUN_NUMBER"
+          echo "version=$base.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.package.outputs.version }}
+          # Pull requests build a merge commit with main, which no branch holds, so the tag
+          # points at the pull request's own latest commit instead.
+          TARGET: ${{ github.event.pull_request.head.sha || github.sha }}
+          SOURCE: ${{ github.event.pull_request && format('#{0} ({1}): {2}', github.event.pull_request.number, github.event.pull_request.head.ref, github.event.pull_request.title) || github.ref_name }}
+        run: |
+          zip="matchmaker_$VERSION.zip"
+          url="https://github.com/$GITHUB_REPOSITORY/releases/download/preview/$zip"
+          changelog="Preview of $SOURCE at ${TARGET:0:7}. Not a release."
+          yq -o=json build.yaml > dist/build.json
+          python3 scripts/manifest.py --preview dist/build.json "$VERSION" "$url" \
+            "$(cut -d' ' -f1 "dist/$zip.md5")" "$changelog" > dist/manifest.json
+          cat dist/manifest.json
+
+          gh release delete preview --cleanup-tag --yes 2>/dev/null || true
+          gh release create preview "dist/$zip" "dist/$zip.md5" dist/manifest.json \
+            --prerelease --latest=false --target "$TARGET" \
+            --title "Preview $VERSION" --notes "$changelog"
+          echo "Published $VERSION: $changelog" >> "$GITHUB_STEP_SUMMARY"
