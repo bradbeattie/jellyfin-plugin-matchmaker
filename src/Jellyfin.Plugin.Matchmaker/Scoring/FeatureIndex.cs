@@ -519,10 +519,11 @@ public sealed class FeatureIndex
                 reasons.Add(new ScoreReason("Set: " + string.Join(", ", inSets), 0, ReasonKind.Set));
             }
 
-            // The set line leads, as it explains why the title is listed at all. The rest are
-            // alphabetical, so every breakdown reads in the same order and a line is easy to find.
+            // The set line leads, as it explains why the title is listed at all. Penalties that
+            // cut the whole sum come last. Each group is alphabetical, so every breakdown reads in
+            // the same order and a line is easy to find.
             var ordered = reasons?
-                .OrderBy(r => r.Kind != ReasonKind.Set)
+                .OrderBy(r => r.Kind == ReasonKind.Set ? 0 : r.Kind is ReasonKind.GenreMismatch or ReasonKind.Watched ? 2 : 1)
                 .ThenBy(r => r.Reason, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             results.Add((new ScoredItem(item.Id, item.Name, score, watched, ordered, inSets), i));
@@ -937,7 +938,8 @@ public sealed record ScoreReason(string Reason, double Points, ReasonKind Kind =
 
 /// <summary>
 /// The factors behind a score, in the order the settings page lists them. Explanations are
-/// sorted by their text, not by this, apart from the set line, which comes first.
+/// sorted by their text, not by this, apart from the set line, which comes first, and the
+/// penalties on the whole sum, which come last.
 /// </summary>
 public enum ReasonKind
 {

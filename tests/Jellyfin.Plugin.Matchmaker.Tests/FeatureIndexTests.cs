@@ -612,6 +612,21 @@ public class FeatureIndexTests
     }
 
     [Fact]
+    public void PenaltiesOnTheWholeSumComeLastInAlphabeticalOrder()
+    {
+        var source = Film("Comedy").With(Dimension.Director, "D").With(Dimension.Genre, "Comedy");
+        var horror = Film("Horror").With(Dimension.Director, "D").With(Dimension.Genre, "Horror");
+        var weights = MismatchWeights();
+        weights.WatchedPenalty = 0.5;
+
+        var result = Assert.Single(Score(source, [horror], weights, new ScoreRequest { Explain = true, Played = new HashSet<Guid> { horror.Id } }));
+
+        Assert.Equal(
+            new[] { ReasonKind.Director, ReasonKind.Watched, ReasonKind.GenreMismatch },
+            result.Reasons!.Select(r => r.Kind));
+    }
+
+    [Fact]
     public void CompletelyDifferentGenresHalveTheScore()
     {
         var source = Film("Comedy").With(Dimension.Director, "D").With(Dimension.Genre, "Comedy");
@@ -685,7 +700,7 @@ public class FeatureIndexTests
     }
 
     [Fact]
-    public void ExplanationsAreSortedAlphabetically()
+    public void ExplanationsAreSortedAlphabeticallyWithPenaltiesLast()
     {
         var source = Film("Ember").With(Dimension.Genre, "Crime").With(Dimension.Actor, "Leo Marsh", "Sam Okafor").With(Dimension.Director, "Victor Hale");
         source.Year = 1995;
@@ -698,12 +713,12 @@ public class FeatureIndexTests
         var result = Assert.Single(Score(source, [other], weights, new ScoreRequest { Explain = true, Played = new HashSet<Guid> { other.Id } }));
 
         Assert.Equal(
-            new[] { ReasonKind.Actor, ReasonKind.Actor, ReasonKind.Watched, ReasonKind.Director, ReasonKind.Genre, ReasonKind.Year },
+            new[] { ReasonKind.Actor, ReasonKind.Actor, ReasonKind.Director, ReasonKind.Genre, ReasonKind.Year, ReasonKind.Watched },
             result.Reasons!.Select(r => r.Kind));
         Assert.StartsWith("Actor: Leo Marsh", result.Reasons![0].Reason, StringComparison.Ordinal);
         Assert.StartsWith("Actor: Sam Okafor", result.Reasons![1].Reason, StringComparison.Ordinal);
-        Assert.Equal("Already watched", result.Reasons![2].Reason);
-        Assert.Equal("Year released: 2004 (9 years apart)", result.Reasons![5].Reason);
+        Assert.Equal("Year released: 2004 (9 years apart)", result.Reasons![4].Reason);
+        Assert.Equal("Already watched", result.Reasons![5].Reason); // penalties on the whole sum come last
     }
 
     [Fact]
