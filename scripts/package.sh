@@ -4,8 +4,10 @@
 #                                       into its own Matchmaker_<a.b.c.0> folder)
 #   dist/matchmaker_<a.b.c.0>.zip.md5   (Jellyfin repository manifests use MD5 checksums)
 #
-# Usage: scripts/package.sh [semver]
+# Usage: scripts/package.sh [semver [revision]]
 # Without a version, uses the latest v* tag (or 0.0.0 when there is none).
+# A revision makes a four-part version a.b.c.<revision>; releases leave it at 0, and preview
+# builds use the workflow run number, so each preview outranks the last.
 set -eu
 cd "$(dirname "$0")/.."
 
@@ -15,11 +17,16 @@ if ! echo "$semver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
   echo "Version must be a.b.c, got '$semver'" >&2
   exit 1
 fi
-# Jellyfin compares four-part versions; the fourth part is always 0.
-v="$semver.0"
+revision="${2:-0}"
+if ! echo "$revision" | grep -Eq '^[0-9]+$'; then
+  echo "Revision must be a number, got '$revision'" >&2
+  exit 1
+fi
+# Jellyfin compares four-part versions; the fourth part is 0 for releases.
+v="$semver.$revision"
 
 rm -rf out dist
-dotnet publish src/Jellyfin.Plugin.Matchmaker -c Release -o out -p:Version="$semver"
+dotnet publish src/Jellyfin.Plugin.Matchmaker -c Release -o out -p:Version="$semver" -p:Revision="$revision"
 mkdir -p "dist/Matchmaker_$v"
 cp out/Jellyfin.Plugin.Matchmaker.dll out/YamlDotNet.dll "dist/Matchmaker_$v/"
 cd dist
