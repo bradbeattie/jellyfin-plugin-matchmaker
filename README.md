@@ -63,12 +63,12 @@ For each pair of titles of the same type, Matchmaker adds these points:
 | A genre | 2 | |
 | A tag | 4 | Tags on the "Tags to ignore" list don't count. |
 | A studio or network | 1 | |
-| A TMDb collection | 2 | |
+| A TMDb collection | 1 | |
 | A collection that you made | 2 | Collections that Jellyfin made from TMDb don't count here. |
-| An original language | 2 | This only counts if the titles already share something else. |
-| A production country | 1 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
+| An original language | 3 | This only counts if the titles already share something else. |
+| A production country | 3 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
 
-A genre, tag, studio, collection, language or country that many titles share is worth less. At the default strength, a value that every title has keeps 60% of its points. Shared people are never discounted.
+A genre, tag, studio, collection, language or country that many titles share is worth less. At the default strength, a value that every title has keeps 10% of its points. Shared people are never discounted.
 
 Matchmaker also adds these bonuses:
 

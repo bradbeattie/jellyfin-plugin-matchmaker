@@ -961,7 +961,7 @@ public class FeatureIndexTests
         Assert.Equal(30, w.YearRange);
         Assert.Equal(3, w.RatingRange);
         Assert.Equal(6, w.RatingFloor);
-        Assert.Equal(0.4, w.RarityStrength, 6);
+        Assert.Equal(0.9, w.RarityStrength, 6);
         Assert.Equal(0.4, w.GenreMismatch, 6);
         Assert.Equal(0.2, w.WatchedPenalty, 6);
         Assert.Equal(0.95, SimilarityWeights.FromConfiguration(new PluginConfiguration(), suggestions: true).WatchedPenalty, 6);
