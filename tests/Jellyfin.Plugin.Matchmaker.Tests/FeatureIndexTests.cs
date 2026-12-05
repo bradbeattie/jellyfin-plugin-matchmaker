@@ -116,7 +116,7 @@ public class FeatureIndexTests
         var results = Score(source, others, weights, new ScoreRequest { Explain = true });
 
         Assert.All(results, r => Assert.Equal(5, r.Score, 6));
-        Assert.Equal("Director: Prolific", results[0].Reasons![0].Reason); // no discount to mention
+        Assert.Contains(results[0].Reasons!, r => r.Reason == "Director: Prolific"); // no discount to mention
     }
 
     [Fact]
@@ -496,7 +496,7 @@ public class FeatureIndexTests
 
         Assert.Equal("Snowed In", results[0].Name);
         Assert.Equal(25, results[0].Score, 6); // only two titles in "Christmas": no discount
-        Assert.Equal("In your collection: Christmas", Assert.Single(results[0].Reasons!).Reason);
+        Assert.Equal("Collection: Christmas", Assert.Single(results[0].Reasons!).Reason);
         Assert.True(results[1].Score < 10);    // "Everything" holds nearly every title
     }
 
@@ -581,7 +581,7 @@ public class FeatureIndexTests
         var result = Assert.Single(results);
         Assert.Equal("Night Ferry", result.Name);
         Assert.Equal(15, result.Score, 6);
-        Assert.Contains(result.Reasons!, r => r.Reason == "Original language: Korean" && r.Kind == ReasonKind.Language);
+        Assert.Contains(result.Reasons!, r => r.Reason == "Language: Korean" && r.Kind == ReasonKind.Language);
         Assert.Contains(result.Reasons!, r => r.Reason == "Country: South Korea" && r.Kind == ReasonKind.Country);
     }
 
@@ -609,6 +609,21 @@ public class FeatureIndexTests
         w.GenreMismatch = 0.5;
         w.RarityStrength = rarity;
         return w;
+    }
+
+    [Fact]
+    public void PenaltiesOnTheWholeSumComeLastInAlphabeticalOrder()
+    {
+        var source = Film("Comedy").With(Dimension.Director, "D").With(Dimension.Genre, "Comedy");
+        var horror = Film("Horror").With(Dimension.Director, "D").With(Dimension.Genre, "Horror");
+        var weights = MismatchWeights();
+        weights.WatchedPenalty = 0.5;
+
+        var result = Assert.Single(Score(source, [horror], weights, new ScoreRequest { Explain = true, Played = new HashSet<Guid> { horror.Id } }));
+
+        Assert.Equal(
+            new[] { ReasonKind.Director, ReasonKind.Watched, ReasonKind.GenreMismatch },
+            result.Reasons!.Select(r => r.Kind));
     }
 
     [Fact]
@@ -685,7 +700,7 @@ public class FeatureIndexTests
     }
 
     [Fact]
-    public void ExplanationsFollowTheSettingsPageOrder()
+    public void ExplanationsAreSortedAlphabeticallyWithPenaltiesLast()
     {
         var source = Film("Ember").With(Dimension.Genre, "Crime").With(Dimension.Actor, "Leo Marsh", "Sam Okafor").With(Dimension.Director, "Victor Hale");
         source.Year = 1995;
@@ -698,10 +713,12 @@ public class FeatureIndexTests
         var result = Assert.Single(Score(source, [other], weights, new ScoreRequest { Explain = true, Played = new HashSet<Guid> { other.Id } }));
 
         Assert.Equal(
-            new[] { ReasonKind.Director, ReasonKind.Actor, ReasonKind.Actor, ReasonKind.Genre, ReasonKind.Year, ReasonKind.Watched },
+            new[] { ReasonKind.Actor, ReasonKind.Actor, ReasonKind.Director, ReasonKind.Genre, ReasonKind.Year, ReasonKind.Watched },
             result.Reasons!.Select(r => r.Kind));
-        Assert.StartsWith("Actor: Leo Marsh", result.Reasons![1].Reason, StringComparison.Ordinal); // billing order kept
+        Assert.StartsWith("Actor: Leo Marsh", result.Reasons![0].Reason, StringComparison.Ordinal);
+        Assert.StartsWith("Actor: Sam Okafor", result.Reasons![1].Reason, StringComparison.Ordinal);
         Assert.Equal("Year released: 2004 (9 years apart)", result.Reasons![4].Reason);
+        Assert.Equal("Already watched", result.Reasons![5].Reason); // penalties on the whole sum come last
     }
 
     [Fact]
