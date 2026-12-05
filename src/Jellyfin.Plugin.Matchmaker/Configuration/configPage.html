@@ -32,6 +32,11 @@
                     #MatchmakerConfigPage .ws-result li.ws-set { font-weight: 600; color: #00a4dc; list-style: square; }
                     #MatchmakerConfigPage .ws-result.ws-in-set { border-left-color: #00a4dc; }
                     #MatchmakerConfigPage .ws-result li.ws-negative { font-weight: 600; color: #ef7a6e; }
+                    #MatchmakerConfigPage .ws-move { font-weight: 600; margin-left: 0.6em; }
+                    #MatchmakerConfigPage .ws-up { color: #5cb85c; }
+                    #MatchmakerConfigPage .ws-down { color: #ef7a6e; }
+                    #MatchmakerConfigPage .ws-new { color: #00a4dc; }
+                    #MatchmakerConfigPage .ws-move.ws-minor { font-weight: normal; opacity: 0.6; }
                 </style>
                 <div class="verticalSection">
                     <h2 class="sectionTitle">Matchmaker</h2>
@@ -295,7 +300,55 @@
                     return e;
                 }
 
-                function showPreview(result) {
+                // The visible name of a setting, for listing unsaved changes.
+                function settingLabel(key) {
+                    var input = field(key);
+                    var label = input.closest('label') || page.querySelector('label[for="ws' + key + '"]');
+                    if (!label && input.previousElementSibling && input.previousElementSibling.tagName === 'LABEL') {
+                        label = input.previousElementSibling;
+                    }
+                    return label ? label.textContent.trim() : (input.getAttribute('aria-label') || key);
+                }
+
+                function describeValue(value) {
+                    return value === true ? 'on' : value === false ? 'off' : String(value);
+                }
+
+                // The settings on the page that differ from the saved ones, as "Genre: 2 → 3".
+                function unsavedChanges() {
+                    var current = read({});
+                    var saved = savedConfig || {};
+                    return Object.keys(defaults).filter(function (key) {
+                        var was = saved[key] === undefined || saved[key] === null ? defaults[key] : saved[key];
+                        return current[key] !== was;
+                    }).map(function (key) {
+                        var was = saved[key] === undefined || saved[key] === null ? defaults[key] : saved[key];
+                        var long = typeof defaults[key] === 'string' && (String(was).length > 40 || String(current[key]).length > 40);
+                        if (key === 'PlotMeilisearchApiKey' || long) return settingLabel(key) + ': changed';
+                        return settingLabel(key) + ': ' + describeValue(was) + ' → ' + describeValue(current[key]);
+                    });
+                }
+
+                function points(value) {
+                    return (value >= 0 ? '+' : '') + value.toFixed(1);
+                }
+
+                // How a title moved since the saved settings: "▲3 (was #5)", "▼2 (was #1)", "new" or "same rank".
+                function movement(rank, r) {
+                    if (r.SavedRank === null || r.SavedRank === undefined) {
+                        return { text: 'new', className: 'ws-new' };
+                    }
+                    var score = r.Score === r.SavedScore ? '' : ', ' + points(r.Score - r.SavedScore);
+                    if (r.SavedRank === rank) return { text: 'same rank' + score, className: 'ws-minor' };
+                    return r.SavedRank > rank
+                        ? { text: '▲' + (r.SavedRank - rank) + ' (was #' + r.SavedRank + score + ')', className: 'ws-up' }
+                        : { text: '▼' + (rank - r.SavedRank) + ' (was #' + r.SavedRank + score + ')', className: 'ws-down' };
+                }
+
+                // Keep in step with PreviewDiff.Window: how far down the server looks for a title's rank.
+                var diffWindow = 200;
+
+                function showPreview(result, changes) {
                     var out = page.querySelector('#wsPreviewOutput');
                     out.innerHTML = '';
                     var comparing = !!result.ComparedTo;
@@ -303,6 +356,15 @@
                         out.appendChild(el('p', comparing
                             ? result.Title + (result.Year ? ' (' + result.Year + ')' : '') + ' vs ' + result.ComparedTo + (result.ComparedToYear ? ' (' + result.ComparedToYear + ')' : '') + ':'
                             : 'Similar to ' + result.Title + (result.Year ? ' (' + result.Year + ')' : '') + ':', 'font-weight: bold;'));
+                    }
+                    if (result.ComparedWithSaved) {
+                        var note = el('div', undefined);
+                        note.className = 'ws-status ws-hint';
+                        note.textContent = (comparing
+                            ? 'You have unsaved changes, so the saved score is shown too.'
+                            : 'You have unsaved changes, so each title shows how it moved since your saved settings.')
+                            + (changes && changes.length ? '\n' + changes.join('\n') : '');
+                        out.appendChild(note);
                     }
                     if (result.Message) {
                         out.appendChild(el('p', result.Message));
@@ -313,11 +375,20 @@
                     result.Results.forEach(function (r, i) {
                         var box = el('div');
                         box.className = 'ws-result' + (r.Sets && r.Sets.length ? ' ws-in-set' : '');
-                        box.appendChild(el('div',
+                        var heading = el('div',
                             (comparing ? 'Score' : (i + 1) + '. ' + r.Name + (r.Year ? ' (' + r.Year + ')' : '')) + ': '
                             + r.Score.toFixed(1)
                             + (r.Watched ? '  · watched' : '')
-                            + (!comparing && result.WithoutPlugin && result.WithoutPlugin.length && !r.InJellyfinList ? '  · not in Jellyfin\'s own list' : '')));
+                            + (!comparing && result.WithoutPlugin && result.WithoutPlugin.length && !r.InJellyfinList ? '  · not in Jellyfin\'s own list' : ''));
+                        if (result.ComparedWithSaved) {
+                            var move = comparing
+                                ? { text: 'saved: ' + r.SavedScore.toFixed(1) + (r.Score === r.SavedScore ? '' : ', ' + points(r.Score - r.SavedScore)), className: r.Score > r.SavedScore ? 'ws-up' : r.Score < r.SavedScore ? 'ws-down' : 'ws-minor' }
+                                : movement(i + 1, r);
+                            var badge = el('span', move.text);
+                            badge.className = 'ws-move ' + move.className;
+                            heading.appendChild(badge);
+                        }
+                        box.appendChild(heading);
                         var list = el('ul');
                         r.Reasons.forEach(function (reason) {
                             if (reason.IsSet) {
@@ -334,6 +405,22 @@
                         box.appendChild(list);
                         out.appendChild(box);
                     });
+
+                    // Titles the saved settings show that these settings push out of the list.
+                    if (result.DroppedOut && result.DroppedOut.length) {
+                        out.appendChild(el('p', 'No longer in the list with these changes:', 'font-weight: bold; margin-top: 1.5em;'));
+                        var dropped = el('ul', undefined, 'margin: 0.3em 0 0; padding-left: 1.6em;');
+                        result.DroppedOut.forEach(function (d) {
+                            var li = el('li', d.Name + (d.Year ? ' (' + d.Year + ')' : '') + ': was #' + d.SavedRank + ' with ' + d.SavedScore.toFixed(1) + ', ');
+                            var now = el('span', d.Rank
+                                ? 'now #' + d.Rank + ' with ' + d.Score.toFixed(1)
+                                : 'now below #' + diffWindow + ' or not scored');
+                            now.className = 'ws-down';
+                            li.appendChild(now);
+                            dropped.appendChild(li);
+                        });
+                        out.appendChild(dropped);
+                    }
 
                     // What Jellyfin's own providers would show if this plugin weren't installed.
                     if (!comparing && result.WithoutPlugin && result.WithoutPlugin.length) {
@@ -708,6 +795,7 @@
                     if (!title.trim()) return false;
                     var out = page.querySelector('#wsPreviewOutput');
                     out.textContent = 'Scoring… The first run after a restart takes longer.';
+                    var changes = unsavedChanges();
                     ApiClient.ajax({
                         type: 'POST',
                         url: ApiClient.getUrl('Matchmaker/Preview'),
@@ -720,7 +808,7 @@
                         }),
                         contentType: 'application/json',
                         dataType: 'json'
-                    }).then(showPreview, function () {
+                    }).then(function (result) { showPreview(result, changes); }, function () {
                         out.textContent = 'The preview failed. Check the server log, and that the plugin is up to date.';
                     });
                     return false;

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Net.Mime;
 using System.Text.RegularExpressions;
@@ -143,31 +144,36 @@ public partial class MatchmakerController : ControllerBase
 
         var kind = item is Series ? BaseItemKind.Series : BaseItemKind.Movie;
         var user = request.UserId is { } userId && userId != Guid.Empty ? _userManager.GetUserById(userId) : null;
-        var config = request.Configuration ?? Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        var savedConfig = Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        var config = request.Configuration ?? savedConfig;
         var limit = Math.Clamp(request.Limit ?? 15, 1, 100);
+
+        // With unsaved changes, the preview also scores with the saved settings to show what moved.
+        var saved = request.Configuration is not null && PreviewDiff.Differs(config, savedConfig) ? savedConfig : null;
 
         if (!string.IsNullOrWhiteSpace(request.CompareWith))
         {
-            return await Compare(item, kind, request.CompareWith, user, config, cancellationToken).ConfigureAwait(false);
+            return await Compare(item, kind, request.CompareWith, user, config, saved, cancellationToken).ConfigureAwait(false);
         }
 
-        var scored = await _similarity.ScoreAsync(
-                item,
-                kind,
-                user,
-                [],
-                limit,
-                config,
-                true,
-                cancellationToken)
-            .ConfigureAwait(false);
+        // Both sides score a wider window than they show, so a title just outside the list
+        // reports its rank instead of looking new.
+        var window = saved is null ? limit : Math.Max(limit, PreviewDiff.Window);
+        var current = _similarity.ScoreAsync(item, kind, user, [], window, config, true, cancellationToken);
+        var before = saved is null
+            ? null
+            : _similarity.ScoreAsync(item, kind, user, [], window, saved, false, cancellationToken);
+        var all = await current.ConfigureAwait(false);
+        var diff = before is null ? null : PreviewDiff.Compare(all, await before.ConfigureAwait(false), limit);
+        var scored = all.Take(limit).ToList();
 
         // An empty ItemIds list means "no filter", so only look years up when there's something to look up.
-        Dictionary<Guid, int?> years = scored.Count == 0
+        var yearIds = scored.Select(s => s.Id).Concat(diff?.DroppedOut.Select(d => d.Item.Id) ?? []).Distinct().ToArray();
+        Dictionary<Guid, int?> years = yearIds.Length == 0
             ? []
             : _libraryManager.GetItemList(new InternalItemsQuery
                 {
-                    ItemIds = [.. scored.Select(s => s.Id)],
+                    ItemIds = yearIds,
                     DtoOptions = new DtoOptions(false) { EnableImages = false }
                 })
                 .ToDictionary(i => i.Id, i => i.ProductionYear);
@@ -205,13 +211,29 @@ public partial class MatchmakerController : ControllerBase
             Year = item.ProductionYear,
             Type = kind.ToString(),
             Message = enabled ? null : $"Scoring is switched off for {kind} in these settings, so More Like This uses the next provider instead.",
-            Results = scored.Select(s =>
+            Results = scored.Select((s, i) =>
             {
                 var preview = ToPreviewItem(s, years.GetValueOrDefault(s.Id));
                 preview.InJellyfinList = inJellyfinList.Contains(s.Id);
+                if (diff?.Shown[i] is { } was)
+                {
+                    preview.SavedRank = was.Rank;
+                    preview.SavedScore = Math.Round(was.Score, 1);
+                }
+
                 return preview;
             }).ToList(),
-            WithoutPlugin = without
+            WithoutPlugin = without,
+            ComparedWithSaved = diff is not null,
+            DroppedOut = diff?.DroppedOut.Select(d => new PreviewDropped
+            {
+                Name = d.Item.Name,
+                Year = years.GetValueOrDefault(d.Item.Id),
+                SavedRank = d.SavedRank,
+                SavedScore = Math.Round(d.SavedScore, 1),
+                Rank = d.Rank,
+                Score = d.Score is { } score ? Math.Round(score, 1) : null
+            }).ToList() ?? []
         };
     }
 
@@ -222,6 +244,7 @@ public partial class MatchmakerController : ControllerBase
         string compareWith,
         Jellyfin.Database.Implementations.Entities.User? user,
         PluginConfiguration config,
+        PluginConfiguration? saved,
         CancellationToken cancellationToken)
     {
         var result = new PreviewResult { Title = item.Name, Year = item.ProductionYear, Type = kind.ToString() };
@@ -253,15 +276,22 @@ public partial class MatchmakerController : ControllerBase
             return result;
         }
 
-        var scored = await _similarity.ScoreAsync(item, kind, user, [], 1, config, true, cancellationToken, other.Id).ConfigureAwait(false);
+        var current = _similarity.ScoreAsync(item, kind, user, [], 1, config, true, cancellationToken, other.Id);
+        var before = saved is null ? null : _similarity.ScoreAsync(item, kind, user, [], 1, saved, false, cancellationToken, other.Id);
+        var scored = await current.ConfigureAwait(false);
+        double? savedScore = before is null ? null : (await before.ConfigureAwait(false)).FirstOrDefault()?.Score ?? 0;
+        result.ComparedWithSaved = savedScore is not null;
         if (scored.Count == 0)
         {
             result.Message = "Score 0: these two share nothing this plugin scores with these settings"
-                + (user is null ? "." : ", or the second is hidden from you (library access or parental controls).");
+                + (user is null ? "." : ", or the second is hidden from you (library access or parental controls).")
+                + (savedScore > 0 ? string.Create(CultureInfo.InvariantCulture, $" With your saved settings, the score is {savedScore:F1}.") : string.Empty);
             return result;
         }
 
-        result.Results = [ToPreviewItem(scored[0], other.ProductionYear)];
+        var preview = ToPreviewItem(scored[0], other.ProductionYear);
+        preview.SavedScore = savedScore is { } s ? Math.Round(s, 1) : null;
+        result.Results = [preview];
         return result;
     }
 
@@ -440,6 +470,37 @@ public class PreviewResult
 
     /// <summary>Gets or sets what More Like This would show without this plugin, in Jellyfin's order.</summary>
     public IReadOnlyList<PreviewTitle> WithoutPlugin { get; set; } = [];
+
+    /// <summary>
+    /// Gets or sets a value indicating whether the settings differ from the saved ones, so each
+    /// result carries its saved rank and score.
+    /// </summary>
+    public bool ComparedWithSaved { get; set; }
+
+    /// <summary>Gets or sets the titles the saved settings show that these settings push out, in their saved order.</summary>
+    public IReadOnlyList<PreviewDropped> DroppedOut { get; set; } = [];
+}
+
+/// <summary>A title that the saved settings show and the previewed settings don't.</summary>
+public class PreviewDropped
+{
+    /// <summary>Gets or sets the name.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the year.</summary>
+    public int? Year { get; set; }
+
+    /// <summary>Gets or sets its rank under the saved settings (1 = first).</summary>
+    public int SavedRank { get; set; }
+
+    /// <summary>Gets or sets its score under the saved settings.</summary>
+    public double SavedScore { get; set; }
+
+    /// <summary>Gets or sets its rank now; null when it no longer scores or ranks too low to find.</summary>
+    public int? Rank { get; set; }
+
+    /// <summary>Gets or sets its score now; null likewise.</summary>
+    public double? Score { get; set; }
 }
 
 /// <summary>One title in the "without this plugin" list.</summary>
@@ -472,6 +533,15 @@ public class PreviewItem
 
     /// <summary>Gets or sets a value indicating whether Jellyfin's own providers would show it too.</summary>
     public bool InJellyfinList { get; set; }
+
+    /// <summary>
+    /// Gets or sets its rank under the saved settings (1 = first), when the preview compares with
+    /// them; null when they don't rank it at all.
+    /// </summary>
+    public int? SavedRank { get; set; }
+
+    /// <summary>Gets or sets its score under the saved settings, when the preview compares with them.</summary>
+    public double? SavedScore { get; set; }
 
     /// <summary>Gets or sets the sets that put it first; empty when it earned its place by score.</summary>
     public IReadOnlyList<string> Sets { get; set; } = [];
