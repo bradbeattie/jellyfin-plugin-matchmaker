@@ -57,7 +57,7 @@ jobs:
           # Pull requests build a merge commit with main, which no branch holds, so the tag
           # points at the pull request's own latest commit instead.
           TARGET: ${{ github.event.pull_request.head.sha || github.sha }}
-          SOURCE: ${{ github.event.pull_request && format('#{0} ({1}): {2}', github.event.pull_request.number, github.event.pull_request.head.ref, github.event.pull_request.title) || github.ref_name }}
+          SOURCE: "${{ github.event.pull_request && format('#{0} ({1}): {2}', github.event.pull_request.number, github.event.pull_request.head.ref, github.event.pull_request.title) || github.ref_name }}"
         run: |
           zip="matchmaker_$VERSION.zip"
           url="https://github.com/$GITHUB_REPOSITORY/releases/download/preview/$zip"
