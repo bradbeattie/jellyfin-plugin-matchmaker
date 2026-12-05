@@ -18,6 +18,7 @@ using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
 using MediaBrowser.Model.Entities;
+using MediaBrowser.Model.Querying;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -167,16 +168,17 @@ public partial class MatchmakerController : ControllerBase
         var diff = before is null ? null : PreviewDiff.Compare(all, await before.ConfigureAwait(false), limit);
         var scored = all.Take(limit).ToList();
 
-        // An empty ItemIds list means "no filter", so only look years up when there's something to look up.
-        var yearIds = scored.Select(s => s.Id).Concat(diff?.DroppedOut.Select(d => d.Item.Id) ?? []).Distinct().ToArray();
-        Dictionary<Guid, int?> years = yearIds.Length == 0
+        // An empty ItemIds list means "no filter", so only look titles up when there's something to look up.
+        // They give each title's year, and the plot and tags behind a strong Meilisearch match.
+        var lookupIds = scored.Select(s => s.Id).Concat(diff?.DroppedOut.Select(d => d.Item.Id) ?? []).Distinct().ToArray();
+        Dictionary<Guid, BaseItem> found = lookupIds.Length == 0
             ? []
             : _libraryManager.GetItemList(new InternalItemsQuery
                 {
-                    ItemIds = yearIds,
-                    DtoOptions = new DtoOptions(false) { EnableImages = false }
+                    ItemIds = lookupIds,
+                    DtoOptions = new DtoOptions(false) { EnableImages = false, Fields = [ItemFields.Overview, ItemFields.Tags] }
                 })
-                .ToDictionary(i => i.Id, i => i.ProductionYear);
+                .ToDictionary(i => i.Id);
 
         var enabled = kind == BaseItemKind.Series ? config.EnableSeries : config.EnableMovies;
 
@@ -213,7 +215,7 @@ public partial class MatchmakerController : ControllerBase
             Message = enabled ? null : $"Scoring is switched off for {kind} in these settings, so More Like This uses the next provider instead.",
             Results = scored.Select((s, i) =>
             {
-                var preview = ToPreviewItem(s, years.GetValueOrDefault(s.Id));
+                var preview = ToPreviewItem(s, item, found.GetValueOrDefault(s.Id), config);
                 preview.InJellyfinList = inJellyfinList.Contains(s.Id);
                 if (diff?.Shown[i] is { } was)
                 {
@@ -228,7 +230,7 @@ public partial class MatchmakerController : ControllerBase
             DroppedOut = diff?.DroppedOut.Select(d => new PreviewDropped
             {
                 Name = d.Item.Name,
-                Year = years.GetValueOrDefault(d.Item.Id),
+                Year = found.GetValueOrDefault(d.Item.Id)?.ProductionYear,
                 SavedRank = d.SavedRank,
                 SavedScore = Math.Round(d.SavedScore, 1),
                 Rank = d.Rank,
@@ -289,7 +291,7 @@ public partial class MatchmakerController : ControllerBase
             return result;
         }
 
-        var preview = ToPreviewItem(scored[0], other.ProductionYear);
+        var preview = ToPreviewItem(scored[0], item, other, config);
         preview.SavedScore = savedScore is { } s ? Math.Round(s, 1) : null;
         result.Results = [preview];
         return result;
@@ -309,17 +311,40 @@ public partial class MatchmakerController : ControllerBase
         return false;
     }
 
-    private static PreviewItem ToPreviewItem(ScoredItem s, int? year) => new()
+    private static PreviewItem ToPreviewItem(ScoredItem s, BaseItem source, BaseItem? candidate, PluginConfiguration config)
     {
-        Name = s.Name,
-        Year = year,
-        Score = Math.Round(s.Score, 1),
-        Watched = s.Watched,
-        Sets = s.Sets ?? [],
-        Reasons = (s.Reasons ?? [])
-            .Select(r => new PreviewReason { Reason = r.Reason, Points = Math.Round(r.Points, 1), IsSet = r.Kind == ReasonKind.Set })
-            .ToList()
-    };
+        IReadOnlySet<string>? ignored = null;
+        return new PreviewItem
+        {
+            Name = s.Name,
+            Year = candidate?.ProductionYear,
+            Score = Math.Round(s.Score, 1),
+            Watched = s.Watched,
+            Sets = s.Sets ?? [],
+            Reasons = (s.Reasons ?? []).Select(r =>
+            {
+                var reason = new PreviewReason { Reason = r.Reason, Points = Math.Round(r.Points, 1), IsSet = r.Kind == ReasonKind.Set };
+
+                // A strong Meilisearch match shows the text on both sides, so you can judge it yourself.
+                if (r.Points > ComparedTextThreshold && candidate is not null)
+                {
+                    if (r.Kind == ReasonKind.Plot)
+                    {
+                        reason.Here = source.Overview?.Trim();
+                        reason.There = candidate.Overview?.Trim();
+                    }
+                    else if (r.Kind == ReasonKind.SimilarTags)
+                    {
+                        ignored ??= TagText.Ignored(config);
+                        reason.Here = TagText.Build(source.Tags, ignored);
+                        reason.There = TagText.Build(candidate.Tags, ignored);
+                    }
+                }
+
+                return reason;
+            }).ToList()
+        };
+    }
 
     private async Task<BaseItem?> FindItemAsync(string? text, CancellationToken cancellationToken)
     {
@@ -377,6 +402,9 @@ public partial class MatchmakerController : ControllerBase
             DtoOptions = LibraryFeatureIndex.LeanOptions()
         }).FirstOrDefault();
     }
+
+    /// <summary>Meilisearch matches worth more than this many points show the plot or tags on both sides.</summary>
+    private const double ComparedTextThreshold = 1.0;
 
     [GeneratedRegex("[0-9a-fA-F]{32}|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")]
     private static partial Regex IdPattern();
@@ -546,7 +574,7 @@ public class PreviewItem
     /// <summary>Gets or sets the sets that put it first; empty when it earned its place by score.</summary>
     public IReadOnlyList<string> Sets { get; set; } = [];
 
-    /// <summary>Gets or sets the contributions, in the settings page's order.</summary>
+    /// <summary>Gets or sets the contributions, in alphabetical order.</summary>
     public IReadOnlyList<PreviewReason> Reasons { get; set; } = [];
 }
 
@@ -561,4 +589,10 @@ public class PreviewReason
 
     /// <summary>Gets or sets a value indicating whether this line is a set membership rather than points.</summary>
     public bool IsSet { get; set; }
+
+    /// <summary>Gets or sets the previewed title's plot or tags, for a strong Meilisearch match; otherwise null.</summary>
+    public string? Here { get; set; }
+
+    /// <summary>Gets or sets the matched title's plot or tags, for a strong Meilisearch match; otherwise null.</summary>
+    public string? There { get; set; }
 }

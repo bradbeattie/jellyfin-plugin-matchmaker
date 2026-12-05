@@ -519,9 +519,12 @@ public sealed class FeatureIndex
                 reasons.Add(new ScoreReason("Set: " + string.Join(", ", inSets), 0, ReasonKind.Set));
             }
 
-            // Same order for every title: the settings page's order, ties in the order they arose
-            // (so actors stay in billing order).
-            var ordered = reasons?.OrderBy(r => r.Kind).ToList();
+            // The set line leads, as it explains why the title is listed at all. The rest are
+            // alphabetical, so every breakdown reads in the same order and a line is easy to find.
+            var ordered = reasons?
+                .OrderBy(r => r.Kind != ReasonKind.Set)
+                .ThenBy(r => r.Reason, StringComparer.OrdinalIgnoreCase)
+                .ToList();
             results.Add((new ScoredItem(item.Id, item.Name, score, watched, ordered, inSets), i));
         }
 
@@ -796,8 +799,8 @@ public sealed class FeatureIndex
                 $"Actor: {display} (billed #{sourceRank + 1} here, #{candidateRank + 1} there)"),
             Dimension.Collection => string.Create(CultureInfo.InvariantCulture, $"Same collection (TMDb {display})"),
             Dimension.OtherCrew => string.Create(CultureInfo.InvariantCulture, $"Crew: {display}"),
-            Dimension.MyCollection => string.Create(CultureInfo.InvariantCulture, $"In your collection: {display}"),
-            Dimension.Language => string.Create(CultureInfo.InvariantCulture, $"Original language: {Languages.DisplayName(display)}"),
+            Dimension.MyCollection => string.Create(CultureInfo.InvariantCulture, $"Collection: {display}"),
+            Dimension.Language => string.Create(CultureInfo.InvariantCulture, $"Language: {Languages.DisplayName(display)}"),
             _ => string.Create(CultureInfo.InvariantCulture, $"{dimension}: {display}")
         };
 
@@ -929,12 +932,12 @@ public sealed record ScoredItem(Guid Id, string Name, double Score, bool Watched
 /// <summary>One contribution to a score.</summary>
 /// <param name="Reason">What matched.</param>
 /// <param name="Points">The points it added (negative for the penalties).</param>
-/// <param name="Kind">Which factor it belongs to; explanations are listed in this order.</param>
+/// <param name="Kind">Which factor it belongs to.</param>
 public sealed record ScoreReason(string Reason, double Points, ReasonKind Kind = ReasonKind.Other);
 
 /// <summary>
 /// The factors behind a score, in the order the settings page lists them. Explanations are
-/// sorted by this, so every breakdown reads in the same order.
+/// sorted by their text, not by this, apart from the set line, which comes first.
 /// </summary>
 public enum ReasonKind
 {
