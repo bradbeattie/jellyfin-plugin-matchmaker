@@ -107,6 +107,16 @@ In **Dashboard → Plugins → Repositories**, add this URL. Then install **Matc
 https://github.com/bradbeattie/jellyfin-plugin-matchmaker/releases/latest/download/manifest.json
 ```
 
+### Unreleased changes
+
+Each pull request in this repository publishes a preview build to a separate plugin repository. The newest push replaces the previous preview. To test previews on your own server, add this URL as a second repository:
+
+```
+https://github.com/bradbeattie/jellyfin-plugin-matchmaker/releases/download/preview/manifest.json
+```
+
+A preview's version is the newest release with a build number added, such as `2.3.0.57`. Jellyfin offers each new preview as an update. The next real release outranks every preview, so your server returns to releases once a change is merged and released. To return sooner, remove the preview repository, uninstall Matchmaker and install it again from the catalog. Servers that only use the main repository never see previews.
+
 ### By hand
 
 1. Stop Jellyfin.
