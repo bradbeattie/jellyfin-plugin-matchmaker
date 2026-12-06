@@ -30,6 +30,7 @@
                     #MatchmakerConfigPage .ws-result li.ws-major { font-weight: 600; }
                     #MatchmakerConfigPage .ws-result li.ws-minor, #MatchmakerConfigPage ol li.ws-minor { opacity: 0.6; }
                     #MatchmakerConfigPage .ws-compare { font-weight: normal; margin: 0.3em 0 0.6em; }
+                    #MatchmakerConfigPage .ws-compare-toggle > summary { cursor: pointer; }
                     #MatchmakerConfigPage .ws-compare dt { font-style: italic; opacity: 0.8; }
                     #MatchmakerConfigPage .ws-compare dd { margin: 0 0 0.4em 1em; white-space: pre-wrap; }
                     #MatchmakerConfigPage .ws-result li.ws-set { font-weight: 600; color: #00a4dc; list-style: square; }
@@ -404,18 +405,26 @@
                                 list.appendChild(setLine);
                                 return;
                             }
-                            var item = el('li', (reason.Points >= 0 ? '+' : '') + reason.Points.toFixed(1) + '  ' + reason.Reason);
+                            var line = (reason.Points >= 0 ? '+' : '') + reason.Points.toFixed(1) + '  ' + reason.Reason;
+                            var item = el('li');
                             // Penalties in red, contributions of a point or more in bold, small ones faded.
                             item.className = reason.Points < 0 ? 'ws-negative' : reason.Points >= 1 ? 'ws-major' : 'ws-minor';
-                            // A strong Meilisearch match carries the plot or tags of both titles to compare.
+                            // A strong Meilisearch match carries the plot or tags of both titles to
+                            // compare. They start collapsed; clicking the line shows them.
                             if (reason.Here || reason.There) {
+                                var details = el('details');
+                                details.className = 'ws-compare-toggle';
+                                details.appendChild(el('summary', line));
                                 var texts = el('dl');
                                 texts.className = 'ws-compare';
                                 [[result.Title, reason.Here], [comparing ? result.ComparedTo : r.Name, reason.There]].forEach(function (side) {
                                     texts.appendChild(el('dt', side[0]));
                                     texts.appendChild(el('dd', side[1] || '(none)'));
                                 });
-                                item.appendChild(texts);
+                                details.appendChild(texts);
+                                item.appendChild(details);
+                            } else {
+                                item.textContent = line;
                             }
                             list.appendChild(item);
                         });
