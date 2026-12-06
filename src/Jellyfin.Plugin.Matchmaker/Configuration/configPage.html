@@ -176,7 +176,7 @@
                             <button is="emby-button" type="button" id="wsPlotCheck" class="raised emby-button" style="flex: 0 1 12em;"><span>Check connection</span></button>
                             <button is="emby-button" type="button" id="wsPlotSync" class="raised emby-button" style="flex: 0 1 12em;"><span>Sync now</span></button>
                         </div>
-                        <div id="wsPlotStatus" class="ws-status ws-hint">To start, press Save and then Sync now. The first sync downloads the model and embeds the whole library, which can take a while. After that, changes sync on their own.</div>
+                        <div id="wsPlotStatus" class="ws-status ws-hint">To start, press Save and then Sync now. The first sync downloads the model and embeds the whole library, which can take a while. After that, library changes and saved settings sync on their own.</div>
 
                     </div>
 
@@ -652,6 +652,10 @@
                                 line += '\n    Working now: ' + p.Percentage.toFixed(0) + '% of the current batch'
                                     + (p.Step ? ' (' + p.Step + (p.Total ? ': ' + p.Finished + ' of ' + p.Total : '') + ')' : '');
                             }
+                            if (ix.MeilisearchModel && ix.Model && ix.MeilisearchModel !== ix.Model) {
+                                line += '\n    Meilisearch still embeds this index with ' + ix.MeilisearchModel + '. '
+                                    + (ix.QueuedTasks ? 'The change to ' + ix.Model + ' applies once its queued tasks finish.' : 'Press Sync now to change it to ' + ix.Model + '.');
+                            }
                             if (ix.LastSync) line += '\n    Last sync: ' + ix.LastSync;
                             lines.push(line);
                         });
@@ -804,11 +808,18 @@
                             Dashboard.alert('Not saved: the sets can’t be read. The problem is shown under the box.');
                             return;
                         }
+                        // Saving a changed Meilisearch setting starts a sync on the server.
+                        var syncing = unsavedSyncChanges().length > 0;
                         ApiClient.getPluginConfiguration(pluginId).then(function (config) {
                             read(config);
                             ApiClient.updatePluginConfiguration(pluginId, config).then(function (r) {
                                 savedConfig = config;
                                 Dashboard.processPluginConfigurationUpdateResult(r);
+                                if (syncing && (config.UsePlot || config.UseSimilarTags)) {
+                                    showPlotStatus('Saved. Syncing the changed settings with Meilisearch in the background…');
+                                    stopWatching();
+                                    watchTimer = setTimeout(function () { checkPlotStatus(false); }, 3000);
+                                }
                             });
                         });
                     });
