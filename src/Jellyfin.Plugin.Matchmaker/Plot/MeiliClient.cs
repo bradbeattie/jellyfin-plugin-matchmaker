@@ -161,6 +161,16 @@ public sealed class MeiliClient
         }
     }
 
+    /// <summary>The model an embedder of this index currently uses.</summary>
+    /// <param name="embedder">The embedder name.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The model, or null when there's no such embedder (or it names no model).</returns>
+    public async Task<string?> EmbedderModelAsync(string embedder, CancellationToken cancellationToken)
+    {
+        var settings = await SendAsync(HttpMethod.Get, $"indexes/{Esc(_index)}/settings", null, cancellationToken).ConfigureAwait(false);
+        return settings?["embedders"]?[embedder]?["model"]?.GetValue<string>();
+    }
+
     /// <summary>Applies the plot settings unless they're already in place.</summary>
     /// <param name="model">The Hugging Face model.</param>
     /// <param name="cancellationToken">The cancellation token.</param>

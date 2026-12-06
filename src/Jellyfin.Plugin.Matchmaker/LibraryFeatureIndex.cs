@@ -58,6 +58,7 @@ public sealed class LibraryFeatureIndex : IDisposable
         _libraryManager.ItemAdded += OnItemChanged;
         _libraryManager.ItemUpdated += OnItemChanged;
         _libraryManager.ItemRemoved += OnItemChanged;
+        Plugin.SyncSettingsChanged += OnSyncSettingsChanged;
     }
 
     /// <summary>
@@ -152,10 +153,35 @@ public sealed class LibraryFeatureIndex : IDisposable
         _libraryManager.ItemAdded -= OnItemChanged;
         _libraryManager.ItemUpdated -= OnItemChanged;
         _libraryManager.ItemRemoved -= OnItemChanged;
+        Plugin.SyncSettingsChanged -= OnSyncSettingsChanged;
         foreach (var slot in _slots.Values)
         {
             slot.Lock.Dispose();
         }
+    }
+
+    // A changed model, index name or connection only reaches Meilisearch through a sync, so
+    // saving one starts a sync rather than waiting for the next library change.
+    private void OnSyncSettingsChanged(object? sender, EventArgs e)
+    {
+        var config = Plugin.Instance?.Configuration;
+        if (config is null || !(config.UsePlot || config.UseSimilarTags))
+        {
+            return;
+        }
+
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                var summary = await SyncPlotAsync(config, CancellationToken.None).ConfigureAwait(false);
+                _logger.LogInformation("Matchmaker: synced after a settings change ({Summary})", summary);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning("Matchmaker: the sync after a settings change failed: {Message}", ex.Message);
+            }
+        });
     }
 
     private void OnItemChanged(object? sender, ItemChangeEventArgs e)

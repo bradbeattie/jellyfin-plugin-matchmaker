@@ -35,6 +35,12 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
         LoadSets(Configuration.Sets);
     }
 
+    /// <summary>
+    /// Raised after a save that changes what the Meilisearch indexes hold or how they're
+    /// embedded (a model, an index name, the connection, the ignored tags), so they can sync.
+    /// </summary>
+    public static event EventHandler? SyncSettingsChanged;
+
     /// <summary>Gets the running plugin instance.</summary>
     public static Plugin? Instance { get; private set; }
 
@@ -54,8 +60,15 @@ public class Plugin : BasePlugin<PluginConfiguration>, IHasWebPages
     /// <inheritdoc />
     public override void UpdateConfiguration(BasePluginConfiguration configuration)
     {
+        var syncKeyBefore = Plot.PlotService.SyncSettingsKey(Configuration);
         base.UpdateConfiguration(configuration);
         var c = Configuration;
+        if (Plot.PlotService.SyncSettingsKey(c) != syncKeyBefore)
+        {
+            _logger.LogInformation("Matchmaker: Meilisearch settings changed; syncing in the background");
+            SyncSettingsChanged?.Invoke(this, EventArgs.Empty);
+        }
+
         LoadSets(c.Sets);
         _logger.LogInformation(
             "Matchmaker: settings saved (movies {Movies}, series {Series}, sets {UseSets}, rarity {Rarity}%, watched penalty {Watched}% in More Like This and {SuggestionsWatched}% in Suggestions)",

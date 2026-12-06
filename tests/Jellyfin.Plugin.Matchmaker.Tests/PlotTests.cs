@@ -659,6 +659,37 @@ public class PlotTests
     }
 
     [Fact]
+    public async Task TheClientReadsTheModelMeilisearchHas()
+    {
+        var (_, client) = Connect();
+        await PlotSyncRunner.RunAsync(client, new PlotSyncState(), Target, Model, "Movie", Movies, default);
+
+        Assert.Equal(Model, await client.EmbedderModelAsync("plot", default));
+        Assert.Null(await client.EmbedderModelAsync("tags", default)); // no such embedder in this index
+    }
+
+    [Fact]
+    public void SavingADifferentModelOrIndexCallsForASync()
+    {
+        var before = PlotService.SyncSettingsKey(new Configuration.PluginConfiguration());
+
+        Assert.NotEqual(before, PlotService.SyncSettingsKey(new Configuration.PluginConfiguration { PlotModel = "BAAI/bge-base-en-v1.5" }));
+        Assert.NotEqual(before, PlotService.SyncSettingsKey(new Configuration.PluginConfiguration { TagsModel = "BAAI/bge-small-en-v1.5" }));
+        Assert.NotEqual(before, PlotService.SyncSettingsKey(new Configuration.PluginConfiguration { TagsIndexName = "other-tags" }));
+        Assert.NotEqual(before, PlotService.SyncSettingsKey(new Configuration.PluginConfiguration { IgnoredTags = "sequel" }));
+    }
+
+    [Fact]
+    public void SavingOtherSettingsDoesNotCallForASync()
+    {
+        var before = PlotService.SyncSettingsKey(new Configuration.PluginConfiguration());
+
+        Assert.Equal(before, PlotService.SyncSettingsKey(new Configuration.PluginConfiguration { GenreWeight = 7, PlotWeight = 5 }));
+        Assert.Equal(before, PlotService.SyncSettingsKey(new Configuration.PluginConfiguration { PlotModel = "  Alibaba-NLP/gte-modernbert-base " }));
+        Assert.Equal(before, PlotService.SyncSettingsKey(new Configuration.PluginConfiguration { TagsModel = "Alibaba-NLP/gte-modernbert-base" })); // the same as leaving it empty
+    }
+
+    [Fact]
     public async Task SimilarTagsAskTheTagsEmbedder()
     {
         var server = new FakeMeilisearch();

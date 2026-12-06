@@ -46,8 +46,14 @@ public sealed class EmbeddingIndexStatus
     /// <summary>Gets or sets the index uid.</summary>
     public string Index { get; set; } = string.Empty;
 
-    /// <summary>Gets or sets the Hugging Face model this index embeds with.</summary>
+    /// <summary>Gets or sets the Hugging Face model this index embeds with, from the saved settings.</summary>
     public string Model { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the model Meilisearch actually has for this index, or null when it has none
+    /// yet. It differs from <see cref="Model"/> until a sync applies a changed model.
+    /// </summary>
+    public string? MeilisearchModel { get; set; }
 
     /// <summary>Gets or sets a value indicating whether this signal is switched on.</summary>
     public bool Enabled { get; set; }
@@ -162,6 +168,30 @@ public sealed class PlotService : IDisposable
         var plot = string.IsNullOrWhiteSpace(config.PlotModel) ? "Alibaba-NLP/gte-modernbert-base" : config.PlotModel.Trim();
         var tags = string.IsNullOrWhiteSpace(config.TagsModel) ? plot : config.TagsModel.Trim();
         return (plot, tags);
+    }
+
+    /// <summary>
+    /// Everything in the settings that decides what the indexes hold and how they're embedded.
+    /// When it changes, a sync is needed to bring Meilisearch in step.
+    /// </summary>
+    /// <param name="config">The settings.</param>
+    /// <returns>A value that changes whenever any of those settings does.</returns>
+    public static string SyncSettingsKey(PluginConfiguration config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        var (plot, tags) = Models(config);
+        return string.Join(
+            "\u001f",
+            config.UsePlot,
+            config.UseSimilarTags,
+            config.PlotUseMeilisearchPlugin,
+            config.PlotMeilisearchUrl?.Trim(),
+            config.PlotMeilisearchApiKey,
+            config.PlotIndexName?.Trim(),
+            config.TagsIndexName?.Trim(),
+            plot,
+            tags,
+            string.Join(",", TagText.Ignored(config).Order(StringComparer.OrdinalIgnoreCase)));
     }
 
     /// <summary>
@@ -328,8 +358,9 @@ public sealed class PlotService : IDisposable
         var summaries = new List<string>();
         foreach (var channel in _channels.Where(c => IsEnabled(config, c)))
         {
-            var plan = await SyncAsync(kind, documents, config, channel, cancellationToken).ConfigureAwait(false);
-            summaries.Add($"{channel.Name} {kind}: {plan.Upsert.Count} sent, {plan.Delete.Count} removed");
+            var (plan, settingsChanged) = await SyncAsync(kind, documents, config, channel, cancellationToken).ConfigureAwait(false);
+            summaries.Add($"{channel.Name} {kind}: {plan.Upsert.Count} sent, {plan.Delete.Count} removed"
+                + (settingsChanged ? $", embedder updated to {ResolveConnection(config, out _)?.ModelFor(channel)}, so Meilisearch embeds every {channel.Name} again" : string.Empty));
         }
 
         return summaries;
@@ -344,8 +375,8 @@ public sealed class PlotService : IDisposable
     /// <param name="config">The settings.</param>
     /// <param name="channel">Plot or tags.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>What was sent.</returns>
-    public async Task<PlotSyncPlan> SyncAsync(
+    /// <returns>What was sent, and whether the embedder settings changed (which makes Meilisearch embed everything again).</returns>
+    public async Task<(PlotSyncPlan Plan, bool SettingsChanged)> SyncAsync(
         BaseItemKind kind,
         IReadOnlyList<PlotDocument> documents,
         PluginConfiguration config,
@@ -385,7 +416,7 @@ public sealed class PlotService : IDisposable
                 _logger.LogInformation("Matchmaker: {Channel} index {Index} synced ({Summary})", channel.Name, index, summary);
             }
 
-            return plan;
+            return (plan, settingsChanged);
         }
         catch (Exception e)
         {
@@ -463,6 +494,7 @@ public sealed class PlotService : IDisposable
                     entry.Documents = stats.Documents;
                     entry.Embedded = stats.Embedded;
                     entry.IsIndexing = stats.IsIndexing;
+                    entry.MeilisearchModel = await client.EmbedderModelAsync(channel.Name, timeout.Token).ConfigureAwait(false);
                 }
                 catch (MeiliException e) when (e.Status == System.Net.HttpStatusCode.NotFound)
                 {
