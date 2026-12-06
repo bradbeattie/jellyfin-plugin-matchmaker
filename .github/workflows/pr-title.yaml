@@ -1,0 +1,34 @@
+name: PR title
+
+# Pull requests are squash-merged, and the PR title becomes the commit message on main.
+# release.yaml runs semantic-release on those messages, so a title that isn't a Conventional
+# Commit makes no release. This check fails until the title is one, such as:
+#   feat: let the tags index use its own model
+#   fix(plot): skip titles without a description
+#   feat!: drop the old settings      (a breaking change: major release)
+# The "main" ruleset requires this check, so such a pull request can't be merged.
+
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  conventional:
+    name: Conventional Commit title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert'
+          if printf '%s' "$TITLE" | grep -Eq "^($types)(\([a-z0-9._/-]+\))?!?: [^ ].*"; then
+            echo "OK: $TITLE"
+            exit 0
+          fi
+          echo "::error::PR title isn't a Conventional Commit: \"$TITLE\""
+          echo "Use \"type: summary\" or \"type(scope): summary\", where type is one of: ${types//|/, }."
+          echo "feat: makes a minor release, fix: and perf: a patch release, and a ! before the colon a major one."
+          exit 1
