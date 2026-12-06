@@ -88,7 +88,7 @@ The **Scoring** tab has **Export** and **Import** buttons for sharing your weigh
 
 ### Limiting a TMDb collection
 
-A long franchise can fill the whole list with its own titles. To prevent this, tick **Limit titles from the same TMDb collection** on the **Scoring** tab and choose a number from 0 to 3. It's off by default. When it's on, Matchmaker picks the collection's titles by release date in this order:
+A long franchise can fill the whole list with its own titles. The **Limit titles from the same TMDb collection** setting on the **Scoring** tab prevents this. It's on by default with a limit of 3, and you can choose any number from 0 to 3. Matchmaker picks the collection's titles by release date in this order:
 
 1. The next title after the one you're viewing.
 2. The first title in the collection.

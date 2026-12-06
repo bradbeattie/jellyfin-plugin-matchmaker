@@ -536,7 +536,8 @@ public class FeatureIndexTests
     {
         var config = new PluginConfiguration { UseCollectionLimit = true, CollectionLimit = 10 };
         Assert.Equal(3, SimilarityWeights.FromConfiguration(config).CollectionLimit);
-        Assert.Null(SimilarityWeights.FromConfiguration(new PluginConfiguration()).CollectionLimit);
+        Assert.Equal(3, SimilarityWeights.FromConfiguration(new PluginConfiguration()).CollectionLimit);
+        Assert.Null(SimilarityWeights.FromConfiguration(new PluginConfiguration { UseCollectionLimit = false }).CollectionLimit);
     }
 
     [Fact]
