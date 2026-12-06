@@ -88,13 +88,13 @@ The **Scoring** tab has **Export** and **Import** buttons for sharing your weigh
 
 ### Limiting a TMDb collection
 
-A long franchise can fill the whole list with its own titles. The **Limit titles from the same TMDb collection** setting on the **Scoring** tab prevents this. It's on by default with a limit of 3, and you can choose any number from 0 to 3. Matchmaker picks the collection's titles by release date in this order:
+When you view a title from a long franchise, the rest of that franchise can fill the whole list. The **Limit titles from the same TMDb collection** setting on the **Scoring** tab prevents this. It's on by default with a limit of 3, and you can choose any number from 0 to 3. Matchmaker picks the collection's titles by release date in this order:
 
 1. The next title after the one you're viewing.
 2. The first title in the collection.
 3. The title just before the one you're viewing.
 
-If you're viewing the last title, there's no next one, so the first title comes first. A title that fills two of these roles appears once. The chosen titles take the places that the collection's own scores earned, so they only appear if some of the collection would have appeared anyway. Titles in your sets are left alone and don't count towards the limit. Titles without a release date or year are never picked.
+If you're viewing the last title, there's no next one, so the first title comes first. A title that fills two of these roles appears once. The chosen titles take the places that the collection's own scores earned, so they only appear if some of the collection would have appeared anyway. The limit only applies to titles in the same TMDb collection as the one you're viewing. Titles from other collections are never limited, however many of them appear. Titles in your sets are left alone and don't count towards the limit. Titles without a release date or year are never picked.
 
 ## Meilisearch
 

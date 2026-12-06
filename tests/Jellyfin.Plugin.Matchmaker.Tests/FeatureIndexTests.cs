@@ -560,6 +560,28 @@ public class FeatureIndexTests
     }
 
     [Fact]
+    public void CollectionLimitLeavesOtherCollectionsAlone()
+    {
+        var source = Released("Mystery I", 1980, collection: "500");
+        var otherFranchise = Enumerable.Range(1, 10).Select(n => Released($"Saga {n}", 1990 + n, collection: "999")).ToList();
+
+        var results = Score(source, otherFranchise, CollectionLimited(1));
+
+        Assert.Equal(10, results.Count);
+    }
+
+    [Fact]
+    public void CollectionLimitDoesNothingWhenTheSourceIsInNoCollection()
+    {
+        var source = Film("Standalone").With(Dimension.Genre, "Drama").Also(f => f.ReleaseDate = new DateTime(1980, 1, 1));
+        var franchise = Enumerable.Range(1, 10).Select(n => Released($"Saga {n}", 1990 + n, collection: "999")).ToList();
+
+        var results = Score(source, franchise, CollectionLimited(1));
+
+        Assert.Equal(10, results.Count);
+    }
+
+    [Fact]
     public void CollectionLimitOfZeroHidesTheCollection()
     {
         var source = Released("Part I", 1972);
