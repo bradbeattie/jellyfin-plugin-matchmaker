@@ -164,9 +164,10 @@
                             <label for="wsPlotMeilisearchApiKey">API key</label><input type="password" id="wsPlotMeilisearchApiKey" autocomplete="off">
                             <label for="wsPlotIndexName">Plot index</label><input type="text" id="wsPlotIndexName">
                             <label for="wsTagsIndexName">Tags index</label><input type="text" id="wsTagsIndexName">
-                            <label for="wsPlotModel">Hugging Face model</label><input type="text" id="wsPlotModel">
+                            <label for="wsPlotModel">Plot model</label><input type="text" id="wsPlotModel">
+                            <label for="wsTagsModel">Tags model</label><input type="text" id="wsTagsModel" placeholder="Same as the plot model">
                         </div>
-                        <p class="ws-hint" style="margin-top: -0.5em;">Give these indexes their own names, separate from the Meilisearch plugin's index. Changing the model makes Meilisearch embed everything again. The default model needs Meilisearch v1.26 or later. The bge-small-en-v1.5 model is lighter, and paraphrase-multilingual-MiniLM-L12-v2 works better for languages other than English.</p>
+                        <p class="ws-hint" style="margin-top: -0.5em;">Give these indexes their own names, separate from the Meilisearch plugin's index. Both models are Hugging Face models. Changing a model makes Meilisearch embed that index again. The default model needs Meilisearch v1.26 or later. The bge-small-en-v1.5 model is lighter, and paraphrase-multilingual-MiniLM-L12-v2 works better for languages other than English. Tag lists are short, so a light model such as bge-small-en-v1.5 suits the tags index well. Leave the tags model empty to use the plot model.</p>
                         <h3>Indexes</h3>
                         <div style="display: flex; gap: 1em; flex-wrap: wrap; margin-bottom: 0.4em;">
                             <button is="emby-button" type="button" id="wsPlotCheck" class="raised emby-button" style="flex: 0 1 12em;"><span>Check connection</span></button>
@@ -224,7 +225,7 @@
                     MergeDuplicates: true, MinimumScore: 0,
                     UseSets: true, SetBonus: 100, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
                     UsePlot: true, PlotWeight: 40, PlotUseMeilisearchPlugin: true,
-                    PlotMeilisearchUrl: '', PlotMeilisearchApiKey: '', PlotIndexName: 'jellyfin-similarity-plot', TagsIndexName: 'jellyfin-similarity-tags', PlotModel: 'Alibaba-NLP/gte-modernbert-base',
+                    PlotMeilisearchUrl: '', PlotMeilisearchApiKey: '', PlotIndexName: 'jellyfin-similarity-plot', TagsIndexName: 'jellyfin-similarity-tags', PlotModel: 'Alibaba-NLP/gte-modernbert-base', TagsModel: '',
                     UseSimilarTags: true, SimilarTagsWeight: 40,
                     IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, sequel, prequel, remake, reboot, spin off, 3d, imax'
                 };
@@ -568,11 +569,11 @@
 
                 // Sync now and automatic syncs use the saved settings, so unsaved Meilisearch
                 // changes would silently not apply. Lists what differs from the saved values.
-                var syncKeys = ['UsePlot', 'UseSimilarTags', 'PlotUseMeilisearchPlugin', 'PlotMeilisearchUrl', 'PlotMeilisearchApiKey', 'PlotIndexName', 'TagsIndexName', 'PlotModel', 'IgnoredTags'];
+                var syncKeys = ['UsePlot', 'UseSimilarTags', 'PlotUseMeilisearchPlugin', 'PlotMeilisearchUrl', 'PlotMeilisearchApiKey', 'PlotIndexName', 'TagsIndexName', 'PlotModel', 'TagsModel', 'IgnoredTags'];
                 var syncLabels = {
                     UsePlot: 'Similar plot', UseSimilarTags: 'Similar tags', PlotUseMeilisearchPlugin: "Use the Meilisearch plugin's connection",
                     PlotMeilisearchUrl: 'Meilisearch address', PlotMeilisearchApiKey: 'API key', PlotIndexName: 'Plot index', TagsIndexName: 'Tags index',
-                    PlotModel: 'Hugging Face model', IgnoredTags: 'Tags to ignore'
+                    PlotModel: 'Plot model', TagsModel: 'Tags model', IgnoredTags: 'Tags to ignore'
                 };
 
                 function unsavedSyncChanges() {
@@ -622,11 +623,11 @@
                     }).then(function (s) {
                         var lines = [];
                         if (!s.Enabled) lines.push('Similar plot and Similar tags are both unticked: nothing is sent or asked for.');
-                        if (s.Url) lines.push('Meilisearch: ' + s.Url + ' (from ' + s.Source + '), model: ' + s.Model);
+                        if (s.Url) lines.push('Meilisearch: ' + s.Url + ' (from ' + s.Source + ')');
                         var unsaved = unsavedSyncChanges();
                         if (unsaved.length) lines.push('Not saved yet: ' + unsaved.join(', ') + '. Sync uses the saved settings, so press Save first.');
                         (s.Indexes || []).forEach(function (ix) {
-                            var line = (ix.Name === 'tags' ? 'Tags' : 'Plot') + ' index ' + ix.Index + (ix.Enabled ? '' : ' (off)') + ': ';
+                            var line = (ix.Name === 'tags' ? 'Tags' : 'Plot') + ' index ' + ix.Index + (ix.Model ? ' (' + ix.Model + ')' : '') + (ix.Enabled ? '' : ' (off)') + ': ';
                             if (ix.Documents === null || ix.Documents === undefined) {
                                 line += ix.QueuedTasks ? 'not created yet: ' + ix.QueuedTasks + ' task(s) for it are queued in Meilisearch' : 'not created yet';
                             } else {

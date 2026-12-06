@@ -622,6 +622,43 @@ public class PlotTests
     }
 
     [Fact]
+    public async Task EachIndexKeepsItsOwnModel()
+    {
+        const string tagsModel = "sentence-transformers/all-MiniLM-L6-v2";
+        var server = new FakeMeilisearch();
+        var plot = new MeiliClient(new HttpClient(server), new Uri("http://meili.test"), null, "jellyfin-similarity");
+        var tags = new MeiliClient(new HttpClient(server), new Uri("http://meili.test"), null, "jellyfin-similarity-tags");
+        var (_, _, plotState) = await PlotSyncRunner.RunAsync(plot, new PlotSyncState(), Target, Model, "Movie", Tagged, default);
+        await PlotSyncRunner.RunAsync(tags, new PlotSyncState(), Target + "-tags", tagsModel, "Movie", Tagged, default, EmbeddingChannel.Tags);
+
+        Assert.Equal(Model, server.Settings["jellyfin-similarity"]["embedders"]!["plot"]!["model"]!.ToString());
+        Assert.Equal(tagsModel, server.Settings["jellyfin-similarity-tags"]["embedders"]!["tags"]!["model"]!.ToString());
+
+        var (_, plotChanged, _) = await PlotSyncRunner.RunAsync(plot, plotState, Target, Model, "Movie", Tagged, default);
+        Assert.False(plotChanged); // a different tags model doesn't touch the plot index
+    }
+
+    [Theory]
+    [InlineData("", "", "Alibaba-NLP/gte-modernbert-base", "Alibaba-NLP/gte-modernbert-base")]
+    [InlineData(" BAAI/bge-base-en-v1.5 ", "", "BAAI/bge-base-en-v1.5", "BAAI/bge-base-en-v1.5")]
+    [InlineData("", " BAAI/bge-small-en-v1.5 ", "Alibaba-NLP/gte-modernbert-base", "BAAI/bge-small-en-v1.5")]
+    public void AnEmptyTagsModelFallsBackToThePlotModel(string plotModel, string tagsModel, string expectedPlot, string expectedTags)
+    {
+        var models = PlotService.Models(new Configuration.PluginConfiguration { PlotModel = plotModel, TagsModel = tagsModel });
+
+        Assert.Equal((expectedPlot, expectedTags), models);
+    }
+
+    [Fact]
+    public void TheConnectionPicksEachChannelsModel()
+    {
+        var connection = new PlotConnection(new Uri("http://meili.test"), null, "plot", "tags", "plot-model", "tags-model", "test");
+
+        Assert.Equal("plot-model", connection.ModelFor(EmbeddingChannel.Plot));
+        Assert.Equal("tags-model", connection.ModelFor(EmbeddingChannel.Tags));
+    }
+
+    [Fact]
     public async Task SimilarTagsAskTheTagsEmbedder()
     {
         var server = new FakeMeilisearch();
