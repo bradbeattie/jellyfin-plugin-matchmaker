@@ -534,7 +534,17 @@ public sealed class FeatureIndex
         var shownTitles = new HashSet<int>();
         var ranked = results
             .OrderByDescending(r => r.Item.Score)
-            .ThenBy(r => r.Index);
+            .ThenBy(r => r.Index)
+            .ToList();
+
+        // With a collection limit, the other titles of the source's TMDb collection keep the
+        // places they earned, up to the limit, but those places go to the next title by release
+        // date, then the first, then the previous. Set members are left alone.
+        var next = weights.CollectionLimit is not null ? NextInCollection(source, ranked) : null;
+        var collectionTitles = new HashSet<int>();
+        var collectionShown = 0;
+        var sourceCollections = Normalize(source.Get(Dimension.Collection)).Select(v => v.Key).ToHashSet(StringComparer.Ordinal);
+        var otherShown = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var (scored, i) in ranked)
         {
             if (shown.Count >= request.Limit)
@@ -542,14 +552,121 @@ public sealed class FeatureIndex
                 break;
             }
 
+            if (next is not null && next.Members.Contains(i))
+            {
+                // Copies of one title take one place between them.
+                if (!collectionTitles.Add(merge ? _title[i] : i) || collectionShown >= weights.CollectionLimit)
+                {
+                    continue;
+                }
+
+                while (next.Order.TryDequeue(out var candidate))
+                {
+                    if (shownTitles.Add(merge ? _title[candidate.Index] : candidate.Index))
+                    {
+                        shown.Add(WithCollectionOrder(candidate.Item, candidate.Role, ReleaseOf(_items[candidate.Index])));
+                        collectionShown++;
+                        break;
+                    }
+                }
+
+                continue;
+            }
+
+            // Another franchise shows only its best few titles, so it can't fill the list.
+            List<string>? otherCollections = null;
+            if (weights.OtherCollectionLimit is int otherLimit && scored.Sets is null)
+            {
+                otherCollections = [.. Normalize(_items[i].Get(Dimension.Collection)).Select(v => v.Key).Where(k => !sourceCollections.Contains(k))];
+                if (otherCollections.Any(k => otherShown.GetValueOrDefault(k) >= otherLimit))
+                {
+                    continue;
+                }
+            }
+
             if (shownTitles.Add(merge ? _title[i] : i))
             {
                 shown.Add(scored);
+                foreach (var key in otherCollections ?? [])
+                {
+                    otherShown[key] = otherShown.GetValueOrDefault(key) + 1;
+                }
             }
         }
 
         return shown;
     }
+
+    /// <summary>
+    /// The scored titles that share the source's TMDb collection, outside any set, and the ones a
+    /// collection limit shows, in order: the next by release date, the first, then the previous.
+    /// A title with no release date or year is never one of them.
+    /// </summary>
+    /// <param name="source">The title being viewed.</param>
+    /// <param name="ranked">The scored titles, best first.</param>
+    /// <returns>The titles, or null when the source is in no TMDb collection.</returns>
+    private CollectionQueue? NextInCollection(ItemFeatures source, List<(ScoredItem Item, int Index)> ranked)
+    {
+        var collections = Normalize(source.Get(Dimension.Collection)).Select(v => v.Key).ToHashSet(StringComparer.Ordinal);
+        if (collections.Count == 0)
+        {
+            return null;
+        }
+
+        var mates = ranked
+            .Where(r => r.Item.Sets is null && Normalize(_items[r.Index].Get(Dimension.Collection)).Any(v => collections.Contains(v.Key)))
+            .ToList();
+
+        // By release date; among copies or titles released together, the best-scoring first.
+        var dated = mates
+            .Select(r => (r.Item, r.Index, Date: ReleaseOf(_items[r.Index])))
+            .Where(r => r.Date is not null)
+            .OrderBy(r => r.Date)
+            .ToList();
+
+        var from = ReleaseOf(source);
+        var picks = new List<(ScoredItem Item, int Index, string Role)>();
+        if (from is not null && dated.FirstOrDefault(r => r.Date >= from) is { Item: not null } after)
+        {
+            picks.Add((after.Item, after.Index, "the next"));
+        }
+
+        if (dated.Count > 0)
+        {
+            picks.Add((dated[0].Item, dated[0].Index, "the first"));
+        }
+
+        if (from is not null && dated.LastOrDefault(r => r.Date < from) is { Item: not null } before)
+        {
+            // The latest title released before the source, best-scoring copy first.
+            var previous = dated.First(r => r.Date == before.Date);
+            picks.Add((previous.Item, previous.Index, "the previous"));
+        }
+
+        return new CollectionQueue([.. mates.Select(r => r.Index)], new Queue<(ScoredItem, int, string)>(picks));
+    }
+
+    /// <summary>The release date, or the first of January of the year when only the year is known.</summary>
+    private static DateTime? ReleaseOf(ItemFeatures item)
+        => item.ReleaseDate?.Date ?? (item.Year is int year and >= 1 and <= 9999 ? new DateTime(year, 1, 1) : null);
+
+    /// <summary>Notes, in an explained result, why a collection title is shown where it is.</summary>
+    private static ScoredItem WithCollectionOrder(ScoredItem item, string role, DateTime? released)
+    {
+        if (item.Reasons is null)
+        {
+            return item;
+        }
+
+        var reason = new ScoreReason(
+            string.Create(CultureInfo.InvariantCulture, $"Collection limit: {role} in the TMDb collection (released {released:yyyy-MM-dd})"),
+            0,
+            ReasonKind.CollectionOrder);
+        return item with { Reasons = [reason, .. item.Reasons] };
+    }
+
+    /// <summary>The source's TMDb collection titles, and the order a collection limit shows them in.</summary>
+    private sealed record CollectionQueue(HashSet<int> Members, Queue<(ScoredItem Item, int Index, string Role)> Order);
 
     /// <summary>
     /// The discount for a value that <paramref name="documentFrequency"/> titles share: 1 for a
@@ -993,6 +1110,9 @@ public enum ReasonKind
 
     /// <summary>A shared collection of yours.</summary>
     MyCollection,
+
+    /// <summary>A title shown in its place by the TMDb collection limit.</summary>
+    CollectionOrder,
 
     /// <summary>The same original language.</summary>
     Language,

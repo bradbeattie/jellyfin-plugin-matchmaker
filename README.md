@@ -63,7 +63,7 @@ For each pair of titles of the same type, Matchmaker adds these points:
 | A genre | 2 | |
 | A tag | 4 | Tags on the "Tags to ignore" list don't count. |
 | A studio or network | 1 | |
-| A TMDb collection | 1 | |
+| A TMDb collection | 20 | |
 | A collection that you made | 2 | Collections that Jellyfin made from TMDb don't count here. |
 | An original language | 3 | This only counts if the titles already share something else. |
 | A production country | 3 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
@@ -85,6 +85,18 @@ Matchmaker then applies these penalties:
 You can switch off any feature and change any number on the settings page. The **Preview** tab shows the top results for any title, with a line-by-line breakdown of each score. The preview uses your unsaved settings. It also shows what Jellyfin would list without this plugin, and it can score a single pair of titles. You can look a title up by its name, its details-page link, an IMDb or TMDb link, or an id such as `tt0133093`, `tmdb:603` or `tvdb:121361`. A `tmdb:` id means a movie, as it does in sets. For a series, use its TMDb link or its TVDb id.
 
 The **Scoring** tab has **Export** and **Import** buttons for sharing your weights. Export saves that tab's settings to a JSON file, including any unsaved changes. It includes the set bonus but leaves out the sets themselves and your Meilisearch connection. Import fills in the Scoring tab from such a file. A setting that the file leaves out keeps its current value. Nothing is stored until you press **Save**.
+
+### Limiting a TMDb collection
+
+When you view a title from a long franchise, the rest of that franchise can fill the whole list. The **Limit titles from the same TMDb collection** setting on the **Scoring** tab prevents this. It's on by default with a limit of 1, and you can choose any number from 0 to 3. Matchmaker picks the collection's titles by release date in this order:
+
+1. The next title after the one you're viewing.
+2. The first title in the collection.
+3. The title just before the one you're viewing.
+
+If you're viewing the last title, there's no next one, so the first title comes first. A title that fills two of these roles appears once. The chosen titles take the places that the collection's own scores earned, so they only appear if some of the collection would have appeared anyway. The limit only applies to titles in the same TMDb collection as the one you're viewing. Titles from other collections are never limited, however many of them appear. Titles in your sets are left alone and don't count towards the limit. Titles without a release date or year are never picked.
+
+A franchise that you aren't viewing can also fill the list. For example, a heist film might match every film in a heist franchise. The **Limit titles from each other TMDb collection** setting keeps only the highest-scoring titles from each other collection. It's on by default with a limit of 1. Titles in your sets don't count towards this limit either.
 
 ## Meilisearch
 

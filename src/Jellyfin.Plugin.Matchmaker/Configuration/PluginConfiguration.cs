@@ -196,7 +196,31 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool UseCollection { get; set; } = true;
 
     /// <summary>Gets or sets the points for being in the same TMDb collection.</summary>
-    public double CollectionWeight { get; set; } = 1;
+    public double CollectionWeight { get; set; } = 20;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to limit how many other titles from the viewed
+    /// title's TMDb collection are shown.
+    /// </summary>
+    public bool UseCollectionLimit { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the most titles from the viewed title's TMDb collection to show, from 0 to 3.
+    /// In order, they are the next by release date, the first and the previous.
+    /// </summary>
+    public int CollectionLimit { get; set; } = 1;
+
+    /// <summary>
+    /// Gets or sets a value indicating whether to limit how many titles each other TMDb collection
+    /// can show, so one franchise can't fill the results.
+    /// </summary>
+    public bool UseOtherCollectionLimit { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the most titles from each TMDb collection other than the viewed title's to
+    /// show. The best-scoring ones are kept.
+    /// </summary>
+    public int OtherCollectionLimit { get; set; } = 1;
 
     /// <summary>Gets or sets a value indicating whether to use collections you made yourself.</summary>
     public bool UseMyCollections { get; set; } = true;

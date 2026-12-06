@@ -30,6 +30,7 @@
                     #MatchmakerConfigPage .ws-result li.ws-major { font-weight: 600; }
                     #MatchmakerConfigPage .ws-result li.ws-minor, #MatchmakerConfigPage ol li.ws-minor { opacity: 0.6; }
                     #MatchmakerConfigPage .ws-compare { font-weight: normal; margin: 0.3em 0 0.6em; }
+                    #MatchmakerConfigPage .ws-compare-toggle > summary { cursor: pointer; }
                     #MatchmakerConfigPage .ws-compare dt { font-style: italic; opacity: 0.8; }
                     #MatchmakerConfigPage .ws-compare dd { margin: 0 0 0.4em 1em; white-space: pre-wrap; }
                     #MatchmakerConfigPage .ws-result li.ws-set { font-weight: 600; color: #00a4dc; list-style: square; }
@@ -116,6 +117,8 @@
                             <label class="ws-check"><input type="checkbox" id="wsUseTags"> Tag</label><input type="number" step="any" min="0" id="wsTagWeight"><span class="ws-hint">TMDb keywords, plus your own tags.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseStudios"> Studio or network</label><input type="number" step="any" min="0" id="wsStudioWeight"><span></span>
                             <label class="ws-check"><input type="checkbox" id="wsUseCollection"> Same TMDb collection</label><input type="number" step="any" min="0" id="wsCollectionWeight"><span class="ws-hint">This is the franchise that TMDb assigns.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseCollectionLimit"> Limit titles from the same TMDb collection</label><input type="number" step="1" min="0" max="3" id="wsCollectionLimit"><span class="ws-hint">This is the most titles from the viewed title's own TMDb collection that can appear, up to 3. Titles from other collections aren't limited. By release date, Matchmaker picks the next title first, then the first title, then the previous one. They take the places that the collection's titles scored. Titles in your sets don't count towards the limit.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseOtherCollectionLimit"> Limit titles from each other TMDb collection</label><input type="number" step="1" min="0" id="wsOtherCollectionLimit"><span class="ws-hint">This is the most titles that any other franchise can add to the results. Matchmaker keeps the ones that score highest. Titles in your sets don't count towards the limit.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseMyCollections"> Same collection of yours</label><input type="number" step="any" min="0" id="wsMyCollectionWeight"><span class="ws-hint">These are collections that you made, such as "Christmas". The setting above handles TMDb collections.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseLanguage"> Original language</label><input type="number" step="any" min="0" id="wsLanguageWeight"><span class="ws-hint">These points only go to titles that already share something else.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseCountry"> Production country</label><input type="number" step="any" min="0" id="wsCountryWeight"><span class="ws-hint">These points only go to titles that already share something else. TMDb supplies countries for movies but not for series.</span>
@@ -218,7 +221,7 @@
                     UseActors: true, ActorWeight: 1, UseBillingCurve: true, ActorHalfPointBilling: 5,
                     UseSharedPeople: true, SharedPeopleWeight: 10, UseCharacters: true, CharacterWeight: 10,
                     UseGenres: true, GenreWeight: 2, UseTags: true, TagWeight: 4, UseStudios: true, StudioWeight: 1,
-                    UseCollection: true, CollectionWeight: 1, UseMyCollections: true, MyCollectionWeight: 2,
+                    UseCollection: true, CollectionWeight: 20, UseCollectionLimit: true, CollectionLimit: 1, UseOtherCollectionLimit: true, OtherCollectionLimit: 1, UseMyCollections: true, MyCollectionWeight: 2,
                     UseLanguage: true, LanguageWeight: 3, UseCountry: true, CountryWeight: 3,
                     UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3, RatingFloor: 6,
                     UseRarity: true, RarityStrengthPercent: 90, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
@@ -229,7 +232,7 @@
                     UseSimilarTags: true, SimilarTagsWeight: 40,
                     IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, sequel, prequel, remake, reboot, spin off, 3d, imax'
                 };
-                var integerKeys = ['ActorHalfPointBilling', 'YearRange', 'RatingRange', 'RatingFloor', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
+                var integerKeys = ['ActorHalfPointBilling', 'CollectionLimit', 'OtherCollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
 
                 // Which inputs each checkbox switches on and off.
                 var toggles = {
@@ -237,7 +240,7 @@
                     UseProducers: ['ProducerWeight'], UseComposers: ['ComposerWeight'], UseOtherCrew: ['OtherCrewWeight'],
                     UseActors: ['ActorWeight'], UseBillingCurve: ['ActorHalfPointBilling'],
                     UseSharedPeople: ['SharedPeopleWeight'], UseCharacters: ['CharacterWeight'],
-                    UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseMyCollections: ['MyCollectionWeight'],
+                    UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseCollectionLimit: ['CollectionLimit'], UseOtherCollectionLimit: ['OtherCollectionLimit'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
                     UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange', 'RatingFloor'],
                     UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
@@ -292,6 +295,7 @@
                         }
                         var value = parseFloat(input.value);
                         if (!isFinite(value) || value < 0) value = defaults[key];
+                        if (key === 'CollectionLimit') value = Math.min(value, 3);
                         config[key] = integerKeys.indexOf(key) >= 0 ? Math.round(value) : value;
                     });
                     return config;
@@ -401,18 +405,26 @@
                                 list.appendChild(setLine);
                                 return;
                             }
-                            var item = el('li', (reason.Points >= 0 ? '+' : '') + reason.Points.toFixed(1) + '  ' + reason.Reason);
+                            var line = (reason.Points >= 0 ? '+' : '') + reason.Points.toFixed(1) + '  ' + reason.Reason;
+                            var item = el('li');
                             // Penalties in red, contributions of a point or more in bold, small ones faded.
                             item.className = reason.Points < 0 ? 'ws-negative' : reason.Points >= 1 ? 'ws-major' : 'ws-minor';
-                            // A strong Meilisearch match carries the plot or tags of both titles to compare.
+                            // A strong Meilisearch match carries the plot or tags of both titles to
+                            // compare. They start collapsed; clicking the line shows them.
                             if (reason.Here || reason.There) {
+                                var details = el('details');
+                                details.className = 'ws-compare-toggle';
+                                details.appendChild(el('summary', line));
                                 var texts = el('dl');
                                 texts.className = 'ws-compare';
                                 [[result.Title, reason.Here], [comparing ? result.ComparedTo : r.Name, reason.There]].forEach(function (side) {
                                     texts.appendChild(el('dt', side[0]));
                                     texts.appendChild(el('dd', side[1] || '(none)'));
                                 });
-                                item.appendChild(texts);
+                                details.appendChild(texts);
+                                item.appendChild(details);
+                            } else {
+                                item.textContent = line;
                             }
                             list.appendChild(item);
                         });

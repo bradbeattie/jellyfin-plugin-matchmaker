@@ -95,6 +95,22 @@ public sealed class SimilarityWeights
     /// <summary>Gets or sets the fraction of the score a watched title loses (0.5 = half).</summary>
     public double WatchedPenalty { get; set; }
 
+    /// <summary>
+    /// Gets or sets the most titles from the source's TMDb collection to return (0 to
+    /// <see cref="MaxCollectionLimit"/>), or null for no limit. Those returned are, in order, the
+    /// next by release date, the first and the previous. Set members don't count towards it.
+    /// </summary>
+    public int? CollectionLimit { get; set; }
+
+    /// <summary>
+    /// Gets or sets the most titles to return from each TMDb collection other than the source's,
+    /// or null for no limit. The best-scoring ones are kept. Set members don't count towards it.
+    /// </summary>
+    public int? OtherCollectionLimit { get; set; }
+
+    /// <summary>The highest collection limit: the next, the first and the previous title.</summary>
+    public const int MaxCollectionLimit = 3;
+
     /// <summary>Gets or sets the minimum final score for a title to be returned.</summary>
     public double MinimumScore { get; set; }
 
@@ -131,6 +147,8 @@ public sealed class SimilarityWeights
             MinimumScore = NonNegative(c.MinimumScore),
             SetBonus = c.UseSets ? NonNegative(c.SetBonus) : 0,
             MergeDuplicates = c.MergeDuplicates,
+            OtherCollectionLimit = c.UseOtherCollectionLimit ? Math.Max(0, c.OtherCollectionLimit) : null,
+            CollectionLimit = c.UseCollectionLimit ? Math.Clamp(c.CollectionLimit, 0, MaxCollectionLimit) : null,
             IgnoredTags = Jellyfin.Plugin.Matchmaker.Plot.TagText.Ignored(c).Select(t => t.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal)
         };
 
