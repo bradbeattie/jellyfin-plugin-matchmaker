@@ -19,15 +19,22 @@ namespace Jellyfin.Plugin.Matchmaker.Plot;
 /// <param name="ApiKey">The API key.</param>
 /// <param name="Index">The plot index uid.</param>
 /// <param name="TagsIndex">The tags index uid.</param>
-/// <param name="Model">The Hugging Face model.</param>
+/// <param name="Model">The Hugging Face model for plots.</param>
+/// <param name="TagsModel">The Hugging Face model for tags.</param>
 /// <param name="Source">Where the address came from, for the settings page.</param>
-public sealed record PlotConnection(Uri Url, string? ApiKey, string Index, string TagsIndex, string Model, string Source)
+public sealed record PlotConnection(Uri Url, string? ApiKey, string Index, string TagsIndex, string Model, string TagsModel, string Source)
 {
     /// <summary>The index for a channel.</summary>
     /// <param name="channel">The channel.</param>
     /// <returns>The index uid.</returns>
     public string IndexFor(EmbeddingChannel channel)
         => channel == EmbeddingChannel.Tags ? TagsIndex : Index;
+
+    /// <summary>The model for a channel.</summary>
+    /// <param name="channel">The channel.</param>
+    /// <returns>The Hugging Face model.</returns>
+    public string ModelFor(EmbeddingChannel channel)
+        => channel == EmbeddingChannel.Tags ? TagsModel : Model;
 }
 
 /// <summary>One index's progress, for the settings page.</summary>
@@ -38,6 +45,9 @@ public sealed class EmbeddingIndexStatus
 
     /// <summary>Gets or sets the index uid.</summary>
     public string Index { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the Hugging Face model this index embeds with.</summary>
+    public string Model { get; set; } = string.Empty;
 
     /// <summary>Gets or sets a value indicating whether this signal is switched on.</summary>
     public bool Enabled { get; set; }
@@ -73,7 +83,7 @@ public sealed class PlotStatus
     /// <summary>Gets or sets the Meilisearch address.</summary>
     public string? Url { get; set; }
 
-    /// <summary>Gets or sets the model.</summary>
+    /// <summary>Gets or sets the plot model. Each entry in <see cref="Indexes"/> names its own model.</summary>
     public string? Model { get; set; }
 
     /// <summary>Gets or sets all tasks still waiting or running in Meilisearch, across every index.</summary>
@@ -141,6 +151,20 @@ public sealed class PlotService : IDisposable
     }
 
     /// <summary>
+    /// The models each index embeds with. An empty plot model means the default, and an empty
+    /// tags model means the plot model.
+    /// </summary>
+    /// <param name="config">The settings.</param>
+    /// <returns>The plot and tags models.</returns>
+    public static (string Plot, string Tags) Models(PluginConfiguration config)
+    {
+        ArgumentNullException.ThrowIfNull(config);
+        var plot = string.IsNullOrWhiteSpace(config.PlotModel) ? "Alibaba-NLP/gte-modernbert-base" : config.PlotModel.Trim();
+        var tags = string.IsNullOrWhiteSpace(config.TagsModel) ? plot : config.TagsModel.Trim();
+        return (plot, tags);
+    }
+
+    /// <summary>
     /// Finds the Meilisearch connection: the Meilisearch plugin's own settings, or the address
     /// entered on this plugin's settings page.
     /// </summary>
@@ -190,9 +214,9 @@ public sealed class PlotService : IDisposable
             return null;
         }
 
-        var model = string.IsNullOrWhiteSpace(config.PlotModel) ? "Alibaba-NLP/gte-modernbert-base" : config.PlotModel.Trim();
+        var (model, tagsModel) = Models(config);
         problem = null;
-        return new PlotConnection(uri, apiKey, index, tagsIndex, model, source);
+        return new PlotConnection(uri, apiKey, index, tagsIndex, model, tagsModel, source);
     }
 
     /// <summary>
@@ -344,7 +368,7 @@ public sealed class PlotService : IDisposable
             var index = connection.IndexFor(channel);
             var target = connection.Url.AbsoluteUri + "|" + index;
             var (plan, settingsChanged, state) = await PlotSyncRunner.RunAsync(
-                Client(connection, channel), LoadState(channel), target, connection.Model, kind.ToString(), documents, timeout.Token, channel).ConfigureAwait(false);
+                Client(connection, channel), LoadState(channel), target, connection.ModelFor(channel), kind.ToString(), documents, timeout.Token, channel).ConfigureAwait(false);
             SaveState(channel, state);
 
             var summary = $"{kind}: {plan.Upsert.Count} sent, {plan.Delete.Count} removed"
@@ -409,6 +433,7 @@ public sealed class PlotService : IDisposable
             {
                 Name = channel.Name,
                 Index = connection.IndexFor(channel),
+                Model = connection.ModelFor(channel),
                 Enabled = IsEnabled(config, channel),
                 LastSync = string.Join("; ", summaries.Where(s => s.Key.StartsWith(channel.Name, StringComparison.Ordinal)).Select(s => s.Value))
             };

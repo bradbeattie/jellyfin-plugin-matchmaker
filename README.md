@@ -91,7 +91,7 @@ The **Scoring** tab has **Export** and **Import** buttons for sharing your weigh
 Plot and tag similarity need a [Meilisearch](https://www.meilisearch.com) server. Without one, they do nothing.
 
 - By default, Matchmaker uses the address and API key from the Meilisearch plugin's settings.
-- Matchmaker keeps two indexes of its own, called `jellyfin-similarity-plot` and `jellyfin-similarity-tags`. A Hugging Face model inside Meilisearch embeds them. The default model is `Alibaba-NLP/gte-modernbert-base`, which needs Meilisearch v1.26 or later.
+- Matchmaker keeps two indexes of its own, called `jellyfin-similarity-plot` and `jellyfin-similarity-tags`. A Hugging Face model inside Meilisearch embeds them. The default model is `Alibaba-NLP/gte-modernbert-base`, which needs Meilisearch v1.26 or later. Both indexes use the plot model unless you set a separate tags model. Tag lists are short, so a light model such as `BAAI/bge-small-en-v1.5` can embed them faster with little loss.
 - Matchmaker doesn't use the Meilisearch plugin's index. That plugin rebuilds its index after every library scan, which would throw away the embeddings.
 - Matchmaker only sends titles that are new, changed or removed. The first sync downloads the model and embeds the whole library, which can take a while.
 - If Meilisearch can't be reached, scoring carries on without it. Matchmaker tries again after a minute.

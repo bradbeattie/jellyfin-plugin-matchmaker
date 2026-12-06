@@ -165,8 +165,14 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the tags index; kept apart from the plot index and the Meilisearch plugin's.</summary>
     public string TagsIndexName { get; set; } = "jellyfin-similarity-tags";
 
-    /// <summary>Gets or sets the Hugging Face model Meilisearch embeds with.</summary>
+    /// <summary>Gets or sets the Hugging Face model Meilisearch embeds plots with.</summary>
     public string PlotModel { get; set; } = "Alibaba-NLP/gte-modernbert-base";
+
+    /// <summary>
+    /// Gets or sets the Hugging Face model Meilisearch embeds tags with. Empty means the plot
+    /// model. Tag lists are short, so a small model can do nearly as well and embeds faster.
+    /// </summary>
+    public string TagsModel { get; set; } = string.Empty;
 
     /// <summary>Gets or sets a value indicating whether to use shared genres.</summary>
     public bool UseGenres { get; set; } = true;
