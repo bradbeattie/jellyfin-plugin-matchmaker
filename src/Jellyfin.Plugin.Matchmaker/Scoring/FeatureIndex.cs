@@ -543,6 +543,8 @@ public sealed class FeatureIndex
         var next = weights.CollectionLimit is not null ? NextInCollection(source, ranked) : null;
         var collectionTitles = new HashSet<int>();
         var collectionShown = 0;
+        var sourceCollections = Normalize(source.Get(Dimension.Collection)).Select(v => v.Key).ToHashSet(StringComparer.Ordinal);
+        var otherShown = new Dictionary<string, int>(StringComparer.Ordinal);
         foreach (var (scored, i) in ranked)
         {
             if (shown.Count >= request.Limit)
@@ -571,9 +573,24 @@ public sealed class FeatureIndex
                 continue;
             }
 
+            // Another franchise shows only its best few titles, so it can't fill the list.
+            List<string>? otherCollections = null;
+            if (weights.OtherCollectionLimit is int otherLimit && scored.Sets is null)
+            {
+                otherCollections = [.. Normalize(_items[i].Get(Dimension.Collection)).Select(v => v.Key).Where(k => !sourceCollections.Contains(k))];
+                if (otherCollections.Any(k => otherShown.GetValueOrDefault(k) >= otherLimit))
+                {
+                    continue;
+                }
+            }
+
             if (shownTitles.Add(merge ? _title[i] : i))
             {
                 shown.Add(scored);
+                foreach (var key in otherCollections ?? [])
+                {
+                    otherShown[key] = otherShown.GetValueOrDefault(key) + 1;
+                }
             }
         }
 

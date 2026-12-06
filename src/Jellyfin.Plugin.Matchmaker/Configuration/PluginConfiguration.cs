@@ -210,6 +210,18 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public int CollectionLimit { get; set; } = 1;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether to limit how many titles each other TMDb collection
+    /// can show, so one franchise can't fill the results.
+    /// </summary>
+    public bool UseOtherCollectionLimit { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the most titles from each TMDb collection other than the viewed title's to
+    /// show. The best-scoring ones are kept.
+    /// </summary>
+    public int OtherCollectionLimit { get; set; } = 1;
+
     /// <summary>Gets or sets a value indicating whether to use collections you made yourself.</summary>
     public bool UseMyCollections { get; set; } = true;
 

@@ -117,6 +117,7 @@
                             <label class="ws-check"><input type="checkbox" id="wsUseStudios"> Studio or network</label><input type="number" step="any" min="0" id="wsStudioWeight"><span></span>
                             <label class="ws-check"><input type="checkbox" id="wsUseCollection"> Same TMDb collection</label><input type="number" step="any" min="0" id="wsCollectionWeight"><span class="ws-hint">This is the franchise that TMDb assigns.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseCollectionLimit"> Limit titles from the same TMDb collection</label><input type="number" step="1" min="0" max="3" id="wsCollectionLimit"><span class="ws-hint">This is the most titles from the viewed title's own TMDb collection that can appear, up to 3. Titles from other collections aren't limited. By release date, Matchmaker picks the next title first, then the first title, then the previous one. They take the places that the collection's titles scored. Titles in your sets don't count towards the limit.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseOtherCollectionLimit"> Limit titles from each other TMDb collection</label><input type="number" step="1" min="0" id="wsOtherCollectionLimit"><span class="ws-hint">This is the most titles that any other franchise can add to the results. Matchmaker keeps the ones that score highest. Titles in your sets don't count towards the limit.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseMyCollections"> Same collection of yours</label><input type="number" step="any" min="0" id="wsMyCollectionWeight"><span class="ws-hint">These are collections that you made, such as "Christmas". The setting above handles TMDb collections.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseLanguage"> Original language</label><input type="number" step="any" min="0" id="wsLanguageWeight"><span class="ws-hint">These points only go to titles that already share something else.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseCountry"> Production country</label><input type="number" step="any" min="0" id="wsCountryWeight"><span class="ws-hint">These points only go to titles that already share something else. TMDb supplies countries for movies but not for series.</span>
@@ -219,7 +220,7 @@
                     UseActors: true, ActorWeight: 1, UseBillingCurve: true, ActorHalfPointBilling: 5,
                     UseSharedPeople: true, SharedPeopleWeight: 10, UseCharacters: true, CharacterWeight: 10,
                     UseGenres: true, GenreWeight: 2, UseTags: true, TagWeight: 4, UseStudios: true, StudioWeight: 1,
-                    UseCollection: true, CollectionWeight: 20, UseCollectionLimit: true, CollectionLimit: 1, UseMyCollections: true, MyCollectionWeight: 2,
+                    UseCollection: true, CollectionWeight: 20, UseCollectionLimit: true, CollectionLimit: 1, UseOtherCollectionLimit: true, OtherCollectionLimit: 1, UseMyCollections: true, MyCollectionWeight: 2,
                     UseLanguage: true, LanguageWeight: 3, UseCountry: true, CountryWeight: 3,
                     UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3, RatingFloor: 6,
                     UseRarity: true, RarityStrengthPercent: 90, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
@@ -230,7 +231,7 @@
                     UseSimilarTags: true, SimilarTagsWeight: 40,
                     IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, sequel, prequel, remake, reboot, spin off, 3d, imax'
                 };
-                var integerKeys = ['ActorHalfPointBilling', 'CollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
+                var integerKeys = ['ActorHalfPointBilling', 'CollectionLimit', 'OtherCollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
 
                 // Which inputs each checkbox switches on and off.
                 var toggles = {
@@ -238,7 +239,7 @@
                     UseProducers: ['ProducerWeight'], UseComposers: ['ComposerWeight'], UseOtherCrew: ['OtherCrewWeight'],
                     UseActors: ['ActorWeight'], UseBillingCurve: ['ActorHalfPointBilling'],
                     UseSharedPeople: ['SharedPeopleWeight'], UseCharacters: ['CharacterWeight'],
-                    UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseCollectionLimit: ['CollectionLimit'], UseMyCollections: ['MyCollectionWeight'],
+                    UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseCollectionLimit: ['CollectionLimit'], UseOtherCollectionLimit: ['OtherCollectionLimit'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
                     UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange', 'RatingFloor'],
                     UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']

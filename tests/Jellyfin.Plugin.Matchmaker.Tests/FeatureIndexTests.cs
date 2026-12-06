@@ -581,6 +581,56 @@ public class FeatureIndexTests
         Assert.Equal(10, results.Count);
     }
 
+    private static SimilarityWeights OtherCollectionsLimited(int limit)
+        => Weights((Dimension.Collection, 40), (Dimension.Genre, 1), (Dimension.Director, 30)).Also(w => w.OtherCollectionLimit = limit);
+
+    [Fact]
+    public void OtherCollectionLimitKeepsTheBestOfEachFranchise()
+    {
+        var source = Film("Heist").With(Dimension.Genre, "Drama");
+        var best = Released("Saga 2", 1992, collection: "999").With(Dimension.Director, "Dana Reyes");
+        source.With(Dimension.Director, "Dana Reyes");
+        var saga = Enumerable.Range(3, 8).Select(n => Released($"Saga {n}", 1990 + n, collection: "999")).ToList();
+        var otherSaga = Released("Other Saga 1", 2000, collection: "777");
+        var standalone = Film("Standalone").With(Dimension.Genre, "Drama");
+
+        var results = Score(source, [.. saga, best, otherSaga, standalone], OtherCollectionsLimited(1));
+
+        // One title from each franchise: the best-scoring Saga film, and the only Other Saga film.
+        Assert.Equal("Saga 2", results[0].Name);
+        Assert.Equal(new[] { "Other Saga 1", "Standalone" }, results.Skip(1).Select(r => r.Name).Order());
+    }
+
+    [Fact]
+    public void OtherCollectionLimitLeavesTheSourcesOwnCollectionToTheOtherLimit()
+    {
+        var source = Released("Part I", 1972);
+        var mates = new[] { Released("Part II", 1974), Released("Part III", 1990) };
+
+        Assert.Equal(2, Score(source, mates, OtherCollectionsLimited(1)).Count);
+    }
+
+    [Fact]
+    public void OtherCollectionLimitLeavesSetMembersAlone()
+    {
+        var source = Film("Heist").With(Dimension.Genre, "Drama");
+        var first = Released("Saga 1", 1991, collection: "999");
+        var inSet = Released("Saga 2", 1992, collection: "999").Also(f => f.ExternalIds = ["imdb:tt0000002"]);
+        var weights = OtherCollectionsLimited(1);
+        weights.SetBonus = 100;
+
+        var results = Score(source, [first, inSet], weights, new ScoreRequest { SetMembers = [("imdb:tt0000002", "Pair")] });
+
+        Assert.Equal(new[] { "Saga 2", "Saga 1" }, results.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void OtherCollectionLimitIsOnByDefault()
+    {
+        Assert.Equal(1, SimilarityWeights.FromConfiguration(new PluginConfiguration()).OtherCollectionLimit);
+        Assert.Null(SimilarityWeights.FromConfiguration(new PluginConfiguration { UseOtherCollectionLimit = false }).OtherCollectionLimit);
+    }
+
     [Fact]
     public void CollectionLimitOfZeroHidesTheCollection()
     {

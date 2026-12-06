@@ -96,6 +96,8 @@ When you view a title from a long franchise, the rest of that franchise can fill
 
 If you're viewing the last title, there's no next one, so the first title comes first. A title that fills two of these roles appears once. The chosen titles take the places that the collection's own scores earned, so they only appear if some of the collection would have appeared anyway. The limit only applies to titles in the same TMDb collection as the one you're viewing. Titles from other collections are never limited, however many of them appear. Titles in your sets are left alone and don't count towards the limit. Titles without a release date or year are never picked.
 
+A franchise that you aren't viewing can also fill the list. For example, a heist film might match every film in a heist franchise. The **Limit titles from each other TMDb collection** setting keeps only the highest-scoring titles from each other collection. It's on by default with a limit of 1. Titles in your sets don't count towards this limit either.
+
 ## Meilisearch
 
 Plot and tag similarity need a [Meilisearch](https://www.meilisearch.com) server. Without one, they do nothing.
