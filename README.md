@@ -63,7 +63,7 @@ For each pair of titles of the same type, Matchmaker adds these points:
 | A genre | 2 | |
 | A tag | 4 | Tags on the "Tags to ignore" list don't count. |
 | A studio or network | 1 | |
-| A TMDb collection | 1 | |
+| A TMDb collection | 20 | |
 | A collection that you made | 2 | Collections that Jellyfin made from TMDb don't count here. |
 | An original language | 3 | This only counts if the titles already share something else. |
 | A production country | 3 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
@@ -88,7 +88,7 @@ The **Scoring** tab has **Export** and **Import** buttons for sharing your weigh
 
 ### Limiting a TMDb collection
 
-When you view a title from a long franchise, the rest of that franchise can fill the whole list. The **Limit titles from the same TMDb collection** setting on the **Scoring** tab prevents this. It's on by default with a limit of 3, and you can choose any number from 0 to 3. Matchmaker picks the collection's titles by release date in this order:
+When you view a title from a long franchise, the rest of that franchise can fill the whole list. The **Limit titles from the same TMDb collection** setting on the **Scoring** tab prevents this. It's on by default with a limit of 1, and you can choose any number from 0 to 3. Matchmaker picks the collection's titles by release date in this order:
 
 1. The next title after the one you're viewing.
 2. The first title in the collection.
