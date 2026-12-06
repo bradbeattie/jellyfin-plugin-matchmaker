@@ -46,6 +46,12 @@ public sealed class ItemFeatures
     public int? Year { get; set; }
 
     /// <summary>
+    /// Gets or sets the release date (Jellyfin's premiere date). Orders the titles of a TMDb
+    /// collection; null when unknown.
+    /// </summary>
+    public DateTime? ReleaseDate { get; set; }
+
+    /// <summary>
     /// Gets or sets the parental rating score (roughly the minimum age: G = 0, PG-13 = 13, R = 17).
     /// Null when unrated.
     /// </summary>

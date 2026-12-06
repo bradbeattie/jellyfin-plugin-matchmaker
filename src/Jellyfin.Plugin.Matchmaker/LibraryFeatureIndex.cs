@@ -286,6 +286,7 @@ public sealed class LibraryFeatureIndex : IDisposable
                 PresentationKey = item.PresentationUniqueKey,
                 IsAlternateVersion = item is Video { PrimaryVersionId: not null },
                 Year = item.ProductionYear ?? item.PremiereDate?.Year,
+                ReleaseDate = item.PremiereDate,
                 Rating = item.InheritedParentalRatingValue
             };
 

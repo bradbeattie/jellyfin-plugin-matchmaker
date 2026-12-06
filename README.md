@@ -86,6 +86,16 @@ You can switch off any feature and change any number on the settings page. The *
 
 The **Scoring** tab has **Export** and **Import** buttons for sharing your weights. Export saves that tab's settings to a JSON file, including any unsaved changes. It includes the set bonus but leaves out the sets themselves and your Meilisearch connection. Import fills in the Scoring tab from such a file. A setting that the file leaves out keeps its current value. Nothing is stored until you press **Save**.
 
+### Limiting a TMDb collection
+
+A long franchise can fill the whole list with its own titles. To prevent this, tick **Limit titles from the same TMDb collection** on the **Scoring** tab and choose a number from 0 to 3. It's off by default. When it's on, Matchmaker picks the collection's titles by release date in this order:
+
+1. The next title after the one you're viewing.
+2. The first title in the collection.
+3. The title just before the one you're viewing.
+
+If you're viewing the last title, there's no next one, so the first title comes first. A title that fills two of these roles appears once. The chosen titles take the places that the collection's own scores earned, so they only appear if some of the collection would have appeared anyway. Titles in your sets are left alone and don't count towards the limit. Titles without a release date or year are never picked.
+
 ## Meilisearch
 
 Plot and tag similarity need a [Meilisearch](https://www.meilisearch.com) server. Without one, they do nothing.

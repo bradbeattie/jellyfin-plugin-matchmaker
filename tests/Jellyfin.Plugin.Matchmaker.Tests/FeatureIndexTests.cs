@@ -483,6 +483,142 @@ public class FeatureIndexTests
         Assert.Equal("The Family Business Part II", Assert.Single(results).Name);
     }
 
+    private static ItemFeatures Released(string name, int year, int month = 6, string collection = "500")
+        => Film(name).With(Dimension.Collection, collection).With(Dimension.Genre, "Drama")
+            .Also(f => f.ReleaseDate = new DateTime(year, month, 1));
+
+    private static SimilarityWeights CollectionLimited(int limit)
+        => Weights((Dimension.Collection, 40), (Dimension.Genre, 1)).Also(w => w.CollectionLimit = limit);
+
+    [Fact]
+    public void CollectionLimitShowsTheNextTitleByReleaseDate()
+    {
+        var first = Released("Part I", 1972);
+        var source = Released("Part II", 1974);
+        var third = Released("Part III", 1990);
+        var fourth = Released("Part IV", 2001);
+        var unrelated = Film("Unrelated").With(Dimension.Genre, "Drama");
+
+        // Part I would rank first among the collection (it's listed first), but Part III is next.
+        var results = Score(source, [first, fourth, third, unrelated], CollectionLimited(1));
+
+        Assert.Equal(new[] { "Part III", "Unrelated" }, results.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void CollectionLimitPrefersTheNextThenTheFirstThenThePrevious()
+    {
+        var first = Released("Part I", 1972);
+        var second = Released("Part II", 1974);
+        var source = Released("Part III", 1990);
+        var fourth = Released("Part IV", 2001);
+        var fifth = Released("Part V", 2010);
+        var library = new[] { fifth, second, fourth, first };
+
+        Assert.Equal(new[] { "Part IV" }, Score(source, library, CollectionLimited(1)).Select(r => r.Name));
+        Assert.Equal(new[] { "Part IV", "Part I" }, Score(source, library, CollectionLimited(2)).Select(r => r.Name));
+        Assert.Equal(new[] { "Part IV", "Part I", "Part II" }, Score(source, library, CollectionLimited(3)).Select(r => r.Name));
+    }
+
+    [Fact]
+    public void CollectionLimitShowsTheFirstAfterTheLast()
+    {
+        var first = Released("Part I", 1972);
+        var second = Released("Part II", 1974);
+        var source = Released("Part III", 1990);
+
+        Assert.Equal("Part I", Assert.Single(Score(source, [second, first], CollectionLimited(1))).Name);
+        Assert.Equal(new[] { "Part I", "Part II" }, Score(source, [second, first], CollectionLimited(3)).Select(r => r.Name));
+    }
+
+    [Fact]
+    public void CollectionLimitNeverShowsMoreThanThree()
+    {
+        var config = new PluginConfiguration { UseCollectionLimit = true, CollectionLimit = 10 };
+        Assert.Equal(3, SimilarityWeights.FromConfiguration(config).CollectionLimit);
+        Assert.Null(SimilarityWeights.FromConfiguration(new PluginConfiguration()).CollectionLimit);
+    }
+
+    [Fact]
+    public void CollectionLimitTakesTheCollectionsBestPlace()
+    {
+        var source = Released("Part I", 1972);
+        var next = Released("Part II", 1974);
+        var later = Released("Part III", 1990).With(Dimension.Director, "Dana Reyes");
+        var unrelated = Film("Unrelated").With(Dimension.Director, "Dana Reyes").With(Dimension.Genre, "Drama");
+        source.With(Dimension.Director, "Dana Reyes");
+        var weights = CollectionLimited(1);
+        weights.PerMatch[Dimension.Director] = 30;
+        weights.PerMatch[Dimension.Collection] = 5;
+
+        // Part III outscores Unrelated and Part II; its place goes to Part II.
+        var results = Score(source, [unrelated, later, next], weights);
+
+        Assert.Equal(new[] { "Part II", "Unrelated" }, results.Select(r => r.Name));
+        Assert.True(results[0].Score < results[1].Score);
+    }
+
+    [Fact]
+    public void CollectionLimitOfZeroHidesTheCollection()
+    {
+        var source = Released("Part I", 1972);
+        var next = Released("Part II", 1974);
+        var unrelated = Film("Unrelated").With(Dimension.Genre, "Drama");
+
+        var results = Score(source, [next, unrelated], CollectionLimited(0));
+
+        Assert.Equal("Unrelated", Assert.Single(results).Name);
+    }
+
+    [Fact]
+    public void CollectionLimitFallsBackToTheYear()
+    {
+        var source = Film("Part II").With(Dimension.Collection, "500").Also(f => f.Year = 1974);
+        var first = Film("Part I").With(Dimension.Collection, "500").Also(f => f.Year = 1972);
+        var third = Film("Part III").With(Dimension.Collection, "500").Also(f => f.Year = 1990);
+        var undated = Film("Part ?").With(Dimension.Collection, "500");
+
+        // Part I is both the first and the previous, so it shows once; Part ? has no date.
+        var results = Score(source, [undated, first, third], CollectionLimited(3));
+
+        Assert.Equal(new[] { "Part III", "Part I" }, results.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void CollectionLimitLeavesSetMembersAlone()
+    {
+        var source = Released("Part I", 1972);
+        var next = Released("Part II", 1974);
+        var inSet = Released("Part III", 1990).Also(f => f.ExternalIds = ["imdb:tt0000003"]);
+        var request = new ScoreRequest { SetMembers = [("imdb:tt0000003", "Pair")] };
+        var weights = CollectionLimited(1);
+        weights.SetBonus = 100;
+
+        var results = Score(source, [inSet, next], weights, request);
+
+        Assert.Equal(new[] { "Part III", "Part II" }, results.Select(r => r.Name));
+    }
+
+    [Fact]
+    public void CollectionLimitExplainsTheSwap()
+    {
+        var source = Released("Part I", 1972);
+        var next = Released("Part II", 1974);
+
+        var results = Score(source, [next], CollectionLimited(1), new ScoreRequest { Explain = true });
+
+        Assert.Contains(Assert.Single(results).Reasons!, r => r.Kind == ReasonKind.CollectionOrder && r.Reason == "Collection limit: the next in the TMDb collection (released 1974-06-01)");
+    }
+
+    [Fact]
+    public void WithoutACollectionLimitEveryCollectionTitleShows()
+    {
+        var source = Released("Part I", 1972);
+        var results = Score(source, [Released("Part II", 1974), Released("Part III", 1990)], Weights((Dimension.Collection, 40)));
+
+        Assert.Equal(2, results.Count);
+    }
+
     [Fact]
     public void YourOwnCollectionsCountAndBigOnesCountLess()
     {
