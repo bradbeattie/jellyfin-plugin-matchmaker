@@ -13,6 +13,9 @@ public sealed class SimilarityWeights
     /// <summary>The fewest shared people that earn the shared-people bonus.</summary>
     public const int MinSharedPeople = 3;
 
+    /// <summary>The billing position that counts half, which isn't a setting: the 5th-billed actor earns half.</summary>
+    public const int HalfPointBilling = 5;
+
     /// <summary>Gets the points per shared value, by dimension.</summary>
     public Dictionary<Dimension, double> PerMatch { get; } = [];
 
@@ -43,6 +46,7 @@ public sealed class SimilarityWeights
     /// <summary>
     /// Gets or sets the billing position that counts half. Top billing counts fully, and later
     /// billings count steadily less without ever reaching zero. 0 counts every actor fully.
+    /// The settings always use <see cref="HalfPointBilling"/>.
     /// </summary>
     public int ActorHalfPointBilling { get; set; }
 
@@ -126,7 +130,7 @@ public sealed class SimilarityWeights
             Characters = c.UseCharacters ? NonNegative(c.CharacterWeight) : 0,
             Plot = c.UsePlot ? NonNegative(c.PlotWeight) : 0,
             SimilarTags = c.UseSimilarTags ? NonNegative(c.SimilarTagsWeight) : 0,
-            ActorHalfPointBilling = !c.UseBillingCurve || c.ActorHalfPointBilling <= 0 ? 0 : Math.Max(2, c.ActorHalfPointBilling),
+            ActorHalfPointBilling = HalfPointBilling,
             WatchedPenalty = suggestions
                 ? (c.UseSuggestionsWatchedPenalty ? Math.Clamp(c.SuggestionsWatchedPenaltyPercent, 0, 100) / 100.0 : 0)
                 : (c.UseWatchedPenalty ? Math.Clamp(c.WatchedPenaltyPercent, 0, 100) / 100.0 : 0),

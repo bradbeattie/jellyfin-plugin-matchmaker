@@ -62,7 +62,7 @@ public sealed class FeatureIndex
             var norms = new double[items.Length];
             foreach (var list in postings[(int)dimension].Values)
             {
-                var w = Idf(list.Count);
+                var w = Weight(list.Count);
                 foreach (var posting in list)
                 {
                     norms[posting.Item] += w * w;
@@ -669,8 +669,17 @@ public sealed class FeatureIndex
     internal double Idf(int documentFrequency) => Math.Log((_items.Length + 1.0) / Math.Max(1, documentFrequency));
 
     /// <summary>
+    /// A value's weight in a whole-list comparison: the square of its <see cref="Idf"/>, so rare
+    /// values pull much harder than common ones. A value only one title has weighs nothing: it can
+    /// never match, so it shouldn't count against its title either.
+    /// </summary>
+    /// <param name="documentFrequency">How many indexed titles have the value.</param>
+    /// <returns>The weight, 0 or above.</returns>
+    internal double Weight(int documentFrequency) => documentFrequency < 2 ? 0 : Idf(documentFrequency) * Idf(documentFrequency);
+
+    /// <summary>
     /// Scores one dimension by comparing the two titles' whole lists: the cosine similarity of
-    /// their values, each weighted by <see cref="Idf"/>. Matching lists earn the full weight; one
+    /// their values, each weighted by <see cref="Weight"/>. Matching lists earn the full weight; one
     /// shared rare value earns a good share; a shared common value, a little; and a title with
     /// many values gains nothing from having more chances to match, since its extra values
     /// lengthen its side of the cosine. The square root lifts partial matches, which raw cosine
@@ -684,6 +693,12 @@ public sealed class FeatureIndex
         double sourceNorm = 0;
         var shared = new Dictionary<int, double>();
         var names = explain ? new Dictionary<int, List<(double Weight, string Display)>>() : null;
+
+        // A title added since the last index build isn't counted in its own values' frequencies.
+        // Count it here, and give back to a candidate the weight of a value only the two of them
+        // have, which the candidate's precomputed length left out.
+        var indexed = _byId.ContainsKey(source.Id);
+        Dictionary<int, double>? onlyTheTwo = null;
         foreach (var (_, key, display) in Normalize(source.Get(dimension)))
         {
             if (ignore?.Contains(key) == true)
@@ -692,8 +707,14 @@ public sealed class FeatureIndex
             }
 
             var list = postings.GetValueOrDefault(key);
-            var w = Idf(list?.Count ?? 0);
+            var w = Weight((list?.Count ?? 0) + (indexed ? 0 : 1));
             sourceNorm += w * w;
+            if (!indexed && list is { Count: 1 })
+            {
+                onlyTheTwo ??= [];
+                onlyTheTwo[list[0].Item] = onlyTheTwo.GetValueOrDefault(list[0].Item) + (w * w);
+            }
+
             foreach (var posting in list ?? [])
             {
                 // Sharing a language or a country alone doesn't make two films similar, so
@@ -734,7 +755,7 @@ public sealed class FeatureIndex
                     continue;
                 }
 
-                var w = Idf(list.Count);
+                var w = Weight(list.Count);
                 foreach (var posting in list)
                 {
                     if (shared.ContainsKey(posting.Item))
@@ -748,7 +769,7 @@ public sealed class FeatureIndex
         var norms = _norms[(int)dimension]!;
         foreach (var (item, overlap) in shared)
         {
-            var candidateNorm = norms[item] - (ignored?.GetValueOrDefault(item) ?? 0);
+            var candidateNorm = norms[item] - (ignored?.GetValueOrDefault(item) ?? 0) + (onlyTheTwo?.GetValueOrDefault(item) ?? 0);
             if (candidateNorm <= 0)
             {
                 continue;

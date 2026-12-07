@@ -81,15 +81,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the points per shared actor when both are top-billed.</summary>
     public double ActorWeight { get; set; } = 1;
 
-    /// <summary>Gets or sets a value indicating whether to use weighting actors by billing (off: every actor counts fully).</summary>
-    public bool UseBillingCurve { get; set; } = true;
-
-    /// <summary>
-    /// Gets or sets the billing position whose actor counts half as much as the top-billed one
-    /// (0 = every actor counts fully).
-    /// </summary>
-    public int ActorHalfPointBilling { get; set; } = 5;
-
     /// <summary>Gets or sets a value indicating whether to use shared people in other credited roles.</summary>
     public bool UseOtherCrew { get; set; } = true;
 

@@ -111,15 +111,16 @@ public class FeatureIndexTests
     [Fact]
     public void PartialMatchesEarnTheRootOfTheWeightedCosine()
     {
-        // 40 titles. "rare" is in 2 (source and match), "common" in 31.
+        // 40 titles. "rare" is in 2 (source and match), "common" in 31, "shared" in 3 (match and two others).
         var source = Film("Source").With(Dimension.Tag, "rare", "common");
-        var match = Film("Match").With(Dimension.Tag, "rare", "own");
+        var match = Film("Match").With(Dimension.Tag, "rare", "shared");
         var filler = Enumerable.Range(0, 30).Select(i => Film("Filler " + i).With(Dimension.Tag, "common", "filler " + i));
-        var others = Enumerable.Range(0, 8).Select(i => Film("Other " + i).With(Dimension.Tag, "other " + i));
+        var others = Enumerable.Range(0, 8).Select(i => Film("Other " + i).With(Dimension.Tag, i < 2 ? "shared" : "other " + i));
         var results = Score(source, filler.Concat(others).Append(match), Weights((Dimension.Tag, 10)), new ScoreRequest { Explain = true, Limit = 50 });
 
-        double W(int titles) => Math.Log(41.0 / titles);
-        var expected = 10 * Math.Sqrt(W(2) * W(2) / Math.Sqrt(((W(2) * W(2)) + (W(31) * W(31))) * ((W(2) * W(2)) + (W(1) * W(1)))));
+        // Each value weighs its IDF squared, and the cosine squares the weights again.
+        double W(int titles) => Math.Pow(Math.Log(41.0 / titles), 4);
+        var expected = 10 * Math.Sqrt(W(2) / Math.Sqrt((W(2) + W(31)) * (W(2) + W(3))));
         var top = results[0];
         Assert.Equal("Match", top.Name);
         Assert.Equal(expected, top.Score, 6);
@@ -130,12 +131,48 @@ public class FeatureIndexTests
     }
 
     [Fact]
+    public void ValuesNoOtherTitleHasDontCountAgainstAMatch()
+    {
+        var source = Film("Source").With(Dimension.Tag, "heist", "vault", "source only");
+        var plain = Film("Plain").With(Dimension.Tag, "heist", "vault");
+        var cluttered = Film("Cluttered").With(Dimension.Tag, ["heist", "vault", .. Enumerable.Range(0, 30).Select(i => "only here " + i)]);
+        var filler = Enumerable.Range(0, 10).Select(i => Film("Filler " + i).With(Dimension.Tag, "filler"));
+
+        var results = Score(source, filler.Append(plain).Append(cluttered), Weights((Dimension.Tag, 10)));
+
+        // Tags that only one title has can never match, so both count as exact matches.
+        Assert.Equal(10, results.Single(r => r.Name == "Plain").Score, 6);
+        Assert.Equal(10, results.Single(r => r.Name == "Cluttered").Score, 6);
+    }
+
+    [Fact]
+    public void ARareSharedValueEarnsFarMoreThanACommonOne()
+    {
+        // 200 titles, each with one of 14 ordinary tags spread across the library. Source and
+        // match also share a tag, which 3 titles have; Common shares one that 100 titles have.
+        var ordinary = Enumerable.Range(0, 14).Select(i => "ordinary " + i).ToArray();
+        var source = Film("Source").With(Dimension.Tag, ["rare", "everywhere", .. ordinary[..7]]);
+        var match = Film("Match").With(Dimension.Tag, ["rare", .. ordinary[7..]]);
+        var third = Film("Third").With(Dimension.Tag, "rare");
+        var common = Film("Common").With(Dimension.Tag, "everywhere", ordinary[7]);
+        var library = Enumerable.Range(0, 196).Select(i => Film("Filler " + i).With(Dimension.Tag, ordinary[i % 14], i < 99 ? "everywhere" : "elsewhere"));
+
+        var results = Score(source, library.Append(match).Append(third).Append(common), Weights((Dimension.Tag, 20)), new ScoreRequest { Limit = 300 });
+
+        var rare = results.Single(r => r.Name == "Match").Score;
+        var everywhere = results.Single(r => r.Name == "Common").Score;
+        Assert.True(rare > 12 && everywhere < 4, $"rare {rare:F1}, common {everywhere:F1}");
+    }
+
+    [Fact]
     public void ExtraValuesDontBuyMoreChancesToMatch()
     {
         var source = Film("Source").With(Dimension.Tag, "heist", "vault", "crew");
         var few = Film("Few tags").With(Dimension.Tag, "heist", "vault", "chase");
         var many = Film("Many tags").With(Dimension.Tag, ["heist", "vault", .. Enumerable.Range(0, 30).Select(i => "extra " + i)]);
-        var filler = Enumerable.Range(0, 10).Select(i => Film("Filler " + i).With(Dimension.Tag, "filler"));
+
+        // Each extra tag is on one other title too, so it can match something and so it counts.
+        var filler = Enumerable.Range(0, 30).Select(i => Film("Filler " + i).With(Dimension.Tag, "filler", "extra " + i));
 
         var results = Score(source, filler.Append(few).Append(many), Weights((Dimension.Tag, 10)));
 
@@ -1040,12 +1077,14 @@ public class FeatureIndexTests
     [Fact]
     public void SourceNotInIndexStillScores()
     {
-        var index = FeatureIndex.Build([Film("Indexed").With(Dimension.Tag, "heist")]);
+        var index = FeatureIndex.Build([Film("Indexed").With(Dimension.Tag, "heist"), .. Enumerable.Range(0, 5).Select(i => Film("Other " + i).With(Dimension.Tag, "other"))]);
         var newlyAdded = Film("Just added").With(Dimension.Tag, "Heist");
 
         var results = index.Score(newlyAdded, new ScoreRequest(), Weights((Dimension.Tag, 6)));
 
-        Assert.Equal("Indexed", Assert.Single(results).Name);
+        // "heist" is on just these two titles, and it's all either has, so the match is exact.
+        Assert.Equal(6, Assert.Single(results, r => r.Name == "Indexed").Score, 6);
+        Assert.Single(results);
     }
 
     [Fact]
@@ -1074,7 +1113,7 @@ public class FeatureIndexTests
         var one = Film("One").With(Dimension.Genre, "A");
 
         var weights = Weights((Dimension.Genre, 10));
-        weights.MinimumScore = 6; // Three matches exactly (10); Two shares A and B (about 7); One only A (about 5)
+        weights.MinimumScore = 4; // Three matches exactly (10); Two shares A and B (about 5.5); One only A (about 2.4)
         Assert.Equal(new[] { "Three", "Two" }, Score(source, [one, two, three], weights).Select(r => r.Name));
 
         weights.MinimumScore = 0;
@@ -1115,15 +1154,13 @@ public class FeatureIndexTests
             GenreWeight = -5,
             DirectorWeight = double.NaN,
             WatchedPenaltyPercent = -10,
-            YearRange = 0,
-            ActorHalfPointBilling = 1
+            YearRange = 0
         });
 
         Assert.Equal(0, w.For(Dimension.Genre));
         Assert.Equal(0, w.For(Dimension.Director));
         Assert.Equal(0, w.WatchedPenalty);
         Assert.Equal(1, w.YearRange);
-        Assert.Equal(2, w.ActorHalfPointBilling); // 1 would leave no room for top billing to count more
     }
 
     [Fact]

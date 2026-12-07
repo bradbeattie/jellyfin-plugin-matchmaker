@@ -73,11 +73,11 @@ Matchmaker compares the whole lists of these, and the points are for an exact ma
 | Original language | 3 | This only counts if the titles already share something else. |
 | Production countries | 3 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
 
-Two titles whose lists match exactly earn the full points, however common the values are. A partial match earns a share. Each value is weighted by its rarity: ln((titles + 1) ÷ titles that have it). The share is the square root of the cosine similarity of the two weighted lists. In practice:
+Two titles whose lists match exactly earn the full points, however common the values are. A partial match earns a share. Each value is weighted by the square of its rarity, where rarity is ln((titles + 1) ÷ titles that have it). The share is the square root of the cosine similarity of the two weighted lists. In practice:
 
-- **Rare values count most.** One shared rare tag among eight earns about half the tag points. One shared common tag earns little.
+- **Rare values count most.** In a library of 200 films with 8 or 9 tags each, one shared tag that 3 films have earns about 14 of the 20 tag points. One shared tag that 100 films have earns under 1.
+- **Values no other title has don't count.** They can never match, so they don't water down a title's other values.
 - **More values don't mean more chances.** A title's extra values lengthen its side of the comparison, so a film with 40 tags gains nothing over one with 8 that shares the same tags.
-- **Nothing drops to zero** while something is shared.
 
 The score breakdown shows one line for each list, such as "Tags: 46% alike (shared: heist, safecracking)", with the rarest shared values first.
 
