@@ -278,6 +278,7 @@ public static class TagText
         + "woman director, female director, independent film, short film, "
         + "based on novel or book, based on novel, based on book, based on comic, based on play or musical, "
         + "based on short story, based on video game, based on tv series, based on manga, "
+        + "\"based on song, poem or rhyme\", "
         + "sequel, prequel, remake, reboot, spin off, 3d, imax";
 
     /// <summary>
@@ -323,11 +324,48 @@ public static class TagText
         return kept.Count == 0 ? null : string.Join(", ", kept);
     }
 
-    /// <summary>Parses a tag list: separated by commas or new lines.</summary>
+    /// <summary>
+    /// Parses a tag list: separated by commas or new lines. A tag with a comma in it, such as
+    /// "based on song, poem or rhyme", goes in double quotes.
+    /// </summary>
     /// <param name="setting">The setting.</param>
     /// <returns>The tags, case-insensitive.</returns>
     public static IReadOnlySet<string> Parse(string? setting)
-        => (setting ?? string.Empty)
-            .Split([',', '\n', '\r'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+    {
+        var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var current = new StringBuilder();
+        var quoted = false;
+
+        void Flush()
+        {
+            var tag = current.ToString().Trim();
+            if (tag.Length > 0)
+            {
+                tags.Add(tag);
+            }
+
+            current.Clear();
+        }
+
+        foreach (var c in setting ?? string.Empty)
+        {
+            if (c == '"')
+            {
+                quoted = !quoted;
+            }
+            else if (c is '\n' or '\r' || (c == ',' && !quoted))
+            {
+                // A line break also ends a stray open quote, so one typo can't swallow the rest.
+                quoted = false;
+                Flush();
+            }
+            else
+            {
+                current.Append(c);
+            }
+        }
+
+        Flush();
+        return tags;
+    }
 }

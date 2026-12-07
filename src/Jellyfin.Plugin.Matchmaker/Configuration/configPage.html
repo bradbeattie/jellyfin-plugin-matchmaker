@@ -127,7 +127,7 @@
                         <div style="margin: -0.5em 0 1.5em;">
                             <label for="wsIgnoredTags" style="display: block; margin-bottom: 0.3em;">Tags to ignore</label>
                             <textarea id="wsIgnoredTags" rows="4" style="width: 100%; box-sizing: border-box; padding: 0.45em 0.6em; font-size: 0.95em; font-family: inherit;"></textarea>
-                            <div class="ws-hint">Separate tags with commas or new lines. Matchmaker ignores these tags entirely. The default list holds TMDb keywords that describe how a film was made rather than what it's about.</div>
+                            <div class="ws-hint">Separate tags with commas or new lines. Put a tag that has a comma in it in double quotes, like "based on song, poem or rhyme". Matchmaker ignores these tags entirely. The default list holds TMDb keywords that describe how a film was made rather than what it's about.</div>
                         </div>
 
                         <h3>Plot and tags by meaning</h3>
@@ -230,7 +230,7 @@
                     UsePlot: true, PlotWeight: 40, PlotUseMeilisearchPlugin: true,
                     PlotMeilisearchUrl: '', PlotMeilisearchApiKey: '', PlotIndexName: 'jellyfin-similarity-plot', TagsIndexName: 'jellyfin-similarity-tags', PlotModel: 'Alibaba-NLP/gte-modernbert-base', TagsModel: '',
                     UseSimilarTags: true, SimilarTagsWeight: 40,
-                    IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, sequel, prequel, remake, reboot, spin off, 3d, imax'
+                    IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, "based on song, poem or rhyme", sequel, prequel, remake, reboot, spin off, 3d, imax'
                 };
                 var integerKeys = ['ActorHalfPointBilling', 'CollectionLimit', 'OtherCollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
 

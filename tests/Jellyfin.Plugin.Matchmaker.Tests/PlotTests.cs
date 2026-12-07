@@ -815,4 +815,16 @@ public class PlotTests
         Assert.Empty(index.Score(source, new ScoreRequest { Plot = new Dictionary<Guid, double> { [other.Id] = 1 } }, new SimilarityWeights()));
         Assert.Equal(0, SimilarityWeights.FromConfiguration(new Configuration.PluginConfiguration { UsePlot = false }).Plot);
     }
+
+    [Fact]
+    public void TagListsKeepQuotedCommas()
+    {
+        var tags = TagText.Parse("heist, \"based on song, poem or rhyme\",casino\n\"unclosed, quote\nlast");
+        Assert.Equal(["based on song, poem or rhyme", "casino", "heist", "last", "unclosed, quote"], tags.Order(StringComparer.Ordinal));
+
+        var ignored = TagText.Ignored(new Configuration.PluginConfiguration());
+        Assert.Contains("Based on song, poem or rhyme", ignored);
+        Assert.DoesNotContain("based on song", ignored);
+        Assert.DoesNotContain("poem or rhyme", ignored);
+    }
 }
