@@ -345,11 +345,9 @@ public sealed class FeatureIndex
                 }
 
                 // People always earn their full weight: sharing a prolific director still means
-                // something. The discount is for genres, tags, studios and collections. Tags can
-                // have a steeper curve of their own, since there are thousands of them.
-                var rarity = IsPerson(dimension) ? 1
-                    : dimension == Dimension.Tag && weights.TagHalfLife > 0 ? HalfLife(list.Count, weights.TagHalfLife)
-                    : Rarity(list.Count, weights.RarityStrength);
+                // something. The discount is for genres, tags, studios and collections, and each
+                // can have its own curve (tags number in the thousands; genres in the dozens).
+                var rarity = IsPerson(dimension) ? 1 : Discount(dimension, list.Count, weights);
                 if (rarity < NegligibleRarity)
                 {
                     // Too common to count. Skipping it also stops a crumb of points from letting
@@ -700,11 +698,33 @@ public sealed class FeatureIndex
         return (1 - strength) + (strength * idf);
     }
 
+    /// <summary>The discount for a value that many titles share, by the dimension's chosen curve.</summary>
+    /// <param name="dimension">The dimension.</param>
+    /// <param name="documentFrequency">How many indexed titles have the value.</param>
+    /// <param name="weights">The weights, which hold the strength and the curves.</param>
+    /// <returns>A multiplier between 0 and 1.</returns>
+    internal double Discount(Dimension dimension, int documentFrequency, SimilarityWeights weights)
+    {
+        // "Discount common values" switched off turns off every curve.
+        if (weights.RarityStrength <= 0)
+        {
+            return 1;
+        }
+
+        var (curve, halfLife) = weights.Curves.TryGetValue(dimension, out var c) ? c : (RarityCurve.Shared, 0);
+        return curve switch
+        {
+            RarityCurve.None => 1,
+            RarityCurve.HalfLife => HalfLife(documentFrequency, halfLife),
+            _ => Rarity(documentFrequency, weights.RarityStrength)
+        };
+    }
+
     /// <summary>
-    /// The tag discount: 1 for a tag only two titles have, halving for every
+    /// The half-life discount: 1 for a value only two titles have, halving for every
     /// <paramref name="halfLife"/> more titles (with 2: 3 titles 0.71, 5 titles 0.35, 10 titles 0.06).
     /// </summary>
-    /// <param name="documentFrequency">How many indexed titles have the tag.</param>
+    /// <param name="documentFrequency">How many indexed titles have the value.</param>
     /// <param name="halfLife">How many more titles halve its points.</param>
     /// <returns>A multiplier between 0 and 1.</returns>
     internal static double HalfLife(int documentFrequency, double halfLife)

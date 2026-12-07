@@ -47,10 +47,10 @@ public sealed class SimilarityWeights
     public double RarityStrength { get; set; }
 
     /// <summary>
-    /// Gets or sets the tag half-life: a shared tag's points halve for every this many more titles
-    /// that have it. 0 discounts tags with <see cref="RarityStrength"/> like other values.
+    /// Gets the rarity curve and half-life (in titles) by dimension. A dimension that isn't listed
+    /// uses <see cref="RarityCurve.Shared"/>. People are never discounted.
     /// </summary>
-    public double TagHalfLife { get; set; }
+    public Dictionary<Dimension, (RarityCurve Curve, double HalfLife)> Curves { get; } = [];
 
     /// <summary>
     /// Gets or sets the billing position that counts half. Top billing counts fully, and later
@@ -145,7 +145,6 @@ public sealed class SimilarityWeights
             Plot = c.UsePlot ? NonNegative(c.PlotWeight) : 0,
             SimilarTags = c.UseSimilarTags ? NonNegative(c.SimilarTagsWeight) : 0,
             RarityStrength = c.UseRarity ? Math.Clamp(c.RarityStrengthPercent, 0, 100) / 100.0 : 0,
-            TagHalfLife = c.UseRarity ? NonNegative(c.TagHalfLife) : 0,
             ActorHalfPointBilling = !c.UseBillingCurve || c.ActorHalfPointBilling <= 0 ? 0 : Math.Max(2, c.ActorHalfPointBilling),
             GenreMismatch = c.UseGenreMismatch ? Math.Clamp(c.GenreMismatchPercent, 0, 100) / 100.0 : 0,
             WatchedPenalty = suggestions
@@ -158,6 +157,14 @@ public sealed class SimilarityWeights
             CollectionLimit = c.UseCollectionLimit ? Math.Clamp(c.CollectionLimit, 0, MaxCollectionLimit) : null,
             IgnoredTags = Jellyfin.Plugin.Matchmaker.Plot.TagText.Ignored(c).Select(t => t.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal)
         };
+
+        w.Curves[Dimension.Genre] = Curve(c.GenreRarity, c.GenreHalfLife);
+        w.Curves[Dimension.Tag] = Curve(c.TagRarity, c.TagHalfLife);
+        w.Curves[Dimension.Studio] = Curve(c.StudioRarity, c.StudioHalfLife);
+        w.Curves[Dimension.Collection] = Curve(c.CollectionRarity, c.CollectionHalfLife);
+        w.Curves[Dimension.MyCollection] = Curve(c.MyCollectionRarity, c.MyCollectionHalfLife);
+        w.Curves[Dimension.Language] = Curve(c.LanguageRarity, c.LanguageHalfLife);
+        w.Curves[Dimension.Country] = Curve(c.CountryRarity, c.CountryHalfLife);
 
         w.PerMatch[Dimension.Genre] = c.UseGenres ? NonNegative(c.GenreWeight) : 0;
         w.PerMatch[Dimension.Tag] = c.UseTags ? NonNegative(c.TagWeight) : 0;
@@ -177,4 +184,23 @@ public sealed class SimilarityWeights
     }
 
     private static double NonNegative(double value) => double.IsFinite(value) ? Math.Max(0, value) : 0;
+
+    /// <summary>
+    /// Reads one curve setting. An unknown name, or a half-life that isn't positive, falls back
+    /// to the shared discount.
+    /// </summary>
+    private static (RarityCurve Curve, double HalfLife) Curve(string? name, double halfLife)
+    {
+        if (!Enum.TryParse<RarityCurve>(name, ignoreCase: true, out var curve) || !Enum.IsDefined(curve))
+        {
+            curve = RarityCurve.Shared;
+        }
+
+        if (curve == RarityCurve.HalfLife && !(halfLife > 0))
+        {
+            curve = RarityCurve.Shared;
+        }
+
+        return (curve, curve == RarityCurve.HalfLife ? halfLife : 0);
+    }
 }
