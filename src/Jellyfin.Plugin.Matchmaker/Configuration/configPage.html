@@ -11,6 +11,8 @@
                 <!-- Sizing is inline on purpose: the emby-* stylesheets aren't always loaded for plugin pages. -->
                 <style>
                     #MatchmakerConfigPage .ws-grid { display: grid; grid-template-columns: minmax(12em, 18em) 7em 1fr; gap: 0.5em 1em; align-items: center; margin-bottom: 1.5em; }
+                    #MatchmakerConfigPage .ws-rarity { grid-template-columns: minmax(12em, 18em) 11em 7em 1fr; }
+                    #MatchmakerConfigPage .ws-grid select { width: 100%; box-sizing: border-box; padding: 0.35em 0.5em; font-size: 1em; }
                     #MatchmakerConfigPage .ws-grid input[type=number] { width: 100%; box-sizing: border-box; padding: 0.35em 0.5em; font-size: 1em; }
                     #MatchmakerConfigPage .ws-wide { display: grid; grid-template-columns: minmax(12em, 18em) 1fr; gap: 0.5em 1em; align-items: center; margin-bottom: 1em; }
                     #MatchmakerConfigPage .ws-wide input[type=text], #MatchmakerConfigPage .ws-wide input[type=password] { width: 100%; max-width: 32em; box-sizing: border-box; padding: 0.35em 0.5em; font-size: 1em; }
@@ -150,12 +152,24 @@
                         <h3>Adjustments</h3>
                         <div class="ws-grid">
                             <label class="ws-check"><input type="checkbox" id="wsUseRarity"> Discount common values (%)</label><input type="number" step="1" min="0" max="100" id="wsRarityStrengthPercent"><span class="ws-hint">A genre, tag, studio or collection that many titles share is worth less. Shared people are never discounted.</span>
-                            <label for="wsTagHalfLife" style="padding-left: 1.8em;">Tag half-life (titles)</label><input type="number" step="any" min="0" id="wsTagHalfLife"><span class="ws-hint">A tag that only two titles have earns full points. Its points halve for every this many more titles that have it, and a tag worth under 1% doesn't count. Set 0 to discount tags like genres instead.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseGenreMismatch"> Different genres penalty (%)</label><input type="number" step="1" min="0" max="100" id="wsGenreMismatchPercent"><span class="ws-hint">This is the share of its score that a title loses when none of its genres match. A partial match loses less.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseWatchedPenalty"> Watched penalty for More Like This (%)</label><input type="number" step="1" min="0" max="100" id="wsWatchedPenaltyPercent"><span class="ws-hint">This is the share of its score that a watched title loses.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseSuggestionsWatchedPenalty"> Watched penalty for Suggestions (%)</label><input type="number" step="1" min="0" max="100" id="wsSuggestionsWatchedPenaltyPercent"><span class="ws-hint">This does the same for Suggestions rows. Its default is high, which moves watched titles to the end of each row.</span>
                             <label class="ws-check"><input type="checkbox" id="wsMergeDuplicates"> Treat copies as one title</label><span></span><span class="ws-hint">Items that have the same IMDb, TMDb or TVDb id are treated as one title.</span>
                             <label for="wsMinimumScore">Minimum score</label><input type="number" step="any" min="0" id="wsMinimumScore"><span class="ws-hint">Titles that score below this are left to the next provider. Use the <a href="#" data-goto-tab="preview" style="color: inherit;">preview</a> to choose a value.</span>
+                        </div>
+
+                        <h4 style="margin: -0.5em 0 0.3em;">Rarity curve for each kind of value</h4>
+                        <div class="ws-hint" style="margin-bottom: 0.6em;">"Shared discount" uses the "Discount common values" percentage. "Half-life" gives full points to a value that only two titles have. The points halve for every this many more titles that have it, and a value worth under 1% doesn't count. "No discount" always gives full points. Unticking "Discount common values" turns off every curve.</div>
+                        <div class="ws-grid ws-rarity">
+                            <span class="ws-hint">Kind</span><span class="ws-hint">Curve</span><span class="ws-hint">Half-life (titles)</span><span></span>
+                            <label for="wsGenreRarity">Genre</label><select id="wsGenreRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsGenreHalfLife" aria-label="Genre half-life (titles)"><span></span>
+                            <label for="wsTagRarity">Tag</label><select id="wsTagRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsTagHalfLife" aria-label="Tag half-life (titles)"><span></span>
+                            <label for="wsStudioRarity">Studio or network</label><select id="wsStudioRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsStudioHalfLife" aria-label="Studio or network half-life (titles)"><span></span>
+                            <label for="wsCollectionRarity">Same TMDb collection</label><select id="wsCollectionRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsCollectionHalfLife" aria-label="Same TMDb collection half-life (titles)"><span></span>
+                            <label for="wsMyCollectionRarity">Same collection of yours</label><select id="wsMyCollectionRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsMyCollectionHalfLife" aria-label="Same collection of yours half-life (titles)"><span></span>
+                            <label for="wsLanguageRarity">Original language</label><select id="wsLanguageRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsLanguageHalfLife" aria-label="Original language half-life (titles)"><span></span>
+                            <label for="wsCountryRarity">Production country</label><select id="wsCountryRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsCountryHalfLife" aria-label="Production country half-life (titles)"><span></span>
                         </div>
                     </div>
 
@@ -225,7 +239,9 @@
                     UseCollection: true, CollectionWeight: 20, UseCollectionLimit: true, CollectionLimit: 1, UseOtherCollectionLimit: true, OtherCollectionLimit: 1, UseMyCollections: true, MyCollectionWeight: 2,
                     UseLanguage: true, LanguageWeight: 3, UseCountry: true, CountryWeight: 3,
                     UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3, RatingFloor: 6,
-                    UseRarity: true, RarityStrengthPercent: 90, TagHalfLife: 2, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
+                    UseRarity: true, RarityStrengthPercent: 90,
+                    GenreRarity: 'Shared', GenreHalfLife: 200, TagRarity: 'HalfLife', TagHalfLife: 2, StudioRarity: 'Shared', StudioHalfLife: 20, CollectionRarity: 'Shared', CollectionHalfLife: 10, MyCollectionRarity: 'HalfLife', MyCollectionHalfLife: 10, LanguageRarity: 'Shared', LanguageHalfLife: 500, CountryRarity: 'Shared', CountryHalfLife: 200,
+                    UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
                     MergeDuplicates: true, MinimumScore: 0,
                     UseSets: true, SetBonus: 100, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
                     UsePlot: true, PlotWeight: 40, PlotUseMeilisearchPlugin: true,
@@ -244,8 +260,10 @@
                     UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseCollectionLimit: ['CollectionLimit'], UseOtherCollectionLimit: ['OtherCollectionLimit'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
                     UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange', 'RatingFloor'],
-                    UseRarity: ['RarityStrengthPercent', 'TagHalfLife'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
+                    UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
                 };
+
+                var rarityKinds = ['Genre', 'Tag', 'Studio', 'Collection', 'MyCollection', 'Language', 'Country'];
 
                 function setEnabled(input, on) {
                     input.disabled = !on;
@@ -258,6 +276,13 @@
                         toggles[key].forEach(function (inputKey) {
                             setEnabled(field(inputKey), on);
                         });
+                    });
+
+                    // A half-life only applies to the half-life curve, and every curve needs the discount on.
+                    rarityKinds.forEach(function (kind) {
+                        var rarityOn = field('UseRarity').checked;
+                        setEnabled(field(kind + 'Rarity'), rarityOn);
+                        setEnabled(field(kind + 'HalfLife'), rarityOn && field(kind + 'Rarity').value === 'HalfLife');
                     });
 
                     // The address and key are only needed when not borrowing the Meilisearch plugin's.
@@ -576,7 +601,7 @@
                     });
                 });
 
-                Object.keys(toggles).concat(['PlotUseMeilisearchPlugin']).forEach(function (key) {
+                Object.keys(toggles).concat(['PlotUseMeilisearchPlugin'], rarityKinds.map(function (kind) { return kind + 'Rarity'; })).forEach(function (key) {
                     field(key).addEventListener('change', syncToggles);
                 });
 

@@ -281,11 +281,47 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets how strongly common genres, tags, studios and collections are discounted (0–100); people are exempt.</summary>
     public int RarityStrengthPercent { get; set; } = 90;
 
-    /// <summary>
-    /// Gets or sets the tag half-life: a shared tag's points halve for every this many more titles
-    /// that have it. 0 discounts tags like genres and studios instead.
-    /// </summary>
+    /// <summary>Gets or sets the rarity curve for genres: Shared, HalfLife or None.</summary>
+    public string GenreRarity { get; set; } = "Shared";
+
+    /// <summary>Gets or sets the half-life for genres, in titles, when <see cref="GenreRarity"/> is HalfLife.</summary>
+    public double GenreHalfLife { get; set; } = 200;
+
+    /// <summary>Gets or sets the rarity curve for tags: Shared, HalfLife or None.</summary>
+    public string TagRarity { get; set; } = "HalfLife";
+
+    /// <summary>Gets or sets the half-life for tags, in titles, when <see cref="TagRarity"/> is HalfLife.</summary>
     public double TagHalfLife { get; set; } = 2;
+
+    /// <summary>Gets or sets the rarity curve for studios and networks: Shared, HalfLife or None.</summary>
+    public string StudioRarity { get; set; } = "Shared";
+
+    /// <summary>Gets or sets the half-life for studios and networks, in titles, when <see cref="StudioRarity"/> is HalfLife.</summary>
+    public double StudioHalfLife { get; set; } = 20;
+
+    /// <summary>Gets or sets the rarity curve for TMDb collections: Shared, HalfLife or None.</summary>
+    public string CollectionRarity { get; set; } = "Shared";
+
+    /// <summary>Gets or sets the half-life for TMDb collections, in titles, when <see cref="CollectionRarity"/> is HalfLife.</summary>
+    public double CollectionHalfLife { get; set; } = 10;
+
+    /// <summary>Gets or sets the rarity curve for your own collections: Shared, HalfLife or None.</summary>
+    public string MyCollectionRarity { get; set; } = "HalfLife";
+
+    /// <summary>Gets or sets the half-life for your own collections, in titles, when <see cref="MyCollectionRarity"/> is HalfLife.</summary>
+    public double MyCollectionHalfLife { get; set; } = 10;
+
+    /// <summary>Gets or sets the rarity curve for original languages: Shared, HalfLife or None.</summary>
+    public string LanguageRarity { get; set; } = "Shared";
+
+    /// <summary>Gets or sets the half-life for original languages, in titles, when <see cref="LanguageRarity"/> is HalfLife.</summary>
+    public double LanguageHalfLife { get; set; } = 500;
+
+    /// <summary>Gets or sets the rarity curve for production countries: Shared, HalfLife or None.</summary>
+    public string CountryRarity { get; set; } = "Shared";
+
+    /// <summary>Gets or sets the half-life for production countries, in titles, when <see cref="CountryRarity"/> is HalfLife.</summary>
+    public double CountryHalfLife { get; set; } = 200;
 
     /// <summary>Gets or sets a value indicating whether genres only one title has lower the score.</summary>
     public bool UseGenreMismatch { get; set; } = true;
