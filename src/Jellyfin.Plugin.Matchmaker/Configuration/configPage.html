@@ -450,8 +450,8 @@
                                 return into;
                             }
                             var item = el('li');
-                            // Penalties in red, contributions under a point faded.
-                            item.className = reason.Points < 0 ? 'ws-negative' : reason.Points < 1 ? 'ws-minor' : '';
+                            // Penalties in red, contributions under 2 points (0.1 to 1.9) faded.
+                            item.className = reason.Points < 0 ? 'ws-negative' : reason.Points < 2 ? 'ws-minor' : '';
                             // A strong Meilisearch match carries the plot or tags of both titles to
                             // compare. They start collapsed; clicking the line shows them.
                             if (reason.Here || reason.There) {
