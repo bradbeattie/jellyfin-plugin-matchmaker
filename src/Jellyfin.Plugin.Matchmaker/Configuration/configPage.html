@@ -28,7 +28,6 @@
                     #MatchmakerConfigPage [hidden] { display: none !important; }
                     #MatchmakerConfigPage .ws-result { margin: 0.6em 0; padding: 0.5em 0.8em; border-left: 3px solid rgba(128,128,128,0.5); }
                     #MatchmakerConfigPage .ws-result ul { margin: 0.3em 0 0; padding-left: 1.2em; font-size: 0.9em; }
-                    #MatchmakerConfigPage .ws-result li.ws-major { font-weight: 600; }
                     #MatchmakerConfigPage .ws-result li.ws-minor, #MatchmakerConfigPage ol li.ws-minor { opacity: 0.6; }
                     #MatchmakerConfigPage .ws-compare { font-weight: normal; margin: 0.3em 0 0.6em; }
                     #MatchmakerConfigPage .ws-compare-toggle > summary { cursor: pointer; }
@@ -36,7 +35,9 @@
                     #MatchmakerConfigPage .ws-compare dd { margin: 0 0 0.4em 1em; white-space: pre-wrap; }
                     #MatchmakerConfigPage .ws-result li.ws-set { font-weight: 600; color: #00a4dc; list-style: square; }
                     #MatchmakerConfigPage .ws-result.ws-in-set { border-left-color: #00a4dc; }
-                    #MatchmakerConfigPage .ws-result li.ws-negative { font-weight: 600; color: #ef7a6e; }
+                    #MatchmakerConfigPage .ws-result li.ws-negative { color: #ef7a6e; }
+                    #MatchmakerConfigPage .ws-pts { display: inline-block; min-width: 3.4em; margin-right: 0.6em; text-align: right; font-variant-numeric: tabular-nums; }
+                    #MatchmakerConfigPage .ws-set-id { font-family: monospace; font-weight: normal; margin-left: 0.5em; padding: 0 0.3em; border-radius: 3px; background: rgba(128,128,128,0.2); user-select: all; cursor: text; }
                     #MatchmakerConfigPage .ws-move { font-weight: 600; margin-left: 0.6em; }
                     #MatchmakerConfigPage .ws-up { color: #5cb85c; }
                     #MatchmakerConfigPage .ws-down { color: #ef7a6e; }
@@ -345,6 +346,13 @@
                     });
                 }
 
+                // A breakdown line's points, in a right-aligned column.
+                function pointsTag(value) {
+                    var tag = el('span', (value >= 0 ? '+' : '') + value.toFixed(1));
+                    tag.className = 'ws-pts';
+                    return tag;
+                }
+
                 function points(value) {
                     return (value >= 0 ? '+' : '') + value.toFixed(1);
                 }
@@ -364,14 +372,29 @@
                 // Keep in step with PreviewDiff.Window: how far down the server looks for a title's rank.
                 var diffWindow = 200;
 
+                // A title's id, ready to copy into a manual set: one click selects all of it.
+                function setId(id) {
+                    if (!id) return document.createTextNode('');
+                    var span = el('span', id);
+                    span.className = 'ws-set-id';
+                    span.title = 'The id to use in a manual set';
+                    return span;
+                }
+
                 function showPreview(result, changes) {
                     var out = page.querySelector('#wsPreviewOutput');
                     out.innerHTML = '';
                     var comparing = !!result.ComparedTo;
                     if (result.Title) {
-                        out.appendChild(el('p', comparing
-                            ? result.Title + (result.Year ? ' (' + result.Year + ')' : '') + ' vs ' + result.ComparedTo + (result.ComparedToYear ? ' (' + result.ComparedToYear + ')' : '') + ':'
-                            : 'Similar to ' + result.Title + (result.Year ? ' (' + result.Year + ')' : '') + ':', 'font-weight: bold;'));
+                        var title = el('p', undefined, 'font-weight: bold;');
+                        title.appendChild(document.createTextNode((comparing ? '' : 'Similar to ') + result.Title + (result.Year ? ' (' + result.Year + ')' : '')));
+                        title.appendChild(setId(result.SetId));
+                        if (comparing) {
+                            title.appendChild(document.createTextNode(' vs ' + result.ComparedTo + (result.ComparedToYear ? ' (' + result.ComparedToYear + ')' : '')));
+                            title.appendChild(setId(result.ComparedToSetId));
+                        }
+                        title.appendChild(document.createTextNode(':'));
+                        out.appendChild(title);
                     }
                     if (result.ComparedWithSaved) {
                         var note = el('div', undefined);
@@ -391,11 +414,15 @@
                     result.Results.forEach(function (r, i) {
                         var box = el('div');
                         box.className = 'ws-result' + (r.Sets && r.Sets.length ? ' ws-in-set' : '');
-                        var heading = el('div',
-                            (comparing ? 'Score' : (i + 1) + '. ' + r.Name + (r.Year ? ' (' + r.Year + ')' : '')) + ': '
+                        var heading = el('div');
+                        if (!comparing) {
+                            heading.appendChild(document.createTextNode((i + 1) + '. ' + r.Name + (r.Year ? ' (' + r.Year + ')' : '')));
+                            heading.appendChild(setId(r.SetId));
+                        }
+                        heading.appendChild(document.createTextNode((comparing ? 'Score' : '') + ': '
                             + r.Score.toFixed(1)
                             + (r.Watched ? '  · watched' : '')
-                            + (!comparing && result.WithoutPlugin && result.WithoutPlugin.length && !r.InJellyfinList ? '  · not in Jellyfin\'s own list' : ''));
+                            + (!comparing && result.WithoutPlugin && result.WithoutPlugin.length && !r.InJellyfinList ? '  · not in Jellyfin\'s own list' : '')));
                         if (result.ComparedWithSaved) {
                             var move = comparing
                                 ? { text: 'saved: ' + r.SavedScore.toFixed(1) + (r.Score === r.SavedScore ? '' : ', ' + points(r.Score - r.SavedScore)), className: r.Score > r.SavedScore ? 'ws-up' : r.Score < r.SavedScore ? 'ws-down' : 'ws-minor' }
@@ -408,21 +435,30 @@
                         var list = el('ul');
                         r.Reasons.forEach(function (reason) {
                             if (reason.IsSet) {
-                                var setLine = el('li', (reason.Points > 0 ? '+' + reason.Points.toFixed(1) + '  ' : '') + reason.Reason);
+                                var setLine = el('li');
+                                if (reason.Points > 0) setLine.appendChild(pointsTag(reason.Points));
+                                setLine.appendChild(document.createTextNode(reason.Reason));
                                 setLine.className = 'ws-set';
                                 list.appendChild(setLine);
                                 return;
                             }
-                            var line = (reason.Points >= 0 ? '+' : '') + reason.Points.toFixed(1) + '  ' + reason.Reason;
+                            // The line's content: the points, then the reason.
+                            function line(into) {
+                                into.appendChild(pointsTag(reason.Points));
+                                var why = el('span', reason.Reason);
+                                why.className = 'ws-why';
+                                into.appendChild(why);
+                                return into;
+                            }
                             var item = el('li');
-                            // Penalties in red, contributions of a point or more in bold, small ones faded.
-                            item.className = reason.Points < 0 ? 'ws-negative' : reason.Points >= 1 ? 'ws-major' : 'ws-minor';
+                            // Penalties in red, contributions under a point faded.
+                            item.className = reason.Points < 0 ? 'ws-negative' : reason.Points < 1 ? 'ws-minor' : '';
                             // A strong Meilisearch match carries the plot or tags of both titles to
                             // compare. They start collapsed; clicking the line shows them.
                             if (reason.Here || reason.There) {
                                 var details = el('details');
                                 details.className = 'ws-compare-toggle';
-                                details.appendChild(el('summary', line));
+                                details.appendChild(line(el('summary')));
                                 var texts = el('dl');
                                 texts.className = 'ws-compare';
                                 [[result.Title, reason.Here], [comparing ? result.ComparedTo : r.Name, reason.There]].forEach(function (side) {
@@ -432,7 +468,7 @@
                                 details.appendChild(texts);
                                 item.appendChild(details);
                             } else {
-                                item.textContent = line;
+                                line(item);
                             }
                             list.appendChild(item);
                         });
