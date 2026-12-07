@@ -15,6 +15,13 @@ public enum RarityCurve
     /// <summary>Power law: full points for a value two titles have, then (2 / titles) to the power of the exponent.</summary>
     PowerLaw,
 
+    /// <summary>
+    /// Auto: exponential decay whose half-life is the kind's typical size (how many titles a value
+    /// of that kind has on average), times a multiplier. Tags, with thousands of small values,
+    /// get a steep curve; genres, with a few big ones, a gentle one.
+    /// </summary>
+    Auto,
+
     /// <summary>No discount: every shared value earns full points.</summary>
     None
 }

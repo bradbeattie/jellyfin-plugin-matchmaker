@@ -103,6 +103,31 @@ public partial class MatchmakerController : ControllerBase
     }
 
     /// <summary>
+    /// Reports how each discountable kind of value spreads over the library, for movies and for
+    /// series: how many distinct values, the typical size (the automatic curve's half-life before
+    /// its multiplier) and the largest value.
+    /// </summary>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The counts, by item type and kind.</returns>
+    [HttpGet("Rarity")]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<Dictionary<string, RarityReport>>> Rarity(CancellationToken cancellationToken)
+    {
+        var report = new Dictionary<string, RarityReport>(StringComparer.Ordinal);
+        foreach (var kind in new[] { BaseItemKind.Movie, BaseItemKind.Series })
+        {
+            var index = await _index.GetAsync(kind, cancellationToken).ConfigureAwait(false);
+            report[kind.ToString()] = new RarityReport
+            {
+                Titles = index.Count,
+                Kinds = RarityReport.Discountable.ToDictionary(d => d.ToString(), index.StatsFor, StringComparer.Ordinal)
+            };
+        }
+
+        return report;
+    }
+
+    /// <summary>
     /// Parses set definitions without saving them, so the settings page can show problems as you type.
     /// </summary>
     /// <param name="request">The text to check.</param>
@@ -441,6 +466,20 @@ public class PlotRequest
 {
     /// <summary>Gets or sets the settings to check with; null uses the saved ones.</summary>
     public PluginConfiguration? Configuration { get; set; }
+}
+
+/// <summary>How one item type's values spread, for <see cref="MatchmakerController.Rarity"/>.</summary>
+public class RarityReport
+{
+    /// <summary>The kinds of value a rarity curve applies to.</summary>
+    internal static readonly Dimension[] Discountable =
+        [Dimension.Genre, Dimension.Tag, Dimension.Studio, Dimension.Collection, Dimension.MyCollection, Dimension.Language, Dimension.Country];
+
+    /// <summary>Gets or sets how many titles are indexed.</summary>
+    public int Titles { get; set; }
+
+    /// <summary>Gets or sets the counts by kind, such as "Tag".</summary>
+    public Dictionary<string, RarityStats> Kinds { get; set; } = [];
 }
 
 /// <summary>Result of a plot sync.</summary>

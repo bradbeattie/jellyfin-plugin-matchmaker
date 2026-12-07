@@ -284,7 +284,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public int RarityStrengthPercent { get; set; } = 90;
 
-    /// <summary>Gets or sets the rarity curve for genres: Log, Exponential, PowerLaw or None.</summary>
+    /// <summary>Gets or sets the rarity curve for genres: Log, Exponential, PowerLaw, Auto or None.</summary>
     public string GenreRarity { get; set; } = "Log";
 
     /// <summary>Gets or sets the log strength for genres (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
@@ -296,8 +296,11 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the power-law exponent for genres.</summary>
     public double GenrePowerLawExponent { get; set; } = 1;
 
-    /// <summary>Gets or sets the rarity curve for tags: Log, Exponential, PowerLaw or None.</summary>
-    public string TagRarity { get; set; } = "Exponential";
+    /// <summary>Gets or sets the automatic multiplier for genres: the half-life is their typical size times this.</summary>
+    public double GenreAutoMultiplier { get; set; } = 1;
+
+    /// <summary>Gets or sets the rarity curve for tags: Log, Exponential, PowerLaw, Auto or None.</summary>
+    public string TagRarity { get; set; } = "Auto";
 
     /// <summary>Gets or sets the log strength for tags (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
     public int? TagLogStrengthPercent { get; set; }
@@ -308,7 +311,10 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the power-law exponent for tags.</summary>
     public double TagPowerLawExponent { get; set; } = 1;
 
-    /// <summary>Gets or sets the rarity curve for studios and networks: Log, Exponential, PowerLaw or None.</summary>
+    /// <summary>Gets or sets the automatic multiplier for tags: the half-life is their typical size times this.</summary>
+    public double TagAutoMultiplier { get; set; } = 1;
+
+    /// <summary>Gets or sets the rarity curve for studios and networks: Log, Exponential, PowerLaw, Auto or None.</summary>
     public string StudioRarity { get; set; } = "Log";
 
     /// <summary>Gets or sets the log strength for studios and networks (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
@@ -320,7 +326,10 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the power-law exponent for studios and networks.</summary>
     public double StudioPowerLawExponent { get; set; } = 1;
 
-    /// <summary>Gets or sets the rarity curve for TMDb collections: Log, Exponential, PowerLaw or None.</summary>
+    /// <summary>Gets or sets the automatic multiplier for studios and networks: the half-life is their typical size times this.</summary>
+    public double StudioAutoMultiplier { get; set; } = 1;
+
+    /// <summary>Gets or sets the rarity curve for TMDb collections: Log, Exponential, PowerLaw, Auto or None.</summary>
     public string CollectionRarity { get; set; } = "Log";
 
     /// <summary>Gets or sets the log strength for TMDb collections (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
@@ -332,8 +341,11 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the power-law exponent for TMDb collections.</summary>
     public double CollectionPowerLawExponent { get; set; } = 1;
 
-    /// <summary>Gets or sets the rarity curve for your own collections: Log, Exponential, PowerLaw or None.</summary>
-    public string MyCollectionRarity { get; set; } = "Exponential";
+    /// <summary>Gets or sets the automatic multiplier for TMDb collections: the half-life is their typical size times this.</summary>
+    public double CollectionAutoMultiplier { get; set; } = 1;
+
+    /// <summary>Gets or sets the rarity curve for your own collections: Log, Exponential, PowerLaw, Auto or None.</summary>
+    public string MyCollectionRarity { get; set; } = "Auto";
 
     /// <summary>Gets or sets the log strength for your own collections (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
     public int? MyCollectionLogStrengthPercent { get; set; }
@@ -344,7 +356,10 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the power-law exponent for your own collections.</summary>
     public double MyCollectionPowerLawExponent { get; set; } = 1;
 
-    /// <summary>Gets or sets the rarity curve for original languages: Log, Exponential, PowerLaw or None.</summary>
+    /// <summary>Gets or sets the automatic multiplier for your own collections: the half-life is their typical size times this.</summary>
+    public double MyCollectionAutoMultiplier { get; set; } = 1;
+
+    /// <summary>Gets or sets the rarity curve for original languages: Log, Exponential, PowerLaw, Auto or None.</summary>
     public string LanguageRarity { get; set; } = "Log";
 
     /// <summary>Gets or sets the log strength for original languages (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
@@ -356,7 +371,10 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets the power-law exponent for original languages.</summary>
     public double LanguagePowerLawExponent { get; set; } = 1;
 
-    /// <summary>Gets or sets the rarity curve for production countries: Log, Exponential, PowerLaw or None.</summary>
+    /// <summary>Gets or sets the automatic multiplier for original languages: the half-life is their typical size times this.</summary>
+    public double LanguageAutoMultiplier { get; set; } = 1;
+
+    /// <summary>Gets or sets the rarity curve for production countries: Log, Exponential, PowerLaw, Auto or None.</summary>
     public string CountryRarity { get; set; } = "Log";
 
     /// <summary>Gets or sets the log strength for production countries (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
@@ -367,6 +385,9 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets the power-law exponent for production countries.</summary>
     public double CountryPowerLawExponent { get; set; } = 1;
+
+    /// <summary>Gets or sets the automatic multiplier for production countries: the half-life is their typical size times this.</summary>
+    public double CountryAutoMultiplier { get; set; } = 1;
 
     /// <summary>Gets or sets a value indicating whether genres only one title has lower the score.</summary>
     public bool UseGenreMismatch { get; set; } = true;

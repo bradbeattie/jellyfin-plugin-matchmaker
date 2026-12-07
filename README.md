@@ -68,16 +68,17 @@ For each pair of titles of the same type, Matchmaker adds these points:
 | An original language | 3 | This only counts if the titles already share something else. |
 | A production country | 3 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
 
-A genre, tag, studio, collection, language or country that many titles share is worth less. Shared people are never discounted. Under "Rarity curve for each kind of value", each kind picks one of four curves:
+A genre, tag, studio, collection, language or country that many titles share is worth less. Shared people are never discounted. Under "Rarity curve for each kind of value", each kind picks one of five curves:
 
 - **Log** slopes gently. A value that every title has keeps (100 − strength)% of its points, and the strength defaults to 90%. It suits genres, languages and countries, which have few values that many titles share.
 - **Exponential** halves the points for every half-life more titles that have the value.
 - **Power law** multiplies the points by (2 ÷ titles) to the power of the exponent. Each doubling of the titles keeps 2^−exponent of the points, so it drops fastest right after two titles.
+- **Auto** is exponential, with the half-life set from your library: the kind's typical size (how many titles a value of that kind has on average), times a multiplier that defaults to 1. With thousands of small tags, a tag in 20 titles is common and earns almost nothing. With 20 big genres, a genre in 20 titles is rare and keeps nearly all its points. The settings page shows each kind's typical size, number of distinct values and largest value.
 - **No discount** always gives full points.
 
 Every curve gives full points to a value that only two titles have. A value worth under 1% of its points doesn't count at all. Unticking "Discount common values" turns off every curve.
 
-Tags default to exponential with a half-life of 2, because there are thousands of them. At the default 20 points, a tag earns 20 in 2 titles, 14 in 3, 7 in 5 and about 1 in 10. A tag in about 16 or more titles doesn't count. Your own collections default to exponential with a half-life of 10. Everything else defaults to log.
+Tags and your own collections default to Auto. Everything else defaults to log.
 
 Matchmaker also adds these bonuses:
 

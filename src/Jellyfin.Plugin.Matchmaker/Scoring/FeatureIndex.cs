@@ -29,6 +29,7 @@ public sealed class FeatureIndex
     private readonly int[] _title;
     private readonly List<int>[] _titleCopies;
     private readonly CharacterIndex _characters;
+    private readonly RarityStats[] _stats;
 
     private FeatureIndex(
         ItemFeatures[] items,
@@ -52,6 +53,7 @@ public sealed class FeatureIndex
         _title = title;
         _titleCopies = titleCopies;
         _characters = characters;
+        _stats = [.. postings.Select(map => RarityStats.Of(map.Values.Select(list => list.Count)))];
     }
 
     /// <summary>Gets the ids of every item with an external id, such as "imdb:tt0133093".</summary>
@@ -67,6 +69,11 @@ public sealed class FeatureIndex
 
     /// <summary>Gets the number of distinct titles indexed.</summary>
     public int Count => _items.Length;
+
+    /// <summary>Gets how a dimension's values spread over the indexed titles.</summary>
+    /// <param name="dimension">The dimension.</param>
+    /// <returns>The counts.</returns>
+    public RarityStats StatsFor(Dimension dimension) => _stats[(int)dimension];
 
     /// <summary>
     /// Builds an index. Versions of one title (same presentation key) collapse to a single entry,
@@ -356,6 +363,9 @@ public sealed class FeatureIndex
                 }
 
                 var documentFrequency = list.Count;
+                var typical = weights.Curves.TryGetValue(dimension, out var chosen) && chosen.Curve == RarityCurve.Auto
+                    ? _stats[(int)dimension].Typical
+                    : (double?)null;
                 var supporting = IsSupporting(dimension);
                 foreach (var posting in list)
                 {
@@ -379,7 +389,7 @@ public sealed class FeatureIndex
                     acc.Add(
                         posting.Item,
                         perMatch * rarity * factor,
-                        request.Explain ? Describe(dimension, display, rank, posting.Rank, rarity, documentFrequency, perMatch * factor) : null,
+                        request.Explain ? Describe(dimension, display, rank, posting.Rank, rarity, documentFrequency, perMatch * factor, typical) : null,
                         KindOf(dimension));
                 }
             }
@@ -710,10 +720,18 @@ public sealed class FeatureIndex
         {
             RarityCurve.Exponential => Exponential(documentFrequency, parameter),
             RarityCurve.PowerLaw => PowerLaw(documentFrequency, parameter),
+            RarityCurve.Auto => Exponential(documentFrequency, AutoHalfLife(dimension, parameter)),
             RarityCurve.None => 1,
             _ => Rarity(documentFrequency, parameter)
         };
     }
+
+    /// <summary>The automatic half-life: the kind's typical size times the multiplier.</summary>
+    /// <param name="dimension">The dimension.</param>
+    /// <param name="multiplier">The multiplier.</param>
+    /// <returns>The half-life, in titles.</returns>
+    internal double AutoHalfLife(Dimension dimension, double multiplier)
+        => Math.Max(1, _stats[(int)dimension].Typical) * multiplier;
 
     /// <summary>
     /// Exponential decay: 1 for a value only two titles have, halving for every
@@ -957,7 +975,7 @@ public sealed class FeatureIndex
     /// <returns>True for people.</returns>
     internal static bool IsPerson(Dimension dimension) => Array.IndexOf(_peopleDimensions, dimension) >= 0;
 
-    private static string Describe(Dimension dimension, string display, int sourceRank, int candidateRank, double rarity, int documentFrequency, double fullPoints)
+    private static string Describe(Dimension dimension, string display, int sourceRank, int candidateRank, double rarity, int documentFrequency, double fullPoints, double? typical)
     {
         var text = dimension switch
         {
@@ -972,12 +990,26 @@ public sealed class FeatureIndex
         };
 
         // Say when the rarity discount applied, and what it cost, so the points add up on screen.
+        // The automatic curve also says what "typical" is, since that sets its steepness.
+        var typicalText = typical is { } t
+            ? string.Create(CultureInfo.InvariantCulture, $"; a typical {Noun(dimension)} is in {t:N1};")
+            : ",";
         return rarity < 0.995
             ? text + string.Create(
                 CultureInfo.InvariantCulture,
-                $" (in {documentFrequency:N0} of your titles, score dropped by {(1 - rarity) * 100:F0}% from {fullPoints:F1} to {fullPoints * rarity:F1})")
+                $" (in {documentFrequency:N0} of your titles{typicalText} score dropped by {(1 - rarity) * 100:F0}% from {fullPoints:F1} to {fullPoints * rarity:F1})")
             : text;
     }
+
+    private static string Noun(Dimension dimension) => dimension switch
+    {
+        Dimension.Studio => "studio",
+        Dimension.Collection => "TMDb collection",
+        Dimension.MyCollection => "collection of yours",
+        Dimension.Language => "language",
+        Dimension.Country => "country",
+        _ => dimension.ToString().ToLowerInvariant()
+    };
 
     private readonly record struct Posting(int Item, int Rank);
 
@@ -1183,4 +1215,30 @@ public enum ReasonKind
 
     /// <summary>Anything else.</summary>
     Other
+}
+
+/// <summary>How one dimension's values spread over the indexed titles.</summary>
+/// <param name="Values">How many distinct values there are.</param>
+/// <param name="Uses">How many times a title has one of them, in all.</param>
+/// <param name="Largest">The most titles any one value has.</param>
+public readonly record struct RarityStats(int Values, int Uses, int Largest)
+{
+    /// <summary>Gets the typical size: the average number of titles a value has (0 with no values).</summary>
+    public double Typical => Values == 0 ? 0 : (double)Uses / Values;
+
+    /// <summary>Counts a dimension from its values' title counts.</summary>
+    /// <param name="sizes">How many titles each value has.</param>
+    /// <returns>The counts.</returns>
+    public static RarityStats Of(IEnumerable<int> sizes)
+    {
+        int values = 0, uses = 0, largest = 0;
+        foreach (var size in sizes)
+        {
+            values++;
+            uses += size;
+            largest = Math.Max(largest, size);
+        }
+
+        return new RarityStats(values, uses, largest);
+    }
 }

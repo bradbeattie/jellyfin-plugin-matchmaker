@@ -48,7 +48,7 @@ public sealed class SimilarityWeights
 
     /// <summary>
     /// Gets the rarity curve by dimension, with its setting: the log strength (0 to 1), the
-    /// exponential half-life (in titles) or the power-law exponent. A dimension that isn't listed
+    /// exponential half-life (in titles), the power-law exponent or the automatic multiplier. A dimension that isn't listed
     /// uses the log curve at <see cref="RarityStrength"/>. People are never discounted.
     /// </summary>
     public Dictionary<Dimension, (RarityCurve Curve, double Parameter)> Curves { get; } = [];
@@ -160,13 +160,13 @@ public sealed class SimilarityWeights
         };
 
 
-        w.Curves[Dimension.Genre] = Curve(c, c.GenreRarity, c.GenreLogStrengthPercent, c.GenreHalfLife, c.GenrePowerLawExponent);
-        w.Curves[Dimension.Tag] = Curve(c, c.TagRarity, c.TagLogStrengthPercent, c.TagHalfLife, c.TagPowerLawExponent);
-        w.Curves[Dimension.Studio] = Curve(c, c.StudioRarity, c.StudioLogStrengthPercent, c.StudioHalfLife, c.StudioPowerLawExponent);
-        w.Curves[Dimension.Collection] = Curve(c, c.CollectionRarity, c.CollectionLogStrengthPercent, c.CollectionHalfLife, c.CollectionPowerLawExponent);
-        w.Curves[Dimension.MyCollection] = Curve(c, c.MyCollectionRarity, c.MyCollectionLogStrengthPercent, c.MyCollectionHalfLife, c.MyCollectionPowerLawExponent);
-        w.Curves[Dimension.Language] = Curve(c, c.LanguageRarity, c.LanguageLogStrengthPercent, c.LanguageHalfLife, c.LanguagePowerLawExponent);
-        w.Curves[Dimension.Country] = Curve(c, c.CountryRarity, c.CountryLogStrengthPercent, c.CountryHalfLife, c.CountryPowerLawExponent);
+        w.Curves[Dimension.Genre] = Curve(c, c.GenreRarity, c.GenreLogStrengthPercent, c.GenreHalfLife, c.GenrePowerLawExponent, c.GenreAutoMultiplier);
+        w.Curves[Dimension.Tag] = Curve(c, c.TagRarity, c.TagLogStrengthPercent, c.TagHalfLife, c.TagPowerLawExponent, c.TagAutoMultiplier);
+        w.Curves[Dimension.Studio] = Curve(c, c.StudioRarity, c.StudioLogStrengthPercent, c.StudioHalfLife, c.StudioPowerLawExponent, c.StudioAutoMultiplier);
+        w.Curves[Dimension.Collection] = Curve(c, c.CollectionRarity, c.CollectionLogStrengthPercent, c.CollectionHalfLife, c.CollectionPowerLawExponent, c.CollectionAutoMultiplier);
+        w.Curves[Dimension.MyCollection] = Curve(c, c.MyCollectionRarity, c.MyCollectionLogStrengthPercent, c.MyCollectionHalfLife, c.MyCollectionPowerLawExponent, c.MyCollectionAutoMultiplier);
+        w.Curves[Dimension.Language] = Curve(c, c.LanguageRarity, c.LanguageLogStrengthPercent, c.LanguageHalfLife, c.LanguagePowerLawExponent, c.LanguageAutoMultiplier);
+        w.Curves[Dimension.Country] = Curve(c, c.CountryRarity, c.CountryLogStrengthPercent, c.CountryHalfLife, c.CountryPowerLawExponent, c.CountryAutoMultiplier);
 
         w.PerMatch[Dimension.Genre] = c.UseGenres ? NonNegative(c.GenreWeight) : 0;
         w.PerMatch[Dimension.Tag] = c.UseTags ? NonNegative(c.TagWeight) : 0;
@@ -191,7 +191,7 @@ public sealed class SimilarityWeights
 
     /// <summary>
     /// Reads one kind's curve setting. "Discount common values" off gives no discount. An unknown
-    /// name, or a half-life or exponent that isn't positive, falls back to the log curve. The
+    /// name, or a half-life, exponent or multiplier that isn't positive, falls back to the log curve. The
     /// names "Shared" and "HalfLife" from earlier builds still read as log and exponential.
     /// </summary>
     private static (RarityCurve Curve, double Parameter) Curve(
@@ -199,7 +199,8 @@ public sealed class SimilarityWeights
         string? name,
         int? logStrengthPercent,
         double halfLife,
-        double exponent)
+        double exponent,
+        double autoMultiplier)
     {
         var strength = Strength(logStrengthPercent ?? c.RarityStrengthPercent);
         if (!c.UseRarity)
@@ -211,6 +212,7 @@ public sealed class SimilarityWeights
         {
             "exponential" or "halflife" => RarityCurve.Exponential,
             "powerlaw" => RarityCurve.PowerLaw,
+            "auto" => RarityCurve.Auto,
             "none" => RarityCurve.None,
             _ => RarityCurve.Log
         };
@@ -220,6 +222,7 @@ public sealed class SimilarityWeights
             RarityCurve.None => (RarityCurve.None, 0),
             RarityCurve.Exponential when halfLife > 0 && double.IsFinite(halfLife) => (RarityCurve.Exponential, halfLife),
             RarityCurve.PowerLaw when exponent > 0 && double.IsFinite(exponent) => (RarityCurve.PowerLaw, exponent),
+            RarityCurve.Auto when autoMultiplier > 0 && double.IsFinite(autoMultiplier) => (RarityCurve.Auto, autoMultiplier),
             _ => (RarityCurve.Log, strength)
         };
     }

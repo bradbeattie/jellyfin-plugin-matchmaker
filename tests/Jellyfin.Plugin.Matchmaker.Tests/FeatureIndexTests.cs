@@ -163,6 +163,7 @@ public class FeatureIndexTests
     [InlineData("halflife", 5, RarityCurve.Exponential, 5)] // the name from earlier builds
     [InlineData("PowerLaw", 5, RarityCurve.PowerLaw, 1.5)]
     [InlineData("None", 5, RarityCurve.None, 0)]
+    [InlineData("auto", 5, RarityCurve.Auto, 0.5)]
     [InlineData("Exponential", 0, RarityCurve.Log, 0.4)]
     [InlineData("Shared", 5, RarityCurve.Log, 0.4)]
     [InlineData("bogus", 5, RarityCurve.Log, 0.4)]
@@ -171,7 +172,7 @@ public class FeatureIndexTests
     {
         var w = SimilarityWeights.FromConfiguration(new PluginConfiguration
         {
-            StudioRarity = name, StudioHalfLife = halfLife, StudioPowerLawExponent = 1.5, StudioLogStrengthPercent = 40
+            StudioRarity = name, StudioHalfLife = halfLife, StudioPowerLawExponent = 1.5, StudioLogStrengthPercent = 40, StudioAutoMultiplier = 0.5
         });
         Assert.Equal((curve, expected), w.Curves[Dimension.Studio]);
     }
@@ -192,6 +193,63 @@ public class FeatureIndexTests
     [InlineData(100, 0.02)]
     public void PowerLawKeepsHalfThePointsPerDoubling(int titles, double expected)
         => Assert.Equal(expected, FeatureIndex.PowerLaw(titles, 1), 4);
+
+    [Fact]
+    public void TheTypicalSizeIsTheAverageTitlesPerValue()
+    {
+        var stats = RarityStats.Of([1, 1, 2, 8]);
+        Assert.Equal(new RarityStats(4, 12, 8), stats);
+        Assert.Equal(3, stats.Typical, 6);
+        Assert.Equal(0, RarityStats.Of([]).Typical);
+    }
+
+    [Fact]
+    public void AutoScalesEachKindByItsTypicalSize()
+    {
+        // 40 films. Tags: 20 one-off tags plus "heist" in 10 films (typical 30 / 21 = 1.43).
+        // Genres: "Drama" in 30 films and "Thriller" in 10 (typical 20).
+        var films = Enumerable.Range(0, 40).Select(i => Film("Film " + i)
+            .With(Dimension.Tag, i < 20 ? ["one-off " + i] : i < 30 ? ["heist"] : [])
+            .With(Dimension.Genre, i < 30 ? "Drama" : "Thriller")).ToList();
+        var source = Film("Source").With(Dimension.Tag, "heist").With(Dimension.Genre, "Thriller");
+        var index = FeatureIndex.Build(films.Prepend(source));
+        var weights = Weights((Dimension.Tag, 10), (Dimension.Genre, 10));
+        weights.Curves[Dimension.Tag] = (RarityCurve.Auto, 1);
+        weights.Curves[Dimension.Genre] = (RarityCurve.Auto, 1);
+
+        var tags = index.StatsFor(Dimension.Tag);
+        var genres = index.StatsFor(Dimension.Genre);
+        Assert.Equal(21, tags.Values);
+        Assert.Equal(31.0 / 21, tags.Typical, 6); // the source's "heist" makes 11
+        Assert.Equal(41.0 / 2, genres.Typical, 6);
+
+        // "heist" (11 films) is common for a tag; "Thriller" (11 films) is rare for a genre.
+        var tagShare = index.Discount(Dimension.Tag, 11, weights);
+        var genreShare = index.Discount(Dimension.Genre, 11, weights);
+        Assert.Equal(Math.Pow(0.5, 9 / (31.0 / 21)), tagShare, 6);
+        Assert.Equal(Math.Pow(0.5, 9 / 20.5), genreShare, 6);
+        Assert.True(genreShare > 0.7 && tagShare < 0.02);
+
+        // The multiplier stretches the half-life.
+        weights.Curves[Dimension.Tag] = (RarityCurve.Auto, 4);
+        Assert.Equal(Math.Pow(0.5, 9 / (4 * 31.0 / 21)), index.Discount(Dimension.Tag, 11, weights), 6);
+    }
+
+    [Fact]
+    public void TheBreakdownNamesTheTypicalSizeForAuto()
+    {
+        var films = Enumerable.Range(0, 6).Select(i => Film("Film " + i).With(Dimension.Genre, "Drama")).ToList();
+        var source = Film("Source").With(Dimension.Genre, "Drama");
+        var weights = Weights((Dimension.Genre, 10));
+        weights.Curves[Dimension.Genre] = (RarityCurve.Auto, 0.5);
+
+        var result = Score(source, films, weights, new ScoreRequest { Explain = true })[0];
+
+        // One genre in all 7 titles: typical 7, half-life 3.5, 5 titles past two.
+        var reason = Assert.Single(result.Reasons!);
+        Assert.StartsWith("Genre: Drama (in 7 of your titles; a typical genre is in 7.0; score dropped by", reason.Reason, StringComparison.Ordinal);
+        Assert.Equal(10 * Math.Pow(0.5, 5 / 3.5), reason.Points, 6);
+    }
 
     [Fact]
     public void SharedPeopleAlwaysEarnTheirFullWeight()
@@ -1266,8 +1324,8 @@ public class FeatureIndexTests
         Assert.Equal(1, w.For(Dimension.Director));
         Assert.Equal(1, w.For(Dimension.Actor));
         Assert.Equal(20, w.For(Dimension.Tag));
-        Assert.Equal((RarityCurve.Exponential, 2.0), w.Curves[Dimension.Tag]);
-        Assert.Equal((RarityCurve.Exponential, 10.0), w.Curves[Dimension.MyCollection]);
+        Assert.Equal((RarityCurve.Auto, 1.0), w.Curves[Dimension.Tag]);
+        Assert.Equal((RarityCurve.Auto, 1.0), w.Curves[Dimension.MyCollection]);
         Assert.Equal((RarityCurve.Log, 0.9), w.Curves[Dimension.Genre]);
         Assert.Equal(5, w.ActorHalfPointBilling);
         Assert.Equal(10, w.SharedPeople);
