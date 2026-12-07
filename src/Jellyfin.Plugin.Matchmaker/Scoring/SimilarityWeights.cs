@@ -65,10 +65,10 @@ public sealed class SimilarityWeights
     public double Characters { get; set; }
 
     /// <summary>
-    /// Gets or sets how much listed tags count, by tag (lower case): their weight is multiplied by
-    /// this. 0 ignores a tag; unlisted tags count 1.
+    /// Gets or sets how much listed tags count: their weight is multiplied by this. 0 ignores a
+    /// tag; unlisted tags count 1.
     /// </summary>
-    public IReadOnlyDictionary<string, double> TagImportance { get; set; } = new Dictionary<string, double>();
+    public TagImportance TagImportance { get; set; } = TagImportance.None;
 
     /// <summary>Gets or sets the points for the closest plot match (from Meilisearch).</summary>
     public double Plot { get; set; }
@@ -142,9 +142,7 @@ public sealed class SimilarityWeights
             MergeDuplicates = c.MergeDuplicates,
             OtherCollectionLimit = c.UseOtherCollectionLimit ? Math.Max(0, c.OtherCollectionLimit) : null,
             CollectionLimit = c.UseCollectionLimit ? Math.Clamp(c.CollectionLimit, 0, MaxCollectionLimit) : null,
-            TagImportance = Jellyfin.Plugin.Matchmaker.Plot.TagText.Importance(c)
-                .GroupBy(t => t.Key.ToLowerInvariant(), StringComparer.Ordinal)
-                .ToDictionary(g => g.Key, g => g.Last().Value, StringComparer.Ordinal)
+            TagImportance = new TagImportance(Jellyfin.Plugin.Matchmaker.Plot.TagText.Importance(c))
         };
 
 

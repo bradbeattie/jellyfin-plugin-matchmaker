@@ -337,7 +337,7 @@ public partial class MatchmakerController : ControllerBase
 
     private static PreviewItem ToPreviewItem(ScoredItem s, BaseItem source, BaseItem? candidate, PluginConfiguration config)
     {
-        IReadOnlySet<string>? ignored = null;
+        TagImportance? ignored = null;
         return new PreviewItem
         {
             Name = s.Name,
@@ -362,7 +362,7 @@ public partial class MatchmakerController : ControllerBase
                     }
                     else if (r.Kind == ReasonKind.SimilarTags)
                     {
-                        ignored ??= TagText.Ignored(config);
+                        ignored ??= TagText.Lookup(config);
                         reason.Here = TagText.Build(source.Tags, ignored);
                         reason.There = TagText.Build(candidate.Tags, ignored);
                     }

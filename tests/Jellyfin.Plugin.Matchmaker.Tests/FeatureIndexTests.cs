@@ -995,6 +995,22 @@ public class FeatureIndexTests
     }
 
     [Fact]
+    public void TagPatternsApplyToMatching()
+    {
+        var source = Film("Source").With(Dimension.Tag, "woman director", "heist");
+        var director = Film("Same director tag").With(Dimension.Tag, "Woman Director");
+        var heist = Film("Same heist tag").With(Dimension.Tag, "heist");
+        var filler = Enumerable.Range(0, 10).Select(i => Film("Filler " + i).With(Dimension.Tag, "filler"));
+
+        var results = Score(source, filler.Append(director).Append(heist), SimilarityWeights.FromConfiguration(new PluginConfiguration { IgnoredTags = "* director" }), new ScoreRequest { Explain = true });
+
+        // With the director tag ignored on both sides, the heist tag is the whole list: an exact match.
+        var only = Assert.Single(results);
+        Assert.Equal("Same heist tag", only.Name);
+        Assert.Equal(20, only.Score, 6);
+    }
+
+    [Fact]
     public void MatchingIgnoresCaseAndSpacing()
     {
         var source = Film("Source").With(Dimension.Director, "Dana Reyes");

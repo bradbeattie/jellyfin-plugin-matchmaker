@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Jellyfin.Plugin.Matchmaker.Configuration;
+using Jellyfin.Plugin.Matchmaker.Scoring;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -295,6 +296,13 @@ public static class TagText
         => Importance(config).Where(t => t.Value == 0).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The "Tag importance" list from the settings, ready to look tags up in, patterns included.
+    /// </summary>
+    /// <param name="config">The settings.</param>
+    /// <returns>The list.</returns>
+    public static TagImportance Lookup(PluginConfiguration? config) => new(Importance(config));
+
+    /// <summary>
     /// Each listed tag's importance from the settings: the "Tag importance" list, plus anything
     /// still in the older "Tags to leave out" setting at importance 0.
     /// </summary>
@@ -345,6 +353,22 @@ public static class TagText
     /// <param name="ignored">Tags to leave out (case-insensitive).</param>
     /// <returns>The text, or null when nothing is left.</returns>
     public static string? Build(IEnumerable<string>? tags, IReadOnlySet<string>? ignored = null)
+        => Build(tags, tag => ignored?.Contains(tag) == true);
+
+    /// <summary>
+    /// Joins a title's tags into one comma-separated list, leaving out tags at importance 0
+    /// (patterns included), duplicates and blanks.
+    /// </summary>
+    /// <param name="tags">The title's tags.</param>
+    /// <param name="importance">The "Tag importance" list.</param>
+    /// <returns>The text, or null when nothing is left.</returns>
+    public static string? Build(IEnumerable<string>? tags, TagImportance importance)
+    {
+        ArgumentNullException.ThrowIfNull(importance);
+        return Build(tags, tag => importance.For(tag) == 0);
+    }
+
+    private static string? Build(IEnumerable<string>? tags, Func<string, bool> leaveOut)
     {
         if (tags is null)
         {
@@ -356,7 +380,7 @@ public static class TagText
         foreach (var raw in tags)
         {
             var tag = raw?.Trim();
-            if (string.IsNullOrEmpty(tag) || ignored?.Contains(tag) == true || !seen.Add(tag))
+            if (string.IsNullOrEmpty(tag) || leaveOut(tag) || !seen.Add(tag))
             {
                 continue;
             }

@@ -67,7 +67,7 @@ Matchmaker compares the whole lists of these, and the points are for an exact ma
 | What both titles have | Default points | Notes |
 |---|---|---|
 | Genres | 4 | |
-| Tags | 20 | The "Tag importance" table sets how much a tag counts. At 0 a tag is ignored, and at 0.3 it counts 30% of its usual weight. |
+| Tags | 20 | The "Tag importance" table sets how much a tag counts. At 0 a tag is ignored, and at 0.3 it counts 30% of its usual weight. A `*` stands for any text, as in `* director` or `based on *`. A tag written out in full beats a pattern, and a longer pattern beats a shorter one. |
 | Studios or networks | 3 | |
 | Collections that you made | 5 | Collections that Jellyfin made from TMDb count as a TMDb collection instead. |
 | Original language | 3 | This only counts if the titles already share something else. |
