@@ -40,6 +40,7 @@
                     #MatchmakerConfigPage .ws-pts { display: inline-block; min-width: 3.4em; margin-right: 0.6em; padding: 0 0.4em; border-radius: 4px; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
                     #MatchmakerConfigPage .ws-pts.ws-pts-negative { background: #c0392b; color: #fff; }
                     #MatchmakerConfigPage .ws-pts.ws-pts-zero { background: rgba(128,128,128,0.35); }
+                    #MatchmakerConfigPage .ws-set-id { font-family: monospace; font-weight: normal; margin-left: 0.5em; padding: 0 0.3em; border-radius: 3px; background: rgba(128,128,128,0.2); user-select: all; cursor: text; }
                     #MatchmakerConfigPage .ws-move { font-weight: 600; margin-left: 0.6em; }
                     #MatchmakerConfigPage .ws-up { color: #5cb85c; }
                     #MatchmakerConfigPage .ws-down { color: #ef7a6e; }
@@ -403,14 +404,29 @@
                 // Keep in step with PreviewDiff.Window: how far down the server looks for a title's rank.
                 var diffWindow = 200;
 
+                // A title's id, ready to copy into a manual set: one click selects all of it.
+                function setId(id) {
+                    if (!id) return document.createTextNode('');
+                    var span = el('span', id);
+                    span.className = 'ws-set-id';
+                    span.title = 'The id to use in a manual set';
+                    return span;
+                }
+
                 function showPreview(result, changes) {
                     var out = page.querySelector('#wsPreviewOutput');
                     out.innerHTML = '';
                     var comparing = !!result.ComparedTo;
                     if (result.Title) {
-                        out.appendChild(el('p', comparing
-                            ? result.Title + (result.Year ? ' (' + result.Year + ')' : '') + ' vs ' + result.ComparedTo + (result.ComparedToYear ? ' (' + result.ComparedToYear + ')' : '') + ':'
-                            : 'Similar to ' + result.Title + (result.Year ? ' (' + result.Year + ')' : '') + ':', 'font-weight: bold;'));
+                        var title = el('p', undefined, 'font-weight: bold;');
+                        title.appendChild(document.createTextNode((comparing ? '' : 'Similar to ') + result.Title + (result.Year ? ' (' + result.Year + ')' : '')));
+                        title.appendChild(setId(result.SetId));
+                        if (comparing) {
+                            title.appendChild(document.createTextNode(' vs ' + result.ComparedTo + (result.ComparedToYear ? ' (' + result.ComparedToYear + ')' : '')));
+                            title.appendChild(setId(result.ComparedToSetId));
+                        }
+                        title.appendChild(document.createTextNode(':'));
+                        out.appendChild(title);
                     }
                     if (result.ComparedWithSaved) {
                         var note = el('div', undefined);
@@ -430,11 +446,15 @@
                     result.Results.forEach(function (r, i) {
                         var box = el('div');
                         box.className = 'ws-result' + (r.Sets && r.Sets.length ? ' ws-in-set' : '');
-                        var heading = el('div',
-                            (comparing ? 'Score' : (i + 1) + '. ' + r.Name + (r.Year ? ' (' + r.Year + ')' : '')) + ': '
+                        var heading = el('div');
+                        if (!comparing) {
+                            heading.appendChild(document.createTextNode((i + 1) + '. ' + r.Name + (r.Year ? ' (' + r.Year + ')' : '')));
+                            heading.appendChild(setId(r.SetId));
+                        }
+                        heading.appendChild(document.createTextNode((comparing ? 'Score' : '') + ': '
                             + r.Score.toFixed(1)
                             + (r.Watched ? '  · watched' : '')
-                            + (!comparing && result.WithoutPlugin && result.WithoutPlugin.length && !r.InJellyfinList ? '  · not in Jellyfin\'s own list' : ''));
+                            + (!comparing && result.WithoutPlugin && result.WithoutPlugin.length && !r.InJellyfinList ? '  · not in Jellyfin\'s own list' : '')));
                         if (result.ComparedWithSaved) {
                             var move = comparing
                                 ? { text: 'saved: ' + r.SavedScore.toFixed(1) + (r.Score === r.SavedScore ? '' : ', ' + points(r.Score - r.SavedScore)), className: r.Score > r.SavedScore ? 'ws-up' : r.Score < r.SavedScore ? 'ws-down' : 'ws-minor' }

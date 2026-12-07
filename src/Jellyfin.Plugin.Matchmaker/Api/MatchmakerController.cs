@@ -211,6 +211,7 @@ public partial class MatchmakerController : ControllerBase
         {
             Title = item.Name,
             Year = item.ProductionYear,
+            SetId = SetId(item),
             Type = kind.ToString(),
             Message = enabled ? null : $"Scoring is switched off for {kind} in these settings, so More Like This uses the next provider instead.",
             Results = scored.Select((s, i) =>
@@ -249,7 +250,7 @@ public partial class MatchmakerController : ControllerBase
         PluginConfiguration? saved,
         CancellationToken cancellationToken)
     {
-        var result = new PreviewResult { Title = item.Name, Year = item.ProductionYear, Type = kind.ToString() };
+        var result = new PreviewResult { Title = item.Name, Year = item.ProductionYear, SetId = SetId(item), Type = kind.ToString() };
         var other = await FindItemAsync(compareWith, cancellationToken).ConfigureAwait(false);
         if (other is null)
         {
@@ -259,6 +260,7 @@ public partial class MatchmakerController : ControllerBase
 
         result.ComparedTo = other.Name;
         result.ComparedToYear = other.ProductionYear;
+        result.ComparedToSetId = SetId(other);
         var otherKind = other is Series ? BaseItemKind.Series : BaseItemKind.Movie;
         if (otherKind != kind)
         {
@@ -311,6 +313,28 @@ public partial class MatchmakerController : ControllerBase
         return false;
     }
 
+    /// <summary>
+    /// The id to type into a manual set: the IMDb id, or else a TMDb id for a movie or a TVDb id
+    /// for a series. Null when the title has none of these.
+    /// </summary>
+    internal static string? SetId(BaseItem? item)
+    {
+        if (item is null)
+        {
+            return null;
+        }
+
+        if (item.TryGetProviderId(MediaBrowser.Model.Entities.MetadataProvider.Imdb, out var imdb) && !string.IsNullOrWhiteSpace(imdb))
+        {
+            return imdb.Trim();
+        }
+
+        var (provider, prefix) = item is Series
+            ? (MediaBrowser.Model.Entities.MetadataProvider.Tvdb, "tvdb:")
+            : (MediaBrowser.Model.Entities.MetadataProvider.Tmdb, "tmdb:");
+        return item.TryGetProviderId(provider, out var id) && !string.IsNullOrWhiteSpace(id) ? prefix + id.Trim() : null;
+    }
+
     private static PreviewItem ToPreviewItem(ScoredItem s, BaseItem source, BaseItem? candidate, PluginConfiguration config)
     {
         IReadOnlySet<string>? ignored = null;
@@ -318,6 +342,7 @@ public partial class MatchmakerController : ControllerBase
         {
             Name = s.Name,
             Year = candidate?.ProductionYear,
+            SetId = SetId(candidate),
             Score = Math.Round(s.Score, 1),
             Watched = s.Watched,
             Sets = s.Sets ?? [],
@@ -481,6 +506,9 @@ public class PreviewResult
     /// <summary>Gets or sets its year.</summary>
     public int? Year { get; set; }
 
+    /// <summary>Gets or sets the id that names it in a manual set, such as tt0133093.</summary>
+    public string? SetId { get; set; }
+
     /// <summary>Gets or sets its type (Movie or Series).</summary>
     public string? Type { get; set; }
 
@@ -489,6 +517,9 @@ public class PreviewResult
 
     /// <summary>Gets or sets the second title's year.</summary>
     public int? ComparedToYear { get; set; }
+
+    /// <summary>Gets or sets the id that names the second title in a manual set.</summary>
+    public string? ComparedToSetId { get; set; }
 
     /// <summary>Gets or sets a note to show instead of, or above, the results.</summary>
     public string? Message { get; set; }
@@ -552,6 +583,9 @@ public class PreviewItem
 
     /// <summary>Gets or sets the year.</summary>
     public int? Year { get; set; }
+
+    /// <summary>Gets or sets the id that names it in a manual set, such as tt0133093.</summary>
+    public string? SetId { get; set; }
 
     /// <summary>Gets or sets the score.</summary>
     public double Score { get; set; }
