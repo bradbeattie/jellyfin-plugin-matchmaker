@@ -880,6 +880,8 @@ public class PlotTests
         {
             Assert.Equal(1, defaults.For(tag));
         }
+
+        Assert.Equal(0.5, defaults.For("Period Drama"));
     }
 
     [Fact]
