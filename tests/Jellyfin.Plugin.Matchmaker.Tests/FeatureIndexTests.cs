@@ -111,7 +111,7 @@ public class FeatureIndexTests
     [InlineData(5, 0.3536)]
     [InlineData(10, 0.0625)]
     public void TagPointsHalveEveryHalfLife(int titles, double expected)
-        => Assert.Equal(expected, FeatureIndex.HalfLife(titles, 2), 4);
+        => Assert.Equal(expected, FeatureIndex.Exponential(titles, 2), 4);
 
     [Fact]
     public void RareTagsEarnFullPointsAndCommonTagsNone()
@@ -123,7 +123,7 @@ public class FeatureIndexTests
         source.With(Dimension.Language, "en");
         var weights = Weights((Dimension.Tag, 20), (Dimension.Language, 3));
         weights.RarityStrength = 0.9;
-        weights.Curves[Dimension.Tag] = (RarityCurve.HalfLife, 2);
+        weights.Curves[Dimension.Tag] = (RarityCurve.Exponential, 2);
 
         var results = Score(source, filler.Append(rare).Append(common), weights, new ScoreRequest { Explain = true, Limit = 50 });
 
@@ -131,7 +131,7 @@ public class FeatureIndexTests
         // "heist" is in 32 titles: too common to count, so the language can't add to it either.
         Assert.DoesNotContain(results, r => r.Name == "Common match");
 
-        weights.Curves[Dimension.Tag] = (RarityCurve.Shared, 0);
+        weights.Curves[Dimension.Tag] = (RarityCurve.Log, 0.9);
         Assert.Contains(Score(source, filler.Append(rare).Append(common), weights), r => r.Name == "Common match");
     }
 
@@ -143,28 +143,55 @@ public class FeatureIndexTests
         var weights = Weights((Dimension.Genre, 10), (Dimension.Studio, 10));
         weights.RarityStrength = 0.9;
         weights.Curves[Dimension.Genre] = (RarityCurve.None, 0);
-        weights.Curves[Dimension.Studio] = (RarityCurve.HalfLife, 7);
+        weights.Curves[Dimension.Studio] = (RarityCurve.Exponential, 7);
 
         var score = Score(source, library, weights)[0].Score;
 
         // Drama keeps all 10 points; "Big" is in 21 titles, 19 past two, so 10 * 0.5^(19/7).
         Assert.Equal(10 + (10 * Math.Pow(0.5, 19 / 7.0)), score, 6);
 
-        weights.RarityStrength = 0; // "Discount common values" off: no curve applies
-        Assert.Equal(20, Score(source, library, weights)[0].Score, 6);
+        weights.Curves[Dimension.Studio] = (RarityCurve.PowerLaw, 1);
+        Assert.Equal(10 + (10 * 2.0 / 21), Score(source, library, weights)[0].Score, 6);
+
+        // "Discount common values" off: no curve applies.
+        var off = SimilarityWeights.FromConfiguration(new PluginConfiguration { UseRarity = false });
+        Assert.All(off.Curves.Values, c => Assert.Equal((RarityCurve.None, 0.0), c));
     }
 
     [Theory]
-    [InlineData("halflife", 5, RarityCurve.HalfLife, 5)]
+    [InlineData("Exponential", 5, RarityCurve.Exponential, 5)]
+    [InlineData("halflife", 5, RarityCurve.Exponential, 5)] // the name from earlier builds
+    [InlineData("PowerLaw", 5, RarityCurve.PowerLaw, 1.5)]
     [InlineData("None", 5, RarityCurve.None, 0)]
-    [InlineData("HalfLife", 0, RarityCurve.Shared, 0)]
-    [InlineData("bogus", 5, RarityCurve.Shared, 0)]
-    [InlineData("7", 5, RarityCurve.Shared, 0)]
+    [InlineData("Exponential", 0, RarityCurve.Log, 0.4)]
+    [InlineData("Shared", 5, RarityCurve.Log, 0.4)]
+    [InlineData("bogus", 5, RarityCurve.Log, 0.4)]
+    [InlineData("7", 5, RarityCurve.Log, 0.4)]
     public void CurveSettingsAreReadSafely(string name, double halfLife, RarityCurve curve, double expected)
     {
-        var w = SimilarityWeights.FromConfiguration(new PluginConfiguration { StudioRarity = name, StudioHalfLife = halfLife });
+        var w = SimilarityWeights.FromConfiguration(new PluginConfiguration
+        {
+            StudioRarity = name, StudioHalfLife = halfLife, StudioPowerLawExponent = 1.5, StudioLogStrengthPercent = 40
+        });
         Assert.Equal((curve, expected), w.Curves[Dimension.Studio]);
     }
+
+    [Fact]
+    public void AnUnsetLogStrengthUsesTheOldSingleStrength()
+    {
+        var w = SimilarityWeights.FromConfiguration(new PluginConfiguration { RarityStrengthPercent = 40, GenreLogStrengthPercent = null, StudioLogStrengthPercent = 70 });
+        Assert.Equal((RarityCurve.Log, 0.4), w.Curves[Dimension.Genre]);
+        Assert.Equal((RarityCurve.Log, 0.7), w.Curves[Dimension.Studio]);
+        Assert.Equal(0.4, w.RarityStrength, 6); // genre mismatches follow the genre strength
+    }
+
+    [Theory]
+    [InlineData(2, 1.0)]
+    [InlineData(3, 0.6667)]
+    [InlineData(5, 0.4)]
+    [InlineData(100, 0.02)]
+    public void PowerLawKeepsHalfThePointsPerDoubling(int titles, double expected)
+        => Assert.Equal(expected, FeatureIndex.PowerLaw(titles, 1), 4);
 
     [Fact]
     public void SharedPeopleAlwaysEarnTheirFullWeight()
@@ -1239,9 +1266,9 @@ public class FeatureIndexTests
         Assert.Equal(1, w.For(Dimension.Director));
         Assert.Equal(1, w.For(Dimension.Actor));
         Assert.Equal(20, w.For(Dimension.Tag));
-        Assert.Equal((RarityCurve.HalfLife, 2.0), w.Curves[Dimension.Tag]);
-        Assert.Equal((RarityCurve.HalfLife, 10.0), w.Curves[Dimension.MyCollection]);
-        Assert.Equal((RarityCurve.Shared, 0.0), w.Curves[Dimension.Genre]);
+        Assert.Equal((RarityCurve.Exponential, 2.0), w.Curves[Dimension.Tag]);
+        Assert.Equal((RarityCurve.Exponential, 10.0), w.Curves[Dimension.MyCollection]);
+        Assert.Equal((RarityCurve.Log, 0.9), w.Curves[Dimension.Genre]);
         Assert.Equal(5, w.ActorHalfPointBilling);
         Assert.Equal(10, w.SharedPeople);
         Assert.Equal(10, w.Characters);
