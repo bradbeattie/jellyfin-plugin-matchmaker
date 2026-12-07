@@ -127,9 +127,9 @@
                         </div>
 
                         <div style="margin: -0.5em 0 1.5em;">
-                            <label for="wsIgnoredTags" style="display: block; margin-bottom: 0.3em;">Tags to ignore</label>
+                            <label for="wsIgnoredTags" style="display: block; margin-bottom: 0.3em;">Tag importance</label>
                             <textarea id="wsIgnoredTags" rows="4" style="width: 100%; box-sizing: border-box; padding: 0.45em 0.6em; font-size: 0.95em; font-family: inherit;"></textarea>
-                            <div class="ws-hint">Separate tags with commas or new lines. Put a tag that has a comma in it in double quotes, like "based on song, poem or rhyme". Matchmaker ignores these tags entirely. The default list holds TMDb keywords that describe how a film was made rather than what it's about.</div>
+                            <div class="ws-hint">Separate tags with commas or new lines. A tag on its own is ignored entirely. Add "=" and a number to change how much a tag counts instead: "kidnapping = 0.3" counts it at 30% of its usual weight, and "heist = 2" counts it double. Unlisted tags count 1, and the most is 10. Put a tag that has a comma or an "=" in it in double quotes, like "based on song, poem or rhyme". The default list ignores TMDb keywords that describe how a film was made rather than what it's about.</div>
                         </div>
 
                         <h3>Plot and tags by meaning</h3>
@@ -628,7 +628,7 @@
                 var syncLabels = {
                     UsePlot: 'Similar plot', UseSimilarTags: 'Similar tags', PlotUseMeilisearchPlugin: "Use the Meilisearch plugin's connection",
                     PlotMeilisearchUrl: 'Meilisearch address', PlotMeilisearchApiKey: 'API key', PlotIndexName: 'Plot index', TagsIndexName: 'Tags index',
-                    PlotModel: 'Plot model', TagsModel: 'Tags model', IgnoredTags: 'Tags to ignore'
+                    PlotModel: 'Plot model', TagsModel: 'Tags model', IgnoredTags: 'Tag importance'
                 };
 
                 function unsavedSyncChanges() {

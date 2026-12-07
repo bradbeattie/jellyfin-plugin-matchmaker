@@ -965,6 +965,36 @@ public class FeatureIndexTests
     }
 
     [Fact]
+    public void TagImportanceScalesATagsWeight()
+    {
+        // "spotty" and "heist" are equally rare, so they normally earn the same. Every title has
+        // other tags too, which some filler titles share, so they count.
+        string[] Own(string who) => [.. Enumerable.Range(0, 6).Select(i => who + " " + i)];
+        var source = Film("Source").With(Dimension.Tag, ["spotty", "heist", .. Own("source")]);
+        var spotty = Film("Shares spotty").With(Dimension.Tag, ["spotty", .. Own("a")]);
+        var heist = Film("Shares heist").With(Dimension.Tag, ["heist", .. Own("b")]);
+        var filler = new[] { "source", "a", "b" }.Select(who => Film("Filler " + who).With(Dimension.Tag, Own(who)));
+        double ScoreOf(string importance, string name) => Score(
+                source,
+                filler.Append(spotty).Append(heist),
+                SimilarityWeights.FromConfiguration(new PluginConfiguration { IgnoredTags = importance }))
+            .SingleOrDefault(r => r.Name == name)?.Score ?? 0;
+
+        var usual = ScoreOf(string.Empty, "Shares spotty");
+        Assert.Equal(usual, ScoreOf(string.Empty, "Shares heist"), 6);
+
+        // At 0.3, a shared tag earns about 30% of its usual points.
+        Assert.InRange(ScoreOf("Spotty = 0.3", "Shares spotty") / usual, 0.25, 0.35);
+        Assert.InRange(ScoreOf("spotty = 0.3", "Shares heist") / usual, 1, 1.05); // a little more, now spotty weighs less
+        Assert.Equal(0, ScoreOf("spotty", "Shares spotty"));
+
+        // Two titles whose tags match exactly still earn full points.
+        var exact = Film("Exact").With(Dimension.Tag, ["spotty", "heist", .. Own("source")]);
+        var both = Score(source, filler.Append(exact), SimilarityWeights.FromConfiguration(new PluginConfiguration { IgnoredTags = "spotty = 0.3" }));
+        Assert.Equal(20, both.Single(r => r.Name == "Exact").Score, 6);
+    }
+
+    [Fact]
     public void MatchingIgnoresCaseAndSpacing()
     {
         var source = Film("Source").With(Dimension.Director, "Dana Reyes");

@@ -688,7 +688,7 @@ public sealed class FeatureIndex
     private void ScoreSet(Dimension dimension, double weight, ItemFeatures source, SimilarityWeights weights, HashSet<int> self, Accumulator acc, bool explain)
     {
         var postings = _postings[(int)dimension];
-        var ignore = dimension == Dimension.Tag ? weights.IgnoredTags : null;
+        var importance = dimension == Dimension.Tag ? weights.TagImportance : null;
         var supporting = IsSupporting(dimension);
         double sourceNorm = 0;
         var shared = new Dictionary<int, double>();
@@ -701,13 +701,15 @@ public sealed class FeatureIndex
         Dictionary<int, double>? onlyTheTwo = null;
         foreach (var (_, key, display) in Normalize(source.Get(dimension)))
         {
-            if (ignore?.Contains(key) == true)
+            // The "Tag importance" list scales a tag's weight; 0 ignores it.
+            var scale = importance?.GetValueOrDefault(key, 1) ?? 1;
+            if (scale == 0)
             {
-                continue; // on the "Tags to ignore" list
+                continue;
             }
 
             var list = postings.GetValueOrDefault(key);
-            var w = Weight((list?.Count ?? 0) + (indexed ? 0 : 1));
+            var w = scale * Weight((list?.Count ?? 0) + (indexed ? 0 : 1));
             sourceNorm += w * w;
             if (!indexed && list is { Count: 1 })
             {
@@ -743,14 +745,15 @@ public sealed class FeatureIndex
             return;
         }
 
-        // Ignored tags count on neither side: take them back out of the candidates' lengths.
-        Dictionary<int, double>? ignored = null;
-        if (ignore is { Count: > 0 })
+        // The candidates' precomputed lengths count every tag at importance 1: rescale the
+        // listed ones, which takes ignored tags out altogether.
+        Dictionary<int, double>? rescaled = null;
+        if (importance is { Count: > 0 })
         {
-            ignored = [];
-            foreach (var key in ignore)
+            rescaled = [];
+            foreach (var (key, scale) in importance)
             {
-                if (!postings.TryGetValue(key, out var list))
+                if (scale == 1 || !postings.TryGetValue(key, out var list))
                 {
                     continue;
                 }
@@ -760,7 +763,7 @@ public sealed class FeatureIndex
                 {
                     if (shared.ContainsKey(posting.Item))
                     {
-                        ignored[posting.Item] = ignored.GetValueOrDefault(posting.Item) + (w * w);
+                        rescaled[posting.Item] = rescaled.GetValueOrDefault(posting.Item) + (((scale * scale) - 1) * w * w);
                     }
                 }
             }
@@ -769,7 +772,7 @@ public sealed class FeatureIndex
         var norms = _norms[(int)dimension]!;
         foreach (var (item, overlap) in shared)
         {
-            var candidateNorm = norms[item] - (ignored?.GetValueOrDefault(item) ?? 0) + (onlyTheTwo?.GetValueOrDefault(item) ?? 0);
+            var candidateNorm = norms[item] + (rescaled?.GetValueOrDefault(item) ?? 0) + (onlyTheTwo?.GetValueOrDefault(item) ?? 0);
             if (candidateNorm <= 0)
             {
                 continue;
