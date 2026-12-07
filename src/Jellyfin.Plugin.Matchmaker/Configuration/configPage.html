@@ -102,8 +102,7 @@
                             <label class="ws-check"><input type="checkbox" id="wsUseProducers"> Producer</label><input type="number" step="any" min="0" id="wsProducerWeight"><span class="ws-hint">TMDb lists several per film.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseComposers"> Composer</label><input type="number" step="any" min="0" id="wsComposerWeight"><span class="ws-hint">These come only from NFO files.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseOtherCrew"> Other crew</label><input type="number" step="any" min="0" id="wsOtherCrewWeight"><span class="ws-hint">This covers editors, narrators and other roles. These come only from NFO files.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseActors"> Actor</label><input type="number" step="any" min="0" id="wsActorWeight"><span class="ws-hint">Full points when both are top-billed.</span>
-                            <label class="ws-check"><input type="checkbox" id="wsUseBillingCurve"> Weight actors by billing</label><input type="number" step="1" min="0" id="wsActorHalfPointBilling"><span class="ws-hint">This is the billing position that earns half points. At 5, the 2nd-billed actor earns 80% and the 15th earns about a fifth.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseActors"> Actor</label><input type="number" step="any" min="0" id="wsActorWeight"><span class="ws-hint">Full points when both are top-billed. The 2nd-billed actor earns 80%, the 5th half and the 15th about a fifth.</span>
                         </div>
 
                         <h3>Carried over</h3>
@@ -219,7 +218,7 @@
                     EnableMovies: true, EnableSeries: true, EnableSuggestions: true,
                     UseDirectors: true, DirectorWeight: 1, UseWriters: true, WriterWeight: 1, UseCreators: true, CreatorWeight: 1,
                     UseProducers: true, ProducerWeight: 1, UseComposers: true, ComposerWeight: 1, UseOtherCrew: true, OtherCrewWeight: 1,
-                    UseActors: true, ActorWeight: 1, UseBillingCurve: true, ActorHalfPointBilling: 5,
+                    UseActors: true, ActorWeight: 1,
                     UseSharedPeople: true, SharedPeopleWeight: 10, UseCharacters: true, CharacterWeight: 10,
                     UseGenres: true, GenreWeight: 4, UseTags: true, TagWeight: 20, UseStudios: true, StudioWeight: 3,
                     UseCollection: true, CollectionWeight: 20, UseCollectionLimit: true, CollectionLimit: 1, UseOtherCollectionLimit: true, OtherCollectionLimit: 1, UseMyCollections: true, MyCollectionWeight: 5,
@@ -234,13 +233,13 @@
                     UseSimilarTags: true, SimilarTagsWeight: 40,
                     IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, "based on song, poem or rhyme", sequel, prequel, remake, reboot, spin off, 3d, imax'
                 };
-                var integerKeys = ['ActorHalfPointBilling', 'CollectionLimit', 'OtherCollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
+                var integerKeys = ['CollectionLimit', 'OtherCollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
 
                 // Which inputs each checkbox switches on and off.
                 var toggles = {
                     UseDirectors: ['DirectorWeight'], UseWriters: ['WriterWeight'], UseCreators: ['CreatorWeight'],
                     UseProducers: ['ProducerWeight'], UseComposers: ['ComposerWeight'], UseOtherCrew: ['OtherCrewWeight'],
-                    UseActors: ['ActorWeight'], UseBillingCurve: ['ActorHalfPointBilling'],
+                    UseActors: ['ActorWeight'],
                     UseSharedPeople: ['SharedPeopleWeight'], UseCharacters: ['CharacterWeight'],
                     UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseCollectionLimit: ['CollectionLimit'], UseOtherCollectionLimit: ['OtherCollectionLimit'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
