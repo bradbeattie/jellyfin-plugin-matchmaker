@@ -66,6 +66,12 @@ public sealed class SimilarityWeights
     /// </summary>
     public double Characters { get; set; }
 
+    /// <summary>
+    /// Gets or sets the points when two titles have the same name, scaling with the square of how
+    /// alike the names are (see <see cref="TitleIndex"/>).
+    /// </summary>
+    public double Title { get; set; }
+
     /// <summary>Gets or sets tags that count for nothing (lower case).</summary>
     public IReadOnlySet<string> IgnoredTags { get; set; } = new HashSet<string>();
 
@@ -136,6 +142,7 @@ public sealed class SimilarityWeights
             RatingFloor = Math.Max(0, c.RatingFloor),
             SharedPeople = c.UseSharedPeople ? NonNegative(c.SharedPeopleWeight) : 0,
             Characters = c.UseCharacters ? NonNegative(c.CharacterWeight) : 0,
+            Title = c.UseTitle ? NonNegative(c.TitleWeight) : 0,
             Plot = c.UsePlot ? NonNegative(c.PlotWeight) : 0,
             SimilarTags = c.UseSimilarTags ? NonNegative(c.SimilarTagsWeight) : 0,
             RarityStrength = c.UseRarity ? Math.Clamp(c.RarityStrengthPercent, 0, 100) / 100.0 : 0,

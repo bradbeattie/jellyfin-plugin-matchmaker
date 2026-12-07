@@ -162,7 +162,7 @@ public class SwitchTests
         {
             UseDirectors = false, UseWriters = false, UseCreators = false, UseProducers = false, UseComposers = false,
             UseActors = false, UseOtherCrew = false, UseGenres = false, UseTags = false, UseStudios = false,
-            UseCollection = false, UseMyCollections = false, UseLanguage = false, UseCountry = false, UseYear = false, UseRating = false, UseSharedPeople = false, UseCharacters = false,
+            UseCollection = false, UseMyCollections = false, UseLanguage = false, UseCountry = false, UseYear = false, UseRating = false, UseSharedPeople = false, UseCharacters = false, UseTitle = false,
             UseRarity = false, UseGenreMismatch = false, UseWatchedPenalty = false, UseBillingCurve = false, MergeDuplicates = false
         });
 
@@ -171,6 +171,7 @@ public class SwitchTests
         Assert.Equal(0, w.Rating);
         Assert.Equal(0, w.SharedPeople);
         Assert.Equal(0, w.Characters);
+        Assert.Equal(0, w.Title);
         Assert.Equal(0, w.RarityStrength);
         Assert.Equal(0, w.GenreMismatch);
         Assert.Equal(0, w.WatchedPenalty);
@@ -184,7 +185,7 @@ public class SwitchTests
         var w = SimilarityWeights.FromConfiguration(new PluginConfiguration());
 
         Assert.All(Enum.GetValues<Dimension>(), d => Assert.True(w.For(d) > 0));
-        Assert.True(w.Year > 0 && w.Rating > 0 && w.SharedPeople > 0 && w.Characters > 0);
+        Assert.True(w.Year > 0 && w.Rating > 0 && w.SharedPeople > 0 && w.Characters > 0 && w.Title > 0);
         Assert.True(w.RarityStrength > 0 && w.WatchedPenalty > 0 && w.ActorHalfPointBilling > 0 && w.GenreMismatch > 0);
         Assert.True(w.MergeDuplicates);
     }

@@ -116,6 +116,15 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public double CharacterWeight { get; set; } = 10;
 
+    /// <summary>Gets or sets a value indicating whether to compare titles' names.</summary>
+    public bool UseTitle { get; set; } = true;
+
+    /// <summary>
+    /// Gets or sets the points when two titles have the same name. Words are weighted by rarity,
+    /// and the points scale with the square of how alike the names are.
+    /// </summary>
+    public double TitleWeight { get; set; } = 10;
+
     /// <summary>
     /// Gets or sets a value indicating whether to compare descriptions through Meilisearch.
     /// Without a Meilisearch connection it simply does nothing.

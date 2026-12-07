@@ -109,6 +109,7 @@
                         <div class="ws-grid">
                             <label class="ws-check"><input type="checkbox" id="wsUseSharedPeople"> People carried over</label><input type="number" step="any" min="0" id="wsSharedPeopleWeight"><span class="ws-hint">This bonus grows with how much of one title's team also worked on the other. A whole shared team earns full points, and half a team earns a quarter. At least 3 people must be shared.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseCharacters"> Characters</label><input type="number" step="any" min="0" id="wsCharacterWeight"><span class="ws-hint">This scores shared character names, even when the casts differ. Rare names and lead characters count most, and a name like "Bartender" barely counts. Unticking this saves memory.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseTitle"> Similar title</label><input type="number" step="any" min="0" id="wsTitleWeight"><span class="ws-hint">This scores titles with nearly the same name, such as remakes and sequels. Rare words count most, so "Dune" matches "Dune: Part Two" but "The Matrix" doesn't match "The Mummy". A name that is only half alike earns a quarter of the points.</span>
                         </div>
 
                         <h3>Metadata (points per shared value)</h3>
@@ -219,7 +220,7 @@
                     UseDirectors: true, DirectorWeight: 1, UseWriters: true, WriterWeight: 1, UseCreators: true, CreatorWeight: 1,
                     UseProducers: true, ProducerWeight: 1, UseComposers: true, ComposerWeight: 1, UseOtherCrew: true, OtherCrewWeight: 1,
                     UseActors: true, ActorWeight: 1, UseBillingCurve: true, ActorHalfPointBilling: 5,
-                    UseSharedPeople: true, SharedPeopleWeight: 10, UseCharacters: true, CharacterWeight: 10,
+                    UseSharedPeople: true, SharedPeopleWeight: 10, UseCharacters: true, CharacterWeight: 10, UseTitle: true, TitleWeight: 10,
                     UseGenres: true, GenreWeight: 2, UseTags: true, TagWeight: 4, UseStudios: true, StudioWeight: 1,
                     UseCollection: true, CollectionWeight: 20, UseCollectionLimit: true, CollectionLimit: 1, UseOtherCollectionLimit: true, OtherCollectionLimit: 1, UseMyCollections: true, MyCollectionWeight: 2,
                     UseLanguage: true, LanguageWeight: 3, UseCountry: true, CountryWeight: 3,
@@ -239,7 +240,7 @@
                     UseDirectors: ['DirectorWeight'], UseWriters: ['WriterWeight'], UseCreators: ['CreatorWeight'],
                     UseProducers: ['ProducerWeight'], UseComposers: ['ComposerWeight'], UseOtherCrew: ['OtherCrewWeight'],
                     UseActors: ['ActorWeight'], UseBillingCurve: ['ActorHalfPointBilling'],
-                    UseSharedPeople: ['SharedPeopleWeight'], UseCharacters: ['CharacterWeight'],
+                    UseSharedPeople: ['SharedPeopleWeight'], UseCharacters: ['CharacterWeight'], UseTitle: ['TitleWeight'],
                     UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseCollectionLimit: ['CollectionLimit'], UseOtherCollectionLimit: ['OtherCollectionLimit'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
                     UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange', 'RatingFloor'],

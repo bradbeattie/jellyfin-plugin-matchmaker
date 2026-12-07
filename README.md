@@ -74,6 +74,7 @@ Matchmaker also adds these bonuses:
 
 - **People carried over** (up to 10 points): This grows with how much of one title's team also worked on the other. It needs at least 3 shared people. A sequel with the same director, writers and leads scores well here.
 - **Characters** (up to 10 points): This compares character names using BM25. Rare names and lead characters count most, and a name like "Bartender" barely counts. Two films about the same detective can match even if their casts differ.
+- **Similar title** (up to 10 points): This compares the words of the two titles' names. Rare words count most, so "Dune" matches "Dune: Part Two" but "The Matrix" doesn't match "The Mummy". Roman numerals and number words count as digits, so "Rocky II" matches "Rocky 2", and a plural "s" is ignored. The points grow with the square of how alike the names are, and names less than half alike earn nothing. Two unrelated films with the same name earn these points too, so the default is modest.
 - **Similar plot** and **similar tags** (up to 40 points each): These compare descriptions and tags by meaning. They need Meilisearch, which is described below.
 - **Year** (up to 1 point) and **parental rating** (up to 2 points): These only count if the titles already share something else. The points fall to zero at a gap of 30 years, or 3 years of rating age. Ratings are compared as the ages that Jellyfin assigns them, such as 13 for PG-13. Any rating below age 6 counts as 6, so a G film (age 0) and a 7+ film are only 1 year apart.
 

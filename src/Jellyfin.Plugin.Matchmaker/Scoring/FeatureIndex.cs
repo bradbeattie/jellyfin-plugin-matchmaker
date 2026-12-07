@@ -29,6 +29,7 @@ public sealed class FeatureIndex
     private readonly int[] _title;
     private readonly List<int>[] _titleCopies;
     private readonly CharacterIndex _characters;
+    private readonly TitleIndex _titles;
 
     private FeatureIndex(
         ItemFeatures[] items,
@@ -40,7 +41,8 @@ public sealed class FeatureIndex
         Dictionary<string, List<int>> byExternalId,
         int[] title,
         List<int>[] titleCopies,
-        CharacterIndex characters)
+        CharacterIndex characters,
+        TitleIndex titles)
     {
         _items = items;
         _byId = byId;
@@ -52,6 +54,7 @@ public sealed class FeatureIndex
         _title = title;
         _titleCopies = titleCopies;
         _characters = characters;
+        _titles = titles;
     }
 
     /// <summary>Gets the ids of every item with an external id, such as "imdb:tt0133093".</summary>
@@ -184,8 +187,9 @@ public sealed class FeatureIndex
         }
 
         var characters = CharacterIndex.Build(chosen.Select(c => c.Characters).ToList());
+        var names = TitleIndex.Build(chosen.Select(c => c.Name).ToList());
 
-        return new FeatureIndex([.. chosen], byId, byKey, postings, people, credits, byExternalId, title, titleCopies, characters);
+        return new FeatureIndex([.. chosen], byId, byKey, postings, people, credits, byExternalId, title, titleCopies, characters, names);
     }
 
     /// <summary>
@@ -318,6 +322,15 @@ public sealed class FeatureIndex
             acc.Touch(document);
         }
 
+        // Titles with nearly the same name: remakes, sequels and other versions.
+        var titleShares = weights.Title > 0
+            ? _titles.Score(source.Name, self)
+            : [];
+        foreach (var document in titleShares.Keys)
+        {
+            acc.Touch(document);
+        }
+
         // Plot and tag neighbours from Meilisearch.
         var plotShares = Neighbours(weights.Plot, request.Plot, self, acc);
         var tagShares = Neighbours(weights.SimilarTags, request.SimilarTags, self, acc);
@@ -406,6 +419,17 @@ public sealed class FeatureIndex
                         points,
                         ReasonKind.Characters));
                 }
+            }
+
+            if (titleShares.TryGetValue(i, out var titleShare))
+            {
+                // Squared, so a near-identical name earns far more than one that only half matches.
+                var points = weights.Title * titleShare * titleShare;
+                score += points;
+                reasons?.Add(new ScoreReason(
+                    string.Create(CultureInfo.InvariantCulture, $"Similar title: {string.Join(", ", _titles.Shared(source.Name, i))} ({titleShare * 100:F0}% alike by rare words)"),
+                    points,
+                    ReasonKind.Title));
             }
 
             if (plotShares.TryGetValue(i, out var plotShare))
@@ -1089,6 +1113,9 @@ public enum ReasonKind
 
     /// <summary>Shared characters.</summary>
     Characters,
+
+    /// <summary>A similar title.</summary>
+    Title,
 
     /// <summary>Meilisearch plot similarity.</summary>
     Plot,
