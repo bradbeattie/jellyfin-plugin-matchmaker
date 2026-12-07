@@ -150,6 +150,7 @@
                         <h3>Adjustments</h3>
                         <div class="ws-grid">
                             <label class="ws-check"><input type="checkbox" id="wsUseRarity"> Discount common values (%)</label><input type="number" step="1" min="0" max="100" id="wsRarityStrengthPercent"><span class="ws-hint">A genre, tag, studio or collection that many titles share is worth less. Shared people are never discounted.</span>
+                            <label for="wsTagHalfLife" style="padding-left: 1.8em;">Tag half-life (titles)</label><input type="number" step="any" min="0" id="wsTagHalfLife"><span class="ws-hint">A tag that only two titles have earns full points. Its points halve for every this many more titles that have it, and a tag worth under 1% doesn't count. Set 0 to discount tags like genres instead.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseGenreMismatch"> Different genres penalty (%)</label><input type="number" step="1" min="0" max="100" id="wsGenreMismatchPercent"><span class="ws-hint">This is the share of its score that a title loses when none of its genres match. A partial match loses less.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseWatchedPenalty"> Watched penalty for More Like This (%)</label><input type="number" step="1" min="0" max="100" id="wsWatchedPenaltyPercent"><span class="ws-hint">This is the share of its score that a watched title loses.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseSuggestionsWatchedPenalty"> Watched penalty for Suggestions (%)</label><input type="number" step="1" min="0" max="100" id="wsSuggestionsWatchedPenaltyPercent"><span class="ws-hint">This does the same for Suggestions rows. Its default is high, which moves watched titles to the end of each row.</span>
@@ -220,11 +221,11 @@
                     UseProducers: true, ProducerWeight: 1, UseComposers: true, ComposerWeight: 1, UseOtherCrew: true, OtherCrewWeight: 1,
                     UseActors: true, ActorWeight: 1, UseBillingCurve: true, ActorHalfPointBilling: 5,
                     UseSharedPeople: true, SharedPeopleWeight: 10, UseCharacters: true, CharacterWeight: 10,
-                    UseGenres: true, GenreWeight: 2, UseTags: true, TagWeight: 4, UseStudios: true, StudioWeight: 1,
+                    UseGenres: true, GenreWeight: 2, UseTags: true, TagWeight: 20, UseStudios: true, StudioWeight: 1,
                     UseCollection: true, CollectionWeight: 20, UseCollectionLimit: true, CollectionLimit: 1, UseOtherCollectionLimit: true, OtherCollectionLimit: 1, UseMyCollections: true, MyCollectionWeight: 2,
                     UseLanguage: true, LanguageWeight: 3, UseCountry: true, CountryWeight: 3,
                     UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3, RatingFloor: 6,
-                    UseRarity: true, RarityStrengthPercent: 90, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
+                    UseRarity: true, RarityStrengthPercent: 90, TagHalfLife: 2, UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
                     MergeDuplicates: true, MinimumScore: 0,
                     UseSets: true, SetBonus: 100, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
                     UsePlot: true, PlotWeight: 40, PlotUseMeilisearchPlugin: true,
@@ -243,7 +244,7 @@
                     UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseCollectionLimit: ['CollectionLimit'], UseOtherCollectionLimit: ['OtherCollectionLimit'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
                     UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange', 'RatingFloor'],
-                    UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
+                    UseRarity: ['RarityStrengthPercent', 'TagHalfLife'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
                 };
 
                 function setEnabled(input, on) {

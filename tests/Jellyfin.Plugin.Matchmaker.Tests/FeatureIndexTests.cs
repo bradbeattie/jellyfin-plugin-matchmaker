@@ -105,6 +105,36 @@ public class FeatureIndexTests
         Assert.Equal(10, without.Single(r => r.Name == "Heist match").Score, 6);
     }
 
+    [Theory]
+    [InlineData(2, 1.0)]
+    [InlineData(3, 0.7071)]
+    [InlineData(5, 0.3536)]
+    [InlineData(10, 0.0625)]
+    public void TagPointsHalveEveryHalfLife(int titles, double expected)
+        => Assert.Equal(expected, FeatureIndex.HalfLife(titles, 2), 4);
+
+    [Fact]
+    public void RareTagsEarnFullPointsAndCommonTagsNone()
+    {
+        var source = Film("Source").With(Dimension.Tag, "heist", "rare");
+        var filler = Enumerable.Range(0, 30).Select(i => Film("Filler " + i).With(Dimension.Tag, "heist"));
+        var rare = Film("Rare match").With(Dimension.Tag, "rare");
+        var common = Film("Common match").With(Dimension.Tag, "heist").With(Dimension.Language, "en");
+        source.With(Dimension.Language, "en");
+        var weights = Weights((Dimension.Tag, 20), (Dimension.Language, 3));
+        weights.RarityStrength = 0.9;
+        weights.TagHalfLife = 2;
+
+        var results = Score(source, filler.Append(rare).Append(common), weights, new ScoreRequest { Explain = true, Limit = 50 });
+
+        Assert.Equal(20, results.Single(r => r.Name == "Rare match").Score, 6);
+        // "heist" is in 32 titles: too common to count, so the language can't add to it either.
+        Assert.DoesNotContain(results, r => r.Name == "Common match");
+
+        weights.TagHalfLife = 0; // back to the shared discount
+        Assert.Contains(Score(source, filler.Append(rare).Append(common), weights), r => r.Name == "Common match");
+    }
+
     [Fact]
     public void SharedPeopleAlwaysEarnTheirFullWeight()
     {
@@ -1177,7 +1207,8 @@ public class FeatureIndexTests
 
         Assert.Equal(1, w.For(Dimension.Director));
         Assert.Equal(1, w.For(Dimension.Actor));
-        Assert.Equal(4, w.For(Dimension.Tag));
+        Assert.Equal(20, w.For(Dimension.Tag));
+        Assert.Equal(2, w.TagHalfLife);
         Assert.Equal(5, w.ActorHalfPointBilling);
         Assert.Equal(10, w.SharedPeople);
         Assert.Equal(10, w.Characters);
