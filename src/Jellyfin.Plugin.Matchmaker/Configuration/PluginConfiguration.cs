@@ -183,8 +183,8 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether to use shared tags.</summary>
     public bool UseTags { get; set; } = true;
 
-    /// <summary>Gets or sets the points per shared tag.</summary>
-    public double TagWeight { get; set; } = 4;
+    /// <summary>Gets or sets the points per shared tag: what a tag only two titles have earns.</summary>
+    public double TagWeight { get; set; } = 20;
 
     /// <summary>Gets or sets a value indicating whether to use shared studios and networks.</summary>
     public bool UseStudios { get; set; } = true;
@@ -280,6 +280,12 @@ public class PluginConfiguration : BasePluginConfiguration
 
     /// <summary>Gets or sets how strongly common genres, tags, studios and collections are discounted (0–100); people are exempt.</summary>
     public int RarityStrengthPercent { get; set; } = 90;
+
+    /// <summary>
+    /// Gets or sets the tag half-life: a shared tag's points halve for every this many more titles
+    /// that have it. 0 discounts tags like genres and studios instead.
+    /// </summary>
+    public double TagHalfLife { get; set; } = 2;
 
     /// <summary>Gets or sets a value indicating whether genres only one title has lower the score.</summary>
     public bool UseGenreMismatch { get; set; } = true;

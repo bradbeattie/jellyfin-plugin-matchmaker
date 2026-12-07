@@ -61,7 +61,7 @@ For each pair of titles of the same type, Matchmaker adds these points:
 | A composer or other crew member | 1 | These credits come only from NFO files. |
 | An actor | 1 | Lower billing earns less. The 2nd-billed actor earns 80%, the 5th earns half and the 15th earns about a fifth. |
 | A genre | 2 | |
-| A tag | 4 | Tags on the "Tags to ignore" list don't count. |
+| A tag | 20 | This is what a tag that only two titles have earns. See below for more common tags. Tags on the "Tags to ignore" list don't count. |
 | A studio or network | 1 | |
 | A TMDb collection | 20 | |
 | A collection that you made | 2 | Collections that Jellyfin made from TMDb don't count here. |
@@ -69,6 +69,8 @@ For each pair of titles of the same type, Matchmaker adds these points:
 | A production country | 3 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
 
 A genre, tag, studio, collection, language or country that many titles share is worth less. At the default strength, a value that every title has keeps 10% of its points. Shared people are never discounted.
+
+Tags have thousands of values, so they get a steeper curve of their own. A tag's points halve for every 2 more titles that have it (the "tag half-life"). At the default 20 points, a tag earns 20 in 2 titles, 14 in 3, 7 in 5 and about 1 in 10. A tag in about 16 or more titles doesn't count at all.
 
 Matchmaker also adds these bonuses:
 

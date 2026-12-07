@@ -345,8 +345,18 @@ public sealed class FeatureIndex
                 }
 
                 // People always earn their full weight: sharing a prolific director still means
-                // something. The discount is for genres, tags, studios and collections.
-                var rarity = IsPerson(dimension) ? 1 : Rarity(list.Count, weights.RarityStrength);
+                // something. The discount is for genres, tags, studios and collections. Tags can
+                // have a steeper curve of their own, since there are thousands of them.
+                var rarity = IsPerson(dimension) ? 1
+                    : dimension == Dimension.Tag && weights.TagHalfLife > 0 ? HalfLife(list.Count, weights.TagHalfLife)
+                    : Rarity(list.Count, weights.RarityStrength);
+                if (rarity < NegligibleRarity)
+                {
+                    // Too common to count. Skipping it also stops a crumb of points from letting
+                    // language, country, year and rating add to a title that shares nothing else.
+                    continue;
+                }
+
                 var documentFrequency = list.Count;
                 var supporting = IsSupporting(dimension);
                 foreach (var posting in list)
@@ -668,6 +678,9 @@ public sealed class FeatureIndex
     /// <summary>The source's TMDb collection titles, and the order a collection limit shows them in.</summary>
     private sealed record CollectionQueue(HashSet<int> Members, Queue<(ScoredItem Item, int Index, string Role)> Order);
 
+    /// <summary>A rarity multiplier below this (1% of the points) doesn't count at all.</summary>
+    internal const double NegligibleRarity = 0.01;
+
     /// <summary>
     /// The discount for a value that <paramref name="documentFrequency"/> titles share: 1 for a
     /// value only two titles have, towards 1 - strength for a value every title has.
@@ -686,6 +699,16 @@ public sealed class FeatureIndex
         var idf = Math.Clamp(Math.Log((double)n / documentFrequency) / Math.Log(n / 2.0), 0, 1);
         return (1 - strength) + (strength * idf);
     }
+
+    /// <summary>
+    /// The tag discount: 1 for a tag only two titles have, halving for every
+    /// <paramref name="halfLife"/> more titles (with 2: 3 titles 0.71, 5 titles 0.35, 10 titles 0.06).
+    /// </summary>
+    /// <param name="documentFrequency">How many indexed titles have the tag.</param>
+    /// <param name="halfLife">How many more titles halve its points.</param>
+    /// <returns>A multiplier between 0 and 1.</returns>
+    internal static double HalfLife(int documentFrequency, double halfLife)
+        => halfLife <= 0 || documentFrequency <= 2 ? 1 : Math.Pow(0.5, (documentFrequency - 2) / halfLife);
 
     /// <summary>
     /// The weight of one billing position: 1 for top billing, falling steadily so that billing

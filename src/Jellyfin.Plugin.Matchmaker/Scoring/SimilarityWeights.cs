@@ -47,6 +47,12 @@ public sealed class SimilarityWeights
     public double RarityStrength { get; set; }
 
     /// <summary>
+    /// Gets or sets the tag half-life: a shared tag's points halve for every this many more titles
+    /// that have it. 0 discounts tags with <see cref="RarityStrength"/> like other values.
+    /// </summary>
+    public double TagHalfLife { get; set; }
+
+    /// <summary>
     /// Gets or sets the billing position that counts half. Top billing counts fully, and later
     /// billings count steadily less without ever reaching zero. 0 counts every actor fully.
     /// </summary>
@@ -139,6 +145,7 @@ public sealed class SimilarityWeights
             Plot = c.UsePlot ? NonNegative(c.PlotWeight) : 0,
             SimilarTags = c.UseSimilarTags ? NonNegative(c.SimilarTagsWeight) : 0,
             RarityStrength = c.UseRarity ? Math.Clamp(c.RarityStrengthPercent, 0, 100) / 100.0 : 0,
+            TagHalfLife = c.UseRarity ? NonNegative(c.TagHalfLife) : 0,
             ActorHalfPointBilling = !c.UseBillingCurve || c.ActorHalfPointBilling <= 0 ? 0 : Math.Max(2, c.ActorHalfPointBilling),
             GenreMismatch = c.UseGenreMismatch ? Math.Clamp(c.GenreMismatchPercent, 0, 100) / 100.0 : 0,
             WatchedPenalty = suggestions
