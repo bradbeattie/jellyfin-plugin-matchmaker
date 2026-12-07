@@ -836,86 +836,20 @@ public class FeatureIndexTests
         Assert.Equal(11, englishScore, 6);
     }
 
-    private static SimilarityWeights MismatchWeights()
-    {
-        var w = Weights((Dimension.Director, 30), (Dimension.Genre, 10));
-        w.GenreMismatch = 0.5;
-        return w;
-    }
-
     [Fact]
-    public void PenaltiesOnTheWholeSumComeLastInAlphabeticalOrder()
+    public void TheWatchedPenaltyComesLast()
     {
         var source = Film("Comedy").With(Dimension.Director, "D").With(Dimension.Genre, "Comedy");
-        var horror = Film("Horror").With(Dimension.Director, "D").With(Dimension.Genre, "Horror");
-        var weights = MismatchWeights();
+        var other = Film("Zany").With(Dimension.Director, "D").With(Dimension.Genre, "Comedy");
+        var weights = Weights((Dimension.Director, 30), (Dimension.Genre, 10));
         weights.WatchedPenalty = 0.5;
 
-        var result = Assert.Single(Score(source, [horror], weights, new ScoreRequest { Explain = true, Played = new HashSet<Guid> { horror.Id } }));
+        var result = Assert.Single(Score(source, [other], weights, new ScoreRequest { Explain = true, Played = new HashSet<Guid> { other.Id } }));
 
         Assert.Equal(
-            new[] { ReasonKind.Director, ReasonKind.Watched, ReasonKind.GenreMismatch },
+            new[] { ReasonKind.Director, ReasonKind.Genre, ReasonKind.Watched },
             result.Reasons!.Select(r => r.Kind));
-    }
-
-    [Fact]
-    public void CompletelyDifferentGenresHalveTheScore()
-    {
-        var source = Film("Comedy").With(Dimension.Director, "D").With(Dimension.Genre, "Comedy");
-        var horror = Film("Horror").With(Dimension.Director, "D").With(Dimension.Genre, "Horror");
-
-        var result = Assert.Single(Score(source, [horror], MismatchWeights(), new ScoreRequest { Explain = true }));
-
-        Assert.Equal(15, result.Score, 6);
-        Assert.Contains(result.Reasons!, r => r.Reason == "Different genres: Comedy vs Horror (-50%)" && r.Points == -15);
-    }
-
-    [Fact]
-    public void PartlyDifferentGenresCostProportionally()
-    {
-        var source = Film("Animated film").With(Dimension.Genre, "Animation", "Family", "Comedy");
-        var horrorComedy = Film("Horror comedy").With(Dimension.Genre, "Horror", "Comedy");
-
-        var result = Assert.Single(Score(source, [horrorComedy], MismatchWeights(), new ScoreRequest { Explain = true }));
-
-        // Two titles: "Comedy" is in both, the rest in one. Genres earn the root of the weighted
-        // cosine, and the mismatch takes the unshared share of the genres' combined weight.
-        double one = Math.Log(3.0), both = Math.Log(1.5);
-        var genres = 10 * Math.Sqrt(both * both / Math.Sqrt(((2 * one * one) + (both * both)) * ((one * one) + (both * both))));
-        var unshared = 3 * one / ((3 * one) + both);
-        Assert.Equal(genres * (1 - (0.5 * unshared)), result.Score, 6); // 3 of the 4 genres differ
-        Assert.Contains(result.Reasons!, r => r.Reason.StartsWith("Different genres: Animation, Family vs Horror (", StringComparison.Ordinal));
-    }
-
-    [Fact]
-    public void MissingACommonGenreCostsLittle()
-    {
-        var source = Film("Heist drama").With(Dimension.Director, "D").With(Dimension.Genre, "Drama", "Heist");
-        var heistOnly = Film("Heist").With(Dimension.Director, "D").With(Dimension.Genre, "Heist");
-        var family = Film("Family").With(Dimension.Director, "D").With(Dimension.Genre, "Family");
-        var reference = Film("Same genres").With(Dimension.Director, "D").With(Dimension.Genre, "Drama", "Heist");
-        var filler = Enumerable.Range(0, 20).Select(i => Film("Drama " + i).With(Dimension.Genre, "Drama"));
-
-        var weights = Weights((Dimension.Director, 30));
-        weights.GenreMismatch = 0.5;
-        var results = Score(source, filler.Append(heistOnly).Append(family).Append(reference), weights);
-        var unpenalised = results.Single(r => r.Name == "Same genres").Score;
-
-        Assert.True(results.Single(r => r.Name == "Heist").Score > 0.95 * unpenalised); // only "Drama" differs, and nearly everything is Drama
-        Assert.Equal(0.5 * unpenalised, results.Single(r => r.Name == "Family").Score, 6); // nothing in common: the full 50%
-    }
-
-    [Fact]
-    public void SameOrMissingGenresCostNothing()
-    {
-        var source = Film("Source").With(Dimension.Director, "D").With(Dimension.Genre, "Comedy", "Romance");
-        var same = Film("Same").With(Dimension.Director, "D").With(Dimension.Genre, "romance", "Comedy");
-        var noGenres = Film("No genres").With(Dimension.Director, "D");
-
-        var results = Score(source, [same, noGenres], MismatchWeights());
-
-        Assert.Equal(30 + 10, results.Single(r => r.Name == "Same").Score, 6); // the same genres: full genre points
-        Assert.Equal(30, results.Single(r => r.Name == "No genres").Score, 6);
+        Assert.Equal(20, result.Score, 6);
     }
 
     [Fact]
@@ -1212,7 +1146,6 @@ public class FeatureIndexTests
         Assert.Equal(30, w.YearRange);
         Assert.Equal(3, w.RatingRange);
         Assert.Equal(6, w.RatingFloor);
-        Assert.Equal(0.4, w.GenreMismatch, 6);
         Assert.Equal(0.2, w.WatchedPenalty, 6);
         Assert.Equal(0.95, SimilarityWeights.FromConfiguration(new PluginConfiguration(), suggestions: true).WatchedPenalty, 6);
     }

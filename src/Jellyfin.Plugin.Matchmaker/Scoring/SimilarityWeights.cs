@@ -75,12 +75,6 @@ public sealed class SimilarityWeights
     public bool MergeDuplicates { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets the fraction of the score a title loses when none of its genres match
-    /// (0.5 = half); partial mismatches lose proportionally less.
-    /// </summary>
-    public double GenreMismatch { get; set; }
-
-    /// <summary>
     /// Gets or sets the points a title earns for being related to the viewed one by a hand-made
     /// set, added before the watched penalty.
     /// </summary>
@@ -133,7 +127,6 @@ public sealed class SimilarityWeights
             Plot = c.UsePlot ? NonNegative(c.PlotWeight) : 0,
             SimilarTags = c.UseSimilarTags ? NonNegative(c.SimilarTagsWeight) : 0,
             ActorHalfPointBilling = !c.UseBillingCurve || c.ActorHalfPointBilling <= 0 ? 0 : Math.Max(2, c.ActorHalfPointBilling),
-            GenreMismatch = c.UseGenreMismatch ? Math.Clamp(c.GenreMismatchPercent, 0, 100) / 100.0 : 0,
             WatchedPenalty = suggestions
                 ? (c.UseSuggestionsWatchedPenalty ? Math.Clamp(c.SuggestionsWatchedPenaltyPercent, 0, 100) / 100.0 : 0)
                 : (c.UseWatchedPenalty ? Math.Clamp(c.WatchedPenaltyPercent, 0, 100) / 100.0 : 0),

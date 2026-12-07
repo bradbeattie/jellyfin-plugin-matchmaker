@@ -300,7 +300,6 @@ public sealed class FeatureIndex
         }
 
         var halfAt = weights.ActorHalfPointBilling;
-        var sourceGenres = Normalize(source.Get(Dimension.Genre)).ToList();
 
         // For the shared-people bonus: how many people (in any role) each title shares with the source.
         Dictionary<string, double>? sourcePeople = null;
@@ -482,25 +481,8 @@ public sealed class FeatureIndex
                 }
             }
 
-            if (weights.GenreMismatch > 0 && score > 0)
-            {
-                var (share, onlyHere, onlyThere) = GenreMismatch(sourceGenres, item);
-                if (share > 0)
-                {
-                    var lost = score * weights.GenreMismatch * share;
-                    score -= lost;
-                    reasons?.Add(new ScoreReason(
-                        string.Create(
-                            CultureInfo.InvariantCulture,
-                            $"Different genres: {(onlyHere.Count > 0 ? string.Join(", ", onlyHere) : "none")} vs {(onlyThere.Count > 0 ? string.Join(", ", onlyThere) : "none")} (-{weights.GenreMismatch * share * 100:F0}%)"),
-                        -lost,
-                        ReasonKind.GenreMismatch));
-                }
-            }
-
             // Titles a set relates get a flat bonus, once however many sets relate them. It comes
-            // after the different-genres penalty, which is about scored similarity, and before the
-            // watched penalty, so a watched set member loses its share like anything else.
+            // before the watched penalty, so a watched set member loses its share like anything else.
             setGroups.TryGetValue(i, out var inSets);
             if (inSets is not null && weights.SetBonus > 0)
             {
@@ -528,11 +510,11 @@ public sealed class FeatureIndex
                 reasons.Add(new ScoreReason("Set: " + string.Join(", ", inSets), 0, ReasonKind.Set));
             }
 
-            // The set line leads, as it explains why the title is listed at all. Penalties that
-            // cut the whole sum come last. Each group is alphabetical, so every breakdown reads in
+            // The set line leads, as it explains why the title is listed at all. The watched
+            // penalty, which cuts the whole sum, comes last. Each group is alphabetical, so every breakdown reads in
             // the same order and a line is easy to find.
             var ordered = reasons?
-                .OrderBy(r => r.Kind == ReasonKind.Set ? 0 : r.Kind is ReasonKind.GenreMismatch or ReasonKind.Watched ? 2 : 1)
+                .OrderBy(r => r.Kind == ReasonKind.Set ? 0 : r.Kind == ReasonKind.Watched ? 2 : 1)
                 .ThenBy(r => r.Reason, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             results.Add((new ScoredItem(item.Id, item.Name, score, watched, ordered, inSets), i));
@@ -860,29 +842,6 @@ public sealed class FeatureIndex
     /// weighted by rarity, so a missing "Drama" matters less than Family against Horror.
     /// Zero when either title has no genres: that's missing metadata, not a difference.
     /// </summary>
-    private (double Share, List<string> OnlyHere, List<string> OnlyThere) GenreMismatch(
-        List<(int Rank, string Key, string Display)> sourceGenres,
-        ItemFeatures candidate)
-    {
-        var candidateGenres = Normalize(candidate.Get(Dimension.Genre)).ToList();
-        if (sourceGenres.Count == 0 || candidateGenres.Count == 0)
-        {
-            return (0, [], []);
-        }
-
-        var sourceKeys = sourceGenres.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
-        var candidateKeys = candidateGenres.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
-        var genrePostings = _postings[(int)Dimension.Genre];
-        double Weight(string key) => Idf(genrePostings.TryGetValue(key, out var list) ? list.Count : 0);
-
-        var onlyHere = sourceGenres.Where(g => !candidateKeys.Contains(g.Key)).ToList();
-        var onlyThere = candidateGenres.Where(g => !sourceKeys.Contains(g.Key)).ToList();
-        var total = sourceGenres.Sum(g => Weight(g.Key)) + onlyThere.Sum(g => Weight(g.Key));
-        var unshared = onlyHere.Sum(g => Weight(g.Key)) + onlyThere.Sum(g => Weight(g.Key));
-
-        return (total > 0 ? unshared / total : 0, [.. onlyHere.Select(g => g.Display)], [.. onlyThere.Select(g => g.Display)]);
-    }
-
     private Dictionary<int, double> Neighbours(double weight, IReadOnlyDictionary<Guid, double>? neighbours, HashSet<int> self, Accumulator acc)
     {
         var shares = new Dictionary<int, double>();
@@ -1235,9 +1194,6 @@ public enum ReasonKind
 
     /// <summary>Parental rating.</summary>
     Rating,
-
-    /// <summary>The different-genres penalty.</summary>
-    GenreMismatch,
 
     /// <summary>The watched penalty.</summary>
     Watched,

@@ -88,9 +88,8 @@ Matchmaker also adds these bonuses:
 - **Similar plot** and **similar tags** (up to 40 points each): These compare descriptions and tags by meaning. They need Meilisearch, which is described below.
 - **Year** (up to 1 point) and **parental rating** (up to 2 points): These only count if the titles already share something else. The points fall to zero at a gap of 30 years, or 3 years of rating age. Ratings are compared as the ages that Jellyfin assigns them, such as 13 for PG-13. Any rating below age 6 counts as 6, so a G film (age 0) and a 7+ film are only 1 year apart.
 
-Matchmaker then applies these penalties:
+Matchmaker then applies one penalty:
 
-- **Different genres:** A title loses up to 40% of its score when none of its genres match. A partial mismatch loses less, and a missing common genre such as Drama costs little.
 - **Watched:** A watched title loses 20% of its score in More Like This, and 95% in Suggestions rows. A series counts as watched once you have played every episode.
 
 You can switch off any feature and change any number on the settings page. The **Preview** tab shows the top results for any title, with a line-by-line breakdown of each score. The preview uses your unsaved settings. It also shows what Jellyfin would list without this plugin, and it can score a single pair of titles. You can look a title up by its name, its details-page link, an IMDb or TMDb link, or an id such as `tt0133093`, `tmdb:603` or `tvdb:121361`. A `tmdb:` id means a movie, as it does in sets. For a series, use its TMDb link or its TVDb id.

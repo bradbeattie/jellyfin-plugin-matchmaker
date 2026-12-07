@@ -151,7 +151,6 @@
 
                         <h3>Adjustments</h3>
                         <div class="ws-grid">
-                            <label class="ws-check"><input type="checkbox" id="wsUseGenreMismatch"> Different genres penalty (%)</label><input type="number" step="1" min="0" max="100" id="wsGenreMismatchPercent"><span class="ws-hint">This is the share of its score that a title loses when none of its genres match. A partial match loses less.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseWatchedPenalty"> Watched penalty for More Like This (%)</label><input type="number" step="1" min="0" max="100" id="wsWatchedPenaltyPercent"><span class="ws-hint">This is the share of its score that a watched title loses.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseSuggestionsWatchedPenalty"> Watched penalty for Suggestions (%)</label><input type="number" step="1" min="0" max="100" id="wsSuggestionsWatchedPenaltyPercent"><span class="ws-hint">This does the same for Suggestions rows. Its default is high, which moves watched titles to the end of each row.</span>
                             <label class="ws-check"><input type="checkbox" id="wsMergeDuplicates"> Treat copies as one title</label><span></span><span class="ws-hint">Items that have the same IMDb, TMDb or TVDb id are treated as one title.</span>
@@ -227,7 +226,7 @@
                     UseLanguage: true, LanguageWeight: 3, UseCountry: true, CountryWeight: 3,
                     UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3, RatingFloor: 6,
                     
-                    UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
+                    UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
                     MergeDuplicates: true, MinimumScore: 0,
                     UseSets: true, SetBonus: 100, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
                     UsePlot: true, PlotWeight: 40, PlotUseMeilisearchPlugin: true,
@@ -235,7 +234,7 @@
                     UseSimilarTags: true, SimilarTagsWeight: 40,
                     IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, "based on song, poem or rhyme", sequel, prequel, remake, reboot, spin off, 3d, imax'
                 };
-                var integerKeys = ['ActorHalfPointBilling', 'CollectionLimit', 'OtherCollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
+                var integerKeys = ['ActorHalfPointBilling', 'CollectionLimit', 'OtherCollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
 
                 // Which inputs each checkbox switches on and off.
                 var toggles = {
@@ -246,7 +245,7 @@
                     UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseCollectionLimit: ['CollectionLimit'], UseOtherCollectionLimit: ['OtherCollectionLimit'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
                     UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange', 'RatingFloor'],
-                    UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
+                    UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
                 };
 
                 function setEnabled(input, on) {

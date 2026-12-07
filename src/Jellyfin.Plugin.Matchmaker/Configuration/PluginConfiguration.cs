@@ -285,15 +285,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public int RatingFloor { get; set; } = 6;
 
-    /// <summary>Gets or sets a value indicating whether genres only one title has lower the score.</summary>
-    public bool UseGenreMismatch { get; set; } = true;
-
-    /// <summary>
-    /// Gets or sets the percentage of its score a title loses when none of its genres match
-    /// (0–100). Partial mismatches lose proportionally less; rare genres count more.
-    /// </summary>
-    public int GenreMismatchPercent { get; set; } = 40;
-
     /// <summary>Gets or sets a value indicating whether to use the watched penalty.</summary>
     public bool UseWatchedPenalty { get; set; } = true;
 
