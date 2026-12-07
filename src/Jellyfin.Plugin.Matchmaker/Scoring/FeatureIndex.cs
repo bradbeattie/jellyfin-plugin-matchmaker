@@ -345,8 +345,16 @@ public sealed class FeatureIndex
                 }
 
                 // People always earn their full weight: sharing a prolific director still means
-                // something. The discount is for genres, tags, studios and collections.
-                var rarity = IsPerson(dimension) ? 1 : Rarity(list.Count, weights.RarityStrength);
+                // something. The discount is for genres, tags, studios and collections, and each
+                // can have its own curve (tags number in the thousands; genres in the dozens).
+                var rarity = IsPerson(dimension) ? 1 : Discount(dimension, list.Count, weights);
+                if (rarity < NegligibleRarity)
+                {
+                    // Too common to count. Skipping it also stops a crumb of points from letting
+                    // language, country, year and rating add to a title that shares nothing else.
+                    continue;
+                }
+
                 var documentFrequency = list.Count;
                 var supporting = IsSupporting(dimension);
                 foreach (var posting in list)
@@ -668,6 +676,9 @@ public sealed class FeatureIndex
     /// <summary>The source's TMDb collection titles, and the order a collection limit shows them in.</summary>
     private sealed record CollectionQueue(HashSet<int> Members, Queue<(ScoredItem Item, int Index, string Role)> Order);
 
+    /// <summary>A rarity multiplier below this (1% of the points) doesn't count at all.</summary>
+    internal const double NegligibleRarity = 0.01;
+
     /// <summary>
     /// The discount for a value that <paramref name="documentFrequency"/> titles share: 1 for a
     /// value only two titles have, towards 1 - strength for a value every title has.
@@ -686,6 +697,44 @@ public sealed class FeatureIndex
         var idf = Math.Clamp(Math.Log((double)n / documentFrequency) / Math.Log(n / 2.0), 0, 1);
         return (1 - strength) + (strength * idf);
     }
+
+    /// <summary>The discount for a value that many titles share, by the dimension's chosen curve.</summary>
+    /// <param name="dimension">The dimension.</param>
+    /// <param name="documentFrequency">How many indexed titles have the value.</param>
+    /// <param name="weights">The weights, which hold the strength and the curves.</param>
+    /// <returns>A multiplier between 0 and 1.</returns>
+    internal double Discount(Dimension dimension, int documentFrequency, SimilarityWeights weights)
+    {
+        var (curve, parameter) = weights.Curves.TryGetValue(dimension, out var c) ? c : (RarityCurve.Log, weights.RarityStrength);
+        return curve switch
+        {
+            RarityCurve.Exponential => Exponential(documentFrequency, parameter),
+            RarityCurve.PowerLaw => PowerLaw(documentFrequency, parameter),
+            RarityCurve.None => 1,
+            _ => Rarity(documentFrequency, parameter)
+        };
+    }
+
+    /// <summary>
+    /// Exponential decay: 1 for a value only two titles have, halving for every
+    /// <paramref name="halfLife"/> more titles (with 2: 3 titles 0.71, 5 titles 0.35, 10 titles 0.06).
+    /// </summary>
+    /// <param name="documentFrequency">How many indexed titles have the value.</param>
+    /// <param name="halfLife">How many more titles halve its points.</param>
+    /// <returns>A multiplier between 0 and 1.</returns>
+    internal static double Exponential(int documentFrequency, double halfLife)
+        => halfLife <= 0 || documentFrequency <= 2 ? 1 : Math.Pow(0.5, (documentFrequency - 2) / halfLife);
+
+    /// <summary>
+    /// Power law: 1 for a value only two titles have, then (2 / titles) to the power of
+    /// <paramref name="exponent"/> (with 1: 3 titles 0.67, 5 titles 0.4, 10 titles 0.2, 100 titles 0.02).
+    /// Each doubling of the titles keeps 2^-exponent of the points.
+    /// </summary>
+    /// <param name="documentFrequency">How many indexed titles have the value.</param>
+    /// <param name="exponent">The exponent.</param>
+    /// <returns>A multiplier between 0 and 1.</returns>
+    internal static double PowerLaw(int documentFrequency, double exponent)
+        => exponent <= 0 || documentFrequency <= 2 ? 1 : Math.Pow(2.0 / documentFrequency, exponent);
 
     /// <summary>
     /// The weight of one billing position: 1 for top billing, falling steadily so that billing
