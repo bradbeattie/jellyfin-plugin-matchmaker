@@ -42,6 +42,18 @@
                     #MatchmakerConfigPage .ws-up { color: #5cb85c; }
                     #MatchmakerConfigPage .ws-down { color: #ef7a6e; }
                     #MatchmakerConfigPage .ws-new { color: #00a4dc; }
+                    #MatchmakerConfigPage .ws-tag-table-wrap { max-height: 22em; overflow-y: auto; border: 1px solid rgba(128,128,128,0.35); border-radius: 4px; }
+                    #MatchmakerConfigPage .ws-tag-table { width: 100%; border-collapse: collapse; }
+                    #MatchmakerConfigPage .ws-tag-table th { text-align: left; font-weight: 600; padding: 0.4em 0.6em; }
+                    #MatchmakerConfigPage .ws-tag-table td { padding: 0.2em 0.6em; }
+                    #MatchmakerConfigPage .ws-tag-table th:nth-child(2) { width: 11em; }
+                    #MatchmakerConfigPage .ws-tag-table th:nth-child(3) { width: 2em; }
+                    #MatchmakerConfigPage .ws-tag-table input { box-sizing: border-box; padding: 0.3em 0.5em; font-size: 1em; }
+                    #MatchmakerConfigPage .ws-tag-table input[type=text] { width: 100%; }
+                    #MatchmakerConfigPage .ws-tag-table input[type=number] { width: 6em; }
+                    #MatchmakerConfigPage .ws-tag-table .ws-tag-note { opacity: 0.7; font-size: 0.9em; white-space: nowrap; }
+                    #MatchmakerConfigPage .ws-tag-table button { background: none; border: none; color: inherit; font-size: 1.2em; cursor: pointer; opacity: 0.6; padding: 0 0.3em; }
+                    #MatchmakerConfigPage .ws-tag-table button:hover { opacity: 1; }
                     #MatchmakerConfigPage .ws-move.ws-minor { font-weight: normal; opacity: 0.6; }
                 </style>
                 <div class="verticalSection">
@@ -128,8 +140,14 @@
 
                         <div style="margin: -0.5em 0 1.5em;">
                             <label for="wsIgnoredTags" style="display: block; margin-bottom: 0.3em;">Tag importance</label>
-                            <textarea id="wsIgnoredTags" rows="4" style="width: 100%; box-sizing: border-box; padding: 0.45em 0.6em; font-size: 0.95em; font-family: inherit;"></textarea>
-                            <div class="ws-hint">Separate tags with commas or new lines. A tag on its own is ignored entirely. Add "=" and a number to change how much a tag counts instead: "kidnapping = 0.3" counts it at 30% of its usual weight, and "heist = 2" counts it double. Unlisted tags count 1, and the most is 10. Put a tag that has a comma or an "=" in it in double quotes, like "based on song, poem or rhyme". The default list ignores TMDb keywords that describe how a film was made rather than what it's about.</div>
+                            <div class="ws-hint" style="margin-bottom: 0.5em;">This sets how much a tag counts. At 0, Matchmaker ignores the tag entirely. At 0.3, the tag counts 30% of its usual weight, and at 2 it counts double. Unlisted tags count 1, and the most is 10. The default list ignores TMDb keywords that describe how a film was made rather than what it's about.</div>
+                            <div class="ws-tag-table-wrap">
+                                <table class="ws-tag-table">
+                                    <thead><tr><th>Tag</th><th>Importance</th><th></th></tr></thead>
+                                    <tbody id="wsIgnoredTags"></tbody>
+                                </table>
+                            </div>
+                            <button is="emby-button" type="button" id="wsAddTag" class="raised emby-button" style="margin-top: 0.5em;"><span>Add tag</span></button>
                         </div>
 
                         <h3>Plot and tags by meaning</h3>
@@ -271,10 +289,111 @@
 
                 function field(key) { return page.querySelector('#ws' + key); }
 
+                // The "Tag importance" table. The setting is still one text value ("sequel,
+                // kidnapping = 0.3"), so the table body acts as its field: reading its value
+                // writes the rows out as text, and setting it redraws the rows.
+                function parseTagImportance(text) {
+                    var entries = [], tag = '', number = null, quoted = false;
+                    function flush() {
+                        var name = tag.trim();
+                        if (name) {
+                            var value = number === null ? 0 : parseFloat(number.trim());
+                            if (isFinite(value) && (number === null || /^[-+]?[\d.]+(e[-+]?\d+)?$/i.test(number.trim()))) {
+                                value = Math.min(10, Math.max(0, value));
+                                var at = entries.findIndex(function (e) { return e.tag.toLowerCase() === name.toLowerCase(); });
+                                if (at >= 0) entries[at].importance = value;
+                                else entries.push({ tag: name, importance: value });
+                            }
+                        }
+                        tag = '';
+                        number = null;
+                    }
+                    String(text || '').split('').forEach(function (c) {
+                        if (c === '"') quoted = !quoted;
+                        else if (c === '\n' || c === '\r' || (c === ',' && !quoted)) { quoted = false; flush(); }
+                        else if (c === '=' && !quoted && number === null) number = '';
+                        else if (number !== null) number += c;
+                        else tag += c;
+                    });
+                    flush();
+                    return entries;
+                }
+
+                function writeTagImportance(entries) {
+                    return entries.map(function (e) {
+                        var name = e.tag.replace(/"/g, '').trim();
+                        if (/[,=\n\r]/.test(name)) name = '"' + name + '"';
+                        return e.importance === 0 ? name : name + ' = ' + e.importance;
+                    }).join(', ');
+                }
+
+                // The same list as the server reads it, so formatting alone never counts as a change.
+                function canonicalTags(text) {
+                    return writeTagImportance(parseTagImportance(text));
+                }
+
+                function tagRow(entry) {
+                    var row = document.createElement('tr');
+                    var name = document.createElement('input');
+                    name.type = 'text';
+                    name.value = entry.tag;
+                    name.setAttribute('aria-label', 'Tag');
+                    var importance = document.createElement('input');
+                    importance.type = 'number';
+                    importance.min = '0';
+                    importance.max = '10';
+                    importance.step = 'any';
+                    importance.value = entry.importance;
+                    importance.setAttribute('aria-label', 'Importance');
+                    var note = el('span');
+                    note.className = 'ws-tag-note';
+                    function describe() {
+                        var value = parseFloat(importance.value);
+                        note.textContent = !isFinite(value) || value <= 0 ? ' ignored' : value === 1 ? ' as usual' : '';
+                    }
+                    importance.addEventListener('input', describe);
+                    describe();
+                    var remove = el('button', '×');
+                    remove.type = 'button';
+                    remove.title = 'Remove';
+                    remove.setAttribute('aria-label', 'Remove');
+                    remove.addEventListener('click', function () { row.remove(); });
+                    var cells = [name, [importance, note], remove].map(function (content) {
+                        var cell = document.createElement('td');
+                        [].concat(content).forEach(function (c) { cell.appendChild(c); });
+                        return cell;
+                    });
+                    cells.forEach(function (cell) { row.appendChild(cell); });
+                    return row;
+                }
+
+                (function () {
+                    var body = field('IgnoredTags');
+                    Object.defineProperty(body, 'value', {
+                        get: function () {
+                            return writeTagImportance([].map.call(body.rows, function (row) {
+                                var inputs = row.querySelectorAll('input');
+                                var value = parseFloat(inputs[1].value);
+                                return { tag: inputs[0].value, importance: isFinite(value) ? Math.min(10, Math.max(0, value)) : 0 };
+                            }).filter(function (e) { return e.tag.replace(/"/g, '').trim(); }));
+                        },
+                        set: function (text) {
+                            body.innerHTML = '';
+                            parseTagImportance(text).forEach(function (entry) { body.appendChild(tagRow(entry)); });
+                        }
+                    });
+                    page.querySelector('#wsAddTag').addEventListener('click', function () {
+                        var row = tagRow({ tag: '', importance: 0 });
+                        body.appendChild(row);
+                        row.querySelector('input').focus();
+                    });
+                })();
+
                 // A setting's saved value, or its default.
                 function stored(config, key) {
                     var value = config[key];
-                    return value === undefined || value === null ? defaults[key] : value;
+                    value = value === undefined || value === null ? defaults[key] : value;
+                    return key === 'IgnoredTags' ? canonicalTags(value) : value;
                 }
 
                 function fill(config) {
