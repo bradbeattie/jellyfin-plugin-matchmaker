@@ -163,7 +163,7 @@ public class SwitchTests
             UseDirectors = false, UseWriters = false, UseCreators = false, UseProducers = false, UseComposers = false,
             UseActors = false, UseOtherCrew = false, UseGenres = false, UseTags = false, UseStudios = false,
             UseCollection = false, UseMyCollections = false, UseLanguage = false, UseCountry = false, UseYear = false, UseRating = false, UseSharedPeople = false, UseCharacters = false,
-            UseRarity = false, UseGenreMismatch = false, UseWatchedPenalty = false, UseBillingCurve = false, MergeDuplicates = false
+            UseGenreMismatch = false, UseWatchedPenalty = false, UseBillingCurve = false, MergeDuplicates = false
         });
 
         Assert.All(Enum.GetValues<Dimension>(), d => Assert.Equal(0, w.For(d)));
@@ -171,7 +171,6 @@ public class SwitchTests
         Assert.Equal(0, w.Rating);
         Assert.Equal(0, w.SharedPeople);
         Assert.Equal(0, w.Characters);
-        Assert.Equal(0, w.RarityStrength);
         Assert.Equal(0, w.GenreMismatch);
         Assert.Equal(0, w.WatchedPenalty);
         Assert.Equal(0, w.ActorHalfPointBilling);
@@ -185,7 +184,7 @@ public class SwitchTests
 
         Assert.All(Enum.GetValues<Dimension>(), d => Assert.True(w.For(d) > 0));
         Assert.True(w.Year > 0 && w.Rating > 0 && w.SharedPeople > 0 && w.Characters > 0);
-        Assert.True(w.RarityStrength > 0 && w.WatchedPenalty > 0 && w.ActorHalfPointBilling > 0 && w.GenreMismatch > 0);
+        Assert.True(w.WatchedPenalty > 0 && w.ActorHalfPointBilling > 0 && w.GenreMismatch > 0);
         Assert.True(w.MergeDuplicates);
     }
 

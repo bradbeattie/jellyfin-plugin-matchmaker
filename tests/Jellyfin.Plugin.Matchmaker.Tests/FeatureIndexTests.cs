@@ -89,109 +89,72 @@ public class FeatureIndexTests
         var filler = Enumerable.Range(0, 10).Select(i => Film("Filler " + i).With(Dimension.Genre, "Drama"));
         var dramaMatch = Film("Drama match").With(Dimension.Genre, "Drama");
         var heistMatch = Film("Heist match").With(Dimension.Genre, "Heist");
-        var library = filler.Append(dramaMatch).Append(heistMatch).ToList();
+        var both = Film("Both").With(Dimension.Genre, "Heist", "Drama");
+        var results = Score(source, filler.Append(dramaMatch).Append(heistMatch).Append(both), Weights((Dimension.Genre, 10)));
 
-        var weights = Weights((Dimension.Genre, 10));
-        weights.RarityStrength = 1;
-        var withRarity = Score(source, library, weights);
-
-        Assert.Equal("Heist match", withRarity[0].Name);
-        Assert.Equal(10, withRarity[0].Score, 6); // only two titles have "Heist": no discount
-        Assert.True(withRarity.Single(r => r.Name == "Drama match").Score < 1);
-
-        weights.RarityStrength = 0;
-        var without = Score(source, library, weights);
-        Assert.Equal(10, without.Single(r => r.Name == "Drama match").Score, 6);
-        Assert.Equal(10, without.Single(r => r.Name == "Heist match").Score, 6);
-    }
-
-    [Theory]
-    [InlineData(2, 1.0)]
-    [InlineData(3, 0.7071)]
-    [InlineData(5, 0.3536)]
-    [InlineData(10, 0.0625)]
-    public void TagPointsHalveEveryHalfLife(int titles, double expected)
-        => Assert.Equal(expected, FeatureIndex.Exponential(titles, 2), 4);
-
-    [Fact]
-    public void RareTagsEarnFullPointsAndCommonTagsNone()
-    {
-        var source = Film("Source").With(Dimension.Tag, "heist", "rare");
-        var filler = Enumerable.Range(0, 30).Select(i => Film("Filler " + i).With(Dimension.Tag, "heist"));
-        var rare = Film("Rare match").With(Dimension.Tag, "rare");
-        var common = Film("Common match").With(Dimension.Tag, "heist").With(Dimension.Language, "en");
-        source.With(Dimension.Language, "en");
-        var weights = Weights((Dimension.Tag, 20), (Dimension.Language, 3));
-        weights.RarityStrength = 0.9;
-        weights.Curves[Dimension.Tag] = (RarityCurve.Exponential, 2);
-
-        var results = Score(source, filler.Append(rare).Append(common), weights, new ScoreRequest { Explain = true, Limit = 50 });
-
-        Assert.Equal(20, results.Single(r => r.Name == "Rare match").Score, 6);
-        // "heist" is in 32 titles: too common to count, so the language can't add to it either.
-        Assert.DoesNotContain(results, r => r.Name == "Common match");
-
-        weights.Curves[Dimension.Tag] = (RarityCurve.Log, 0.9);
-        Assert.Contains(Score(source, filler.Append(rare).Append(common), weights), r => r.Name == "Common match");
+        Assert.Equal(new[] { "Both", "Heist match" }, results.Take(2).Select(r => r.Name));
+        Assert.Equal(10, results[0].Score, 6); // the same genres: full points
+        Assert.True(results[1].Score > 9);    // "Heist" carries almost all the weight
+        Assert.True(results.Single(r => r.Name == "Drama match").Score < 0.4 * results[1].Score);
     }
 
     [Fact]
-    public void EachKindOfValueCanHaveItsOwnCurve()
+    public void ExactListsEarnFullPointsEvenWhenCommon()
     {
-        var source = Film("Source").With(Dimension.Genre, "Drama").With(Dimension.Studio, "Big");
-        var library = Enumerable.Range(0, 20).Select(i => Film("Film " + i).With(Dimension.Genre, "Drama").With(Dimension.Studio, "Big")).ToList();
-        var weights = Weights((Dimension.Genre, 10), (Dimension.Studio, 10));
-        weights.RarityStrength = 0.9;
-        weights.Curves[Dimension.Genre] = (RarityCurve.None, 0);
-        weights.Curves[Dimension.Studio] = (RarityCurve.Exponential, 7);
+        // Every title is a drama: the genre is as common as it gets, and the lists still match.
+        var source = Film("Source").With(Dimension.Genre, "Drama");
+        var library = Enumerable.Range(0, 20).Select(i => Film("Film " + i).With(Dimension.Genre, "Drama")).ToList();
 
-        var score = Score(source, library, weights)[0].Score;
-
-        // Drama keeps all 10 points; "Big" is in 21 titles, 19 past two, so 10 * 0.5^(19/7).
-        Assert.Equal(10 + (10 * Math.Pow(0.5, 19 / 7.0)), score, 6);
-
-        weights.Curves[Dimension.Studio] = (RarityCurve.PowerLaw, 1);
-        Assert.Equal(10 + (10 * 2.0 / 21), Score(source, library, weights)[0].Score, 6);
-
-        // "Discount common values" off: no curve applies.
-        var off = SimilarityWeights.FromConfiguration(new PluginConfiguration { UseRarity = false });
-        Assert.All(off.Curves.Values, c => Assert.Equal((RarityCurve.None, 0.0), c));
-    }
-
-    [Theory]
-    [InlineData("Exponential", 5, RarityCurve.Exponential, 5)]
-    [InlineData("halflife", 5, RarityCurve.Exponential, 5)] // the name from earlier builds
-    [InlineData("PowerLaw", 5, RarityCurve.PowerLaw, 1.5)]
-    [InlineData("None", 5, RarityCurve.None, 0)]
-    [InlineData("Exponential", 0, RarityCurve.Log, 0.4)]
-    [InlineData("Shared", 5, RarityCurve.Log, 0.4)]
-    [InlineData("bogus", 5, RarityCurve.Log, 0.4)]
-    [InlineData("7", 5, RarityCurve.Log, 0.4)]
-    public void CurveSettingsAreReadSafely(string name, double halfLife, RarityCurve curve, double expected)
-    {
-        var w = SimilarityWeights.FromConfiguration(new PluginConfiguration
-        {
-            StudioRarity = name, StudioHalfLife = halfLife, StudioPowerLawExponent = 1.5, StudioLogStrengthPercent = 40
-        });
-        Assert.Equal((curve, expected), w.Curves[Dimension.Studio]);
+        Assert.All(Score(source, library, Weights((Dimension.Genre, 6))), r => Assert.Equal(6, r.Score, 6));
     }
 
     [Fact]
-    public void AnUnsetLogStrengthUsesTheOldSingleStrength()
+    public void PartialMatchesEarnTheRootOfTheWeightedCosine()
     {
-        var w = SimilarityWeights.FromConfiguration(new PluginConfiguration { RarityStrengthPercent = 40, GenreLogStrengthPercent = null, StudioLogStrengthPercent = 70 });
-        Assert.Equal((RarityCurve.Log, 0.4), w.Curves[Dimension.Genre]);
-        Assert.Equal((RarityCurve.Log, 0.7), w.Curves[Dimension.Studio]);
-        Assert.Equal(0.4, w.RarityStrength, 6); // genre mismatches follow the genre strength
+        // 40 titles. "rare" is in 2 (source and match), "common" in 31.
+        var source = Film("Source").With(Dimension.Tag, "rare", "common");
+        var match = Film("Match").With(Dimension.Tag, "rare", "own");
+        var filler = Enumerable.Range(0, 30).Select(i => Film("Filler " + i).With(Dimension.Tag, "common", "filler " + i));
+        var others = Enumerable.Range(0, 8).Select(i => Film("Other " + i).With(Dimension.Tag, "other " + i));
+        var results = Score(source, filler.Concat(others).Append(match), Weights((Dimension.Tag, 10)), new ScoreRequest { Explain = true, Limit = 50 });
+
+        double W(int titles) => Math.Log(41.0 / titles);
+        var expected = 10 * Math.Sqrt(W(2) * W(2) / Math.Sqrt(((W(2) * W(2)) + (W(31) * W(31))) * ((W(2) * W(2)) + (W(1) * W(1)))));
+        var top = results[0];
+        Assert.Equal("Match", top.Name);
+        Assert.Equal(expected, top.Score, 6);
+        Assert.Equal(string.Create(CultureInfo.InvariantCulture, $"Tags: {expected * 10:F0}% alike (shared: rare)"), Assert.Single(top.Reasons!).Reason);
+
+        // Sharing only the common tag earns far less.
+        Assert.True(results.Single(r => r.Name == "Filler 0").Score < expected / 3);
     }
 
-    [Theory]
-    [InlineData(2, 1.0)]
-    [InlineData(3, 0.6667)]
-    [InlineData(5, 0.4)]
-    [InlineData(100, 0.02)]
-    public void PowerLawKeepsHalfThePointsPerDoubling(int titles, double expected)
-        => Assert.Equal(expected, FeatureIndex.PowerLaw(titles, 1), 4);
+    [Fact]
+    public void ExtraValuesDontBuyMoreChancesToMatch()
+    {
+        var source = Film("Source").With(Dimension.Tag, "heist", "vault", "crew");
+        var few = Film("Few tags").With(Dimension.Tag, "heist", "vault", "chase");
+        var many = Film("Many tags").With(Dimension.Tag, ["heist", "vault", .. Enumerable.Range(0, 30).Select(i => "extra " + i)]);
+        var filler = Enumerable.Range(0, 10).Select(i => Film("Filler " + i).With(Dimension.Tag, "filler"));
+
+        var results = Score(source, filler.Append(few).Append(many), Weights((Dimension.Tag, 10)));
+
+        Assert.True(results.Single(r => r.Name == "Few tags").Score > 1.5 * results.Single(r => r.Name == "Many tags").Score);
+    }
+
+    [Fact]
+    public void TheBreakdownListsSharedValuesRarestFirst()
+    {
+        var source = Film("Source").With(Dimension.Tag, "a", "b", "c", "d", "e", "f", "g");
+        var match = Film("Match").With(Dimension.Tag, "g", "f", "e", "d", "c", "b", "a");
+        var commonness = Enumerable.Range(0, 6).Select(i => Film("Filler " + i).With(Dimension.Tag, [.. "abcdefg"[(i + 1)..].Select(c => c.ToString())]));
+
+        var reason = Assert.Single(Score(source, commonness.Append(match), Weights((Dimension.Tag, 10)), new ScoreRequest { Explain = true })
+            .Single(r => r.Name == "Match").Reasons!).Reason;
+
+        // "a" is in 2 titles and "g" in 8, so "a" comes first. Past five, the rest are counted.
+        Assert.Equal("Tags: 100% alike (shared: a, b, c, d, e and 2 more)", reason);
+    }
 
     [Fact]
     public void SharedPeopleAlwaysEarnTheirFullWeight()
@@ -199,46 +162,22 @@ public class FeatureIndexTests
         var source = Film("Source").With(Dimension.Director, "Prolific").With(Dimension.Actor, "Everywhere");
         var others = Enumerable.Range(0, 30).Select(i => Film("Film " + i).With(Dimension.Director, "Prolific").With(Dimension.Actor, "Everywhere")).ToList();
         var weights = Weights((Dimension.Director, 2), (Dimension.Actor, 3));
-        weights.RarityStrength = 1;
 
         var results = Score(source, others, weights, new ScoreRequest { Explain = true });
 
         Assert.All(results, r => Assert.Equal(5, r.Score, 6));
-        Assert.Contains(results[0].Reasons!, r => r.Reason == "Director: Prolific"); // no discount to mention
+        Assert.Contains(results[0].Reasons!, r => r.Reason == "Director: Prolific");
     }
 
     [Fact]
-    public void TheBreakdownShowsTheRarityDiscount()
-    {
-        var source = Film("Source").With(Dimension.Genre, "Drama", "Heist");
-        var filler = Enumerable.Range(0, 1200).Select(i => Film("Drama " + i).With(Dimension.Genre, "Drama"));
-        var heist = Film("Heist film").With(Dimension.Genre, "Heist", "Drama");
-        var weights = Weights((Dimension.Genre, 8));
-        weights.RarityStrength = 0.7;
-
-        var result = Score(source, filler.Append(heist), weights, new ScoreRequest { Explain = true }).Single(r => r.Name == "Heist film");
-
-        var drama = result.Reasons!.Single(r => r.Reason.StartsWith("Genre: Drama", StringComparison.Ordinal));
-        var rarity = drama.Points / 8;
-        Assert.InRange(rarity, 0.30, 0.40);
-        Assert.Equal(
-            string.Create(CultureInfo.InvariantCulture, $"Genre: Drama (in 1,202 of your titles, score dropped by {(1 - rarity) * 100:F0}% from 8.0 to {drama.Points:F1})"),
-            drama.Reason);
-        Assert.Contains(result.Reasons!, r => r.Reason == "Genre: Heist" && r.Points == 8); // only two titles: no discount
-    }
-
-    [Fact]
-    public void RarityFollowsDocumentFrequency()
+    public void WeightsFollowDocumentFrequency()
     {
         var index = FeatureIndex.Build(Enumerable.Range(0, 1000).Select(i => Film("F" + i)));
 
-        Assert.Equal(1, index.Rarity(2, 1), 6);
-        Assert.Equal(0, index.Rarity(1000, 1), 6);
-        Assert.Equal(0.3, index.Rarity(1000, 0.7), 6); // floor is 1 - strength
-        Assert.Equal(1, index.Rarity(500, 0), 6);
-
-        var half = index.Rarity(500, 1);
-        Assert.InRange(half, 0.05, 0.15);
+        Assert.Equal(Math.Log(1001 / 2.0), index.Idf(2), 6);
+        Assert.Equal(Math.Log(1001 / 1.0), index.Idf(0), 6); // a value no indexed title has
+        Assert.True(index.Idf(1000) > 0);                    // every title: tiny, but not zero
+        Assert.True(index.Idf(2) > index.Idf(20) && index.Idf(20) > index.Idf(500));
     }
 
     [Fact]
@@ -298,7 +237,6 @@ public class FeatureIndexTests
     public void ACameoCountsLessThanASharedTagByDefault()
     {
         var weights = SimilarityWeights.FromConfiguration(new PluginConfiguration());
-        weights.RarityStrength = 0;
         var source = Film("Source").With(Dimension.Actor, "Lead");
         var cameo = Film("Cameo").With(Dimension.Actor, Enumerable.Range(1, 14).Select(i => "Extra " + i).Append("Lead").ToArray());
         var coLead = Film("Co-lead").With(Dimension.Actor, "Someone", "Lead");
@@ -326,7 +264,6 @@ public class FeatureIndexTests
     public void ReunitedTeamScoresFarAboveASharedLead()
     {
         var weights = SimilarityWeights.FromConfiguration(new PluginConfiguration());
-        weights.RarityStrength = 0;
         var source = Film("Ribbon Day").With(Dimension.Director, "Gale").With(Dimension.Writer, "Gale", "Ross")
             .With(Dimension.Actor, "A", "B", "C", "D", "E", "F", "G", "H");
         var reunion = Film("Folk Revival").With(Dimension.Director, "Gale").With(Dimension.Writer, "Gale", "Ross")
@@ -784,7 +721,6 @@ public class FeatureIndexTests
     public void YourOwnCollectionsCountAndBigOnesCountLess()
     {
         var weights = Weights((Dimension.MyCollection, 25));
-        weights.RarityStrength = 0.7;
         var source = Film("Tower Siege").With(Dimension.MyCollection, "Christmas", "Everything");
         var christmas = Film("Snowed In").With(Dimension.MyCollection, "Christmas");
         var everything = Enumerable.Range(0, 40).Select(i => Film("Film " + i).With(Dimension.MyCollection, "Everything")).ToList();
@@ -792,9 +728,9 @@ public class FeatureIndexTests
         var results = Score(source, everything.Append(christmas), weights, new ScoreRequest { Explain = true });
 
         Assert.Equal("Snowed In", results[0].Name);
-        Assert.Equal(25, results[0].Score, 6); // only two titles in "Christmas": no discount
-        Assert.Equal("Collection: Christmas", Assert.Single(results[0].Reasons!).Reason);
-        Assert.True(results[1].Score < 10);    // "Everything" holds nearly every title
+        Assert.True(results[0].Score > 24.9); // "Everything" weighs almost nothing next to "Christmas"
+        Assert.Equal("Your collections: 100% alike (shared: Christmas)", Assert.Single(results[0].Reasons!).Reason);
+        Assert.True(results[1].Score < 5);    // "Everything" holds nearly every title
     }
 
     [Fact]
@@ -870,7 +806,7 @@ public class FeatureIndexTests
     {
         var weights = Weights((Dimension.Director, 10), (Dimension.Language, 3), (Dimension.Country, 2));
         var source = Film("Harbour Lights").With(Dimension.Director, "Min Seo").With(Dimension.Language, "ko").With(Dimension.Country, "South Korea");
-        var sameDirector = Film("Night Ferry").With(Dimension.Director, "Min Seo").With(Dimension.Language, "ko").With(Dimension.Country, "South Korea", "Japan");
+        var sameDirector = Film("Night Ferry").With(Dimension.Director, "Min Seo").With(Dimension.Language, "ko").With(Dimension.Country, "South Korea");
         var onlyLanguage = Film("Unrelated").With(Dimension.Language, "ko").With(Dimension.Country, "South Korea");
 
         var results = Score(source, [sameDirector, onlyLanguage], weights, new ScoreRequest { Explain = true });
@@ -878,15 +814,14 @@ public class FeatureIndexTests
         var result = Assert.Single(results);
         Assert.Equal("Night Ferry", result.Name);
         Assert.Equal(15, result.Score, 6);
-        Assert.Contains(result.Reasons!, r => r.Reason == "Language: Korean" && r.Kind == ReasonKind.Language);
-        Assert.Contains(result.Reasons!, r => r.Reason == "Country: South Korea" && r.Kind == ReasonKind.Country);
+        Assert.Contains(result.Reasons!, r => r.Reason == "Language: 100% alike (shared: Korean)" && r.Kind == ReasonKind.Language);
+        Assert.Contains(result.Reasons!, r => r.Reason == "Countries: 100% alike (shared: South Korea)" && r.Kind == ReasonKind.Country);
     }
 
     [Fact]
-    public void LanguageAndCountryCountForLessWhenCommon()
+    public void AnExactLanguageMatchEarnsFullPointsWhateverTheLanguage()
     {
         var weights = Weights((Dimension.Genre, 1), (Dimension.Language, 10));
-        weights.RarityStrength = 1;
         var source = Film("Source").With(Dimension.Genre, "Thriller").With(Dimension.Language, "ko");
         var korean = Film("Korean").With(Dimension.Genre, "Thriller").With(Dimension.Language, "ko");
         var english = Enumerable.Range(0, 40).Select(i => Film("English " + i).With(Dimension.Language, "en")).ToList();
@@ -897,14 +832,14 @@ public class FeatureIndexTests
         var koreanScore = index.Score(source, new ScoreRequest(), weights).Single(r => r.Name == "Korean").Score;
         var englishScore = index.Score(englishSource, new ScoreRequest(), weights).Single(r => r.Name == "English thriller").Score;
 
-        Assert.True(koreanScore > englishScore + 3, $"{koreanScore} vs {englishScore}");
+        Assert.Equal(11, koreanScore, 6);
+        Assert.Equal(11, englishScore, 6);
     }
 
-    private static SimilarityWeights MismatchWeights(double rarity = 0)
+    private static SimilarityWeights MismatchWeights()
     {
         var w = Weights((Dimension.Director, 30), (Dimension.Genre, 10));
         w.GenreMismatch = 0.5;
-        w.RarityStrength = rarity;
         return w;
     }
 
@@ -943,7 +878,12 @@ public class FeatureIndexTests
 
         var result = Assert.Single(Score(source, [horrorComedy], MismatchWeights(), new ScoreRequest { Explain = true }));
 
-        Assert.Equal(10 * (1 - (0.5 * 3 / 4)), result.Score, 6); // 3 of the 4 genres differ
+        // Two titles: "Comedy" is in both, the rest in one. Genres earn the root of the weighted
+        // cosine, and the mismatch takes the unshared share of the genres' combined weight.
+        double one = Math.Log(3.0), both = Math.Log(1.5);
+        var genres = 10 * Math.Sqrt(both * both / Math.Sqrt(((2 * one * one) + (both * both)) * ((one * one) + (both * both))));
+        var unshared = 3 * one / ((3 * one) + both);
+        Assert.Equal(genres * (1 - (0.5 * unshared)), result.Score, 6); // 3 of the 4 genres differ
         Assert.Contains(result.Reasons!, r => r.Reason.StartsWith("Different genres: Animation, Family vs Horror (", StringComparison.Ordinal));
     }
 
@@ -958,7 +898,6 @@ public class FeatureIndexTests
 
         var weights = Weights((Dimension.Director, 30));
         weights.GenreMismatch = 0.5;
-        weights.RarityStrength = 1;
         var results = Score(source, filler.Append(heistOnly).Append(family).Append(reference), weights);
         var unpenalised = results.Single(r => r.Name == "Same genres").Score;
 
@@ -975,7 +914,7 @@ public class FeatureIndexTests
 
         var results = Score(source, [same, noGenres], MismatchWeights());
 
-        Assert.Equal(30 + 20, results.Single(r => r.Name == "Same").Score, 6);
+        Assert.Equal(30 + 10, results.Single(r => r.Name == "Same").Score, 6); // the same genres: full genre points
         Assert.Equal(30, results.Single(r => r.Name == "No genres").Score, 6);
     }
 
@@ -993,7 +932,7 @@ public class FeatureIndexTests
         var only = Assert.Single(results);
         Assert.Equal("Some crime film", only.Name);
         Assert.Equal(8, only.Score, 6);
-        Assert.Equal("Genre: Crime", Assert.Single(only.Reasons!).Reason);
+        Assert.Equal("Genres: 100% alike (shared: Crime)", Assert.Single(only.Reasons!).Reason);
     }
 
     [Fact]
@@ -1041,19 +980,16 @@ public class FeatureIndexTests
         var superhero = Film("Orrin").With(Dimension.Tag, "superhero", "duringcreditsstinger");
 
         var defaults = SimilarityWeights.FromConfiguration(new PluginConfiguration());
-        defaults.RarityStrength = 0;
         var results = Score(source, [stingerOnly, superhero], defaults, new ScoreRequest { Explain = true });
 
         var only = Assert.Single(results);
         Assert.Equal("Orrin", only.Name);
-        Assert.Equal("Tag: superhero", Assert.Single(only.Reasons!).Reason);
+        Assert.Equal("Tags: 100% alike (shared: superhero)", Assert.Single(only.Reasons!).Reason);
 
         var nothingIgnored = SimilarityWeights.FromConfiguration(new PluginConfiguration { IgnoredTags = string.Empty });
-        nothingIgnored.RarityStrength = 0;
         Assert.Equal(2, Score(source, [stingerOnly, superhero], nothingIgnored).Count);
 
         var custom = SimilarityWeights.FromConfiguration(new PluginConfiguration { IgnoredTags = "Superhero" });
-        custom.RarityStrength = 0;
         Assert.Equal(new[] { "A comedy", "Orrin" }, Score(source, [stingerOnly, superhero], custom).Select(r => r.Name).OrderBy(n => n));
     }
 
@@ -1204,7 +1140,7 @@ public class FeatureIndexTests
         var one = Film("One").With(Dimension.Genre, "A");
 
         var weights = Weights((Dimension.Genre, 10));
-        weights.MinimumScore = 15;
+        weights.MinimumScore = 6; // Three matches exactly (10); Two shares A and B (about 7); One only A (about 5)
         Assert.Equal(new[] { "Three", "Two" }, Score(source, [one, two, three], weights).Select(r => r.Name));
 
         weights.MinimumScore = 0;
@@ -1244,7 +1180,6 @@ public class FeatureIndexTests
         {
             GenreWeight = -5,
             DirectorWeight = double.NaN,
-            RarityStrengthPercent = 250,
             WatchedPenaltyPercent = -10,
             YearRange = 0,
             ActorHalfPointBilling = 1
@@ -1252,7 +1187,6 @@ public class FeatureIndexTests
 
         Assert.Equal(0, w.For(Dimension.Genre));
         Assert.Equal(0, w.For(Dimension.Director));
-        Assert.Equal(1, w.RarityStrength);
         Assert.Equal(0, w.WatchedPenalty);
         Assert.Equal(1, w.YearRange);
         Assert.Equal(2, w.ActorHalfPointBilling); // 1 would leave no room for top billing to count more
@@ -1266,9 +1200,9 @@ public class FeatureIndexTests
         Assert.Equal(1, w.For(Dimension.Director));
         Assert.Equal(1, w.For(Dimension.Actor));
         Assert.Equal(20, w.For(Dimension.Tag));
-        Assert.Equal((RarityCurve.Exponential, 2.0), w.Curves[Dimension.Tag]);
-        Assert.Equal((RarityCurve.Exponential, 10.0), w.Curves[Dimension.MyCollection]);
-        Assert.Equal((RarityCurve.Log, 0.9), w.Curves[Dimension.Genre]);
+        Assert.Equal(4, w.For(Dimension.Genre));
+        Assert.Equal(3, w.For(Dimension.Studio));
+        Assert.Equal(5, w.For(Dimension.MyCollection));
         Assert.Equal(5, w.ActorHalfPointBilling);
         Assert.Equal(10, w.SharedPeople);
         Assert.Equal(10, w.Characters);
@@ -1278,7 +1212,6 @@ public class FeatureIndexTests
         Assert.Equal(30, w.YearRange);
         Assert.Equal(3, w.RatingRange);
         Assert.Equal(6, w.RatingFloor);
-        Assert.Equal(0.9, w.RarityStrength, 6);
         Assert.Equal(0.4, w.GenreMismatch, 6);
         Assert.Equal(0.2, w.WatchedPenalty, 6);
         Assert.Equal(0.95, SimilarityWeights.FromConfiguration(new PluginConfiguration(), suggestions: true).WatchedPenalty, 6);

@@ -3,7 +3,7 @@
 > [!WARNING]
 > This repository is entirely vibecoded: an AI wrote the code, tests and documentation, and a person directed it. No one has reviewed the code line by line. Use it at your own risk.
 
-Matchmaker is a **More Like This** provider for movies and series. It compares titles on what they have in common: cast and crew, characters, plot and tags, genres, studios, collections, year and parental rating. Values that many titles share are worth less. Titles that you group into **sets** get a large bonus, so they usually appear first. Titles that you have watched appear lower in the list instead of disappearing.
+Matchmaker is a **More Like This** provider for movies and series. It compares titles on what they have in common: cast and crew, characters, plot and tags, genres, studios, collections, year and parental rating. Genres, tags and other lists are compared as a whole, and rare values count for more. Titles that you group into **sets** get a large bonus, so they usually appear first. Titles that you have watched appear lower in the list instead of disappearing.
 
 ## Why
 
@@ -60,24 +60,26 @@ For each pair of titles of the same type, Matchmaker adds these points:
 | A director, writer, series creator or producer | 1 | The points are per shared person. |
 | A composer or other crew member | 1 | These credits come only from NFO files. |
 | An actor | 1 | Lower billing earns less. The 2nd-billed actor earns 80%, the 5th earns half and the 15th earns about a fifth. |
-| A genre | 2 | |
-| A tag | 20 | This is what a tag that only two titles have earns. See below for more common tags. Tags on the "Tags to ignore" list don't count. |
-| A studio or network | 1 | |
 | A TMDb collection | 20 | |
-| A collection that you made | 2 | Collections that Jellyfin made from TMDb don't count here. |
-| An original language | 3 | This only counts if the titles already share something else. |
-| A production country | 3 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
 
-A genre, tag, studio, collection, language or country that many titles share is worth less. Shared people are never discounted. Under "Rarity curve for each kind of value", each kind picks one of four curves:
+Matchmaker compares the whole lists of these, and the points are for an exact match:
 
-- **Log** slopes gently. A value that every title has keeps (100 − strength)% of its points, and the strength defaults to 90%. It suits genres, languages and countries, which have few values that many titles share.
-- **Exponential** halves the points for every half-life more titles that have the value.
-- **Power law** multiplies the points by (2 ÷ titles) to the power of the exponent. Each doubling of the titles keeps 2^−exponent of the points, so it drops fastest right after two titles.
-- **No discount** always gives full points.
+| What both titles have | Default points | Notes |
+|---|---|---|
+| Genres | 4 | |
+| Tags | 20 | Tags on the "Tags to ignore" list don't count. |
+| Studios or networks | 3 | |
+| Collections that you made | 5 | Collections that Jellyfin made from TMDb count as a TMDb collection instead. |
+| Original language | 3 | This only counts if the titles already share something else. |
+| Production countries | 3 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
 
-Every curve gives full points to a value that only two titles have. A value worth under 1% of its points doesn't count at all. Unticking "Discount common values" turns off every curve.
+Two titles whose lists match exactly earn the full points, however common the values are. A partial match earns a share. Each value is weighted by its rarity: ln((titles + 1) ÷ titles that have it). The share is the square root of the cosine similarity of the two weighted lists. In practice:
 
-Tags default to exponential with a half-life of 2, because there are thousands of them. At the default 20 points, a tag earns 20 in 2 titles, 14 in 3, 7 in 5 and about 1 in 10. A tag in about 16 or more titles doesn't count. Your own collections default to exponential with a half-life of 10. Everything else defaults to log.
+- **Rare values count most.** One shared rare tag among eight earns about half the tag points. One shared common tag earns little.
+- **More values don't mean more chances.** A title's extra values lengthen its side of the comparison, so a film with 40 tags gains nothing over one with 8 that shares the same tags.
+- **Nothing drops to zero** while something is shared.
+
+The score breakdown shows one line for each list, such as "Tags: 46% alike (shared: heist, safecracking)", with the rarest shared values first.
 
 Matchmaker also adds these bonuses:
 
@@ -88,7 +90,7 @@ Matchmaker also adds these bonuses:
 
 Matchmaker then applies these penalties:
 
-- **Different genres:** A title loses up to 40% of its score when none of its genres match.
+- **Different genres:** A title loses up to 40% of its score when none of its genres match. A partial mismatch loses less, and a missing common genre such as Drama costs little.
 - **Watched:** A watched title loses 20% of its score in More Like This, and 95% in Suggestions rows. A series counts as watched once you have played every episode.
 
 You can switch off any feature and change any number on the settings page. The **Preview** tab shows the top results for any title, with a line-by-line breakdown of each score. The preview uses your unsaved settings. It also shows what Jellyfin would list without this plugin, and it can score a single pair of titles. You can look a title up by its name, its details-page link, an IMDb or TMDb link, or an id such as `tt0133093`, `tmdb:603` or `tvdb:121361`. A `tmdb:` id means a movie, as it does in sets. For a series, use its TMDb link or its TVDb id.
