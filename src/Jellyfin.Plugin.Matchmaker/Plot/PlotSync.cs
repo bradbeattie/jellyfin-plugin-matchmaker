@@ -277,13 +277,13 @@ public static class TagText
     /// <summary>
     /// The default list: TMDb keywords that describe how a film was made or released rather than
     /// what it's about. Shared, they'd link unrelated films (every film in a big franchise has a stinger).
+    /// "based on *" covers source material (novels, comics, games and so on); a true story or a real
+    /// person says something about the film itself, so those two stay at their usual weight.
+    /// Written as the settings page writes it, so the default never shows as an unsaved change.
     /// </summary>
     public const string DefaultIgnored =
-        "duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, "
-        + "woman director, female director, independent film, short film, "
-        + "based on novel or book, based on novel, based on book, based on comic, based on play or musical, "
-        + "based on short story, based on video game, based on tv series, based on manga, "
-        + "\"based on song, poem or rhyme\", "
+        "*stinger, *credits scene, * director, independent film, short film, "
+        + "based on *, based on true story = 1, based on real person = 1, "
         + "sequel, prequel, remake, reboot, spin off, 3d, imax";
 
     /// <summary>

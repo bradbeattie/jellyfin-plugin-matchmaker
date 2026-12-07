@@ -136,7 +136,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the "Tag importance" list, comma- or line-separated. A tag on its own counts for
     /// nothing: not in exact tag matching, and not in the Meilisearch tags embedding. "tag = 0.3"
     /// scales the tag's weight in exact tag matching instead. Starts with TMDb keywords about how a
-    /// film was made or released (such as "duringcreditsstinger"), all ignored. The name is kept
+    /// film was made or released (such as "*stinger" and "based on *"), all ignored. The name is kept
     /// from when this was the "Tags to ignore" list, so saved lists carry over.
     /// </summary>
     public string IgnoredTags { get; set; } = Plot.TagText.DefaultIgnored;

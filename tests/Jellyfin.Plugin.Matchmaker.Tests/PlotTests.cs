@@ -705,7 +705,7 @@ public class PlotTests
     [Fact]
     public void TagTextDropsIgnoredTagsAndRepeats()
     {
-        var ignored = TagText.Ignored(new Configuration.PluginConfiguration { IgnoredTags = TagText.DefaultIgnored + ",\n 4K \n Watched with Dad,," });
+        var ignored = TagText.Lookup(new Configuration.PluginConfiguration { IgnoredTags = TagText.DefaultIgnored + ",\n 4K \n Watched with Dad,," });
 
         var text = TagText.Build(["heist", "duringcreditsstinger", "Based On Novel Or Book", "4k", "Port Ellis", "HEIST", " ", "watched with dad", "casino"], ignored);
 
@@ -721,7 +721,7 @@ public class PlotTests
         var ignored = TagText.Ignored(new Configuration.PluginConfiguration { ExcludedEmbeddingTags = "4K" });
 
         Assert.Contains("4k", ignored);
-        Assert.Contains("duringcreditsstinger", ignored); // defaults still there
+        Assert.Contains("*stinger", ignored); // defaults still there
     }
 
     [Fact]
@@ -822,7 +822,7 @@ public class PlotTests
         var tags = TagText.Parse("heist, \"based on song, poem or rhyme\",casino\n\"unclosed, quote\nlast");
         Assert.Equal(["based on song, poem or rhyme", "casino", "heist", "last", "unclosed, quote"], tags.Order(StringComparer.Ordinal));
 
-        var ignored = TagText.Ignored(new Configuration.PluginConfiguration());
+        var ignored = TagText.Ignored(new Configuration.PluginConfiguration { IgnoredTags = "\"based on song, poem or rhyme\"" });
         Assert.Contains("Based on song, poem or rhyme", ignored);
         Assert.DoesNotContain("based on song", ignored);
         Assert.DoesNotContain("poem or rhyme", ignored);
@@ -860,6 +860,26 @@ public class PlotTests
         Assert.Equal(1, importance.For("(film)xy"));
         Assert.Equal(5, importance.For("ab"));                      // equal length: the one listed last
         Assert.Equal(1, importance.For("heist"));
+    }
+
+    [Fact]
+    public void TheDefaultsIgnoreHowAFilmWasMadeButNotWhatItsAbout()
+    {
+        var defaults = TagText.Lookup(new Configuration.PluginConfiguration());
+
+        foreach (var tag in new[]
+        {
+            "duringcreditsstinger", "aftercreditsstinger", "post-credits scene", "mid-credits scene", "woman director", "female director",
+            "based on novel or book", "based on comic", "based on song, poem or rhyme", "based on manga", "based on video game", "sequel", "imax"
+        })
+        {
+            Assert.Equal(0, defaults.For(tag));
+        }
+
+        foreach (var tag in new[] { "based on true story", "based on real person", "director", "heist", "time travel" })
+        {
+            Assert.Equal(1, defaults.For(tag));
+        }
     }
 
     [Fact]
