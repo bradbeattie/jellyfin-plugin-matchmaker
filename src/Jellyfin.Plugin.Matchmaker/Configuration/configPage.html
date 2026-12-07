@@ -28,7 +28,6 @@
                     #MatchmakerConfigPage [hidden] { display: none !important; }
                     #MatchmakerConfigPage .ws-result { margin: 0.6em 0; padding: 0.5em 0.8em; border-left: 3px solid rgba(128,128,128,0.5); }
                     #MatchmakerConfigPage .ws-result ul { margin: 0.3em 0 0; padding-left: 1.2em; font-size: 0.9em; }
-                    #MatchmakerConfigPage .ws-result li.ws-major { font-weight: 600; }
                     #MatchmakerConfigPage .ws-result li.ws-minor .ws-why, #MatchmakerConfigPage ol li.ws-minor { opacity: 0.6; }
                     #MatchmakerConfigPage .ws-compare { font-weight: normal; margin: 0.3em 0 0.6em; }
                     #MatchmakerConfigPage .ws-compare-toggle > summary { cursor: pointer; }
@@ -484,8 +483,8 @@
                                 return into;
                             }
                             var item = el('li');
-                            // Penalties in red, contributions of a point or more in bold, small ones faded.
-                            item.className = reason.Points < 0 ? 'ws-negative' : reason.Points >= 1 ? 'ws-major' : 'ws-minor';
+                            // Penalties in red, contributions under a point faded.
+                            item.className = reason.Points < 0 ? 'ws-negative' : reason.Points < 1 ? 'ws-minor' : '';
                             // A strong Meilisearch match carries the plot or tags of both titles to
                             // compare. They start collapsed; clicking the line shows them.
                             if (reason.Here || reason.There) {
