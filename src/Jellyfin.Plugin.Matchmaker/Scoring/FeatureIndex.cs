@@ -29,6 +29,7 @@ public sealed class FeatureIndex
     private readonly int[] _title;
     private readonly List<int>[] _titleCopies;
     private readonly CharacterIndex _characters;
+    private readonly double[]?[] _norms;
 
     private FeatureIndex(
         ItemFeatures[] items,
@@ -52,6 +53,24 @@ public sealed class FeatureIndex
         _title = title;
         _titleCopies = titleCopies;
         _characters = characters;
+
+        // Each title's squared length in every set-scored dimension: the sum of its values'
+        // squared weights. It's the candidate's side of the cosine in ScoreSet.
+        _norms = new double[]?[postings.Length];
+        foreach (var dimension in _dimensions.Where(IsSet))
+        {
+            var norms = new double[items.Length];
+            foreach (var list in postings[(int)dimension].Values)
+            {
+                var w = Idf(list.Count);
+                foreach (var posting in list)
+                {
+                    norms[posting.Item] += w * w;
+                }
+            }
+
+            _norms[(int)dimension] = norms;
+        }
     }
 
     /// <summary>Gets the ids of every item with an external id, such as "imdb:tt0133093".</summary>
@@ -281,7 +300,6 @@ public sealed class FeatureIndex
         }
 
         var halfAt = weights.ActorHalfPointBilling;
-        var sourceGenres = Normalize(source.Get(Dimension.Genre)).ToList();
 
         // For the shared-people bonus: how many people (in any role) each title shares with the source.
         Dictionary<string, double>? sourcePeople = null;
@@ -322,7 +340,8 @@ public sealed class FeatureIndex
         var plotShares = Neighbours(weights.Plot, request.Plot, self, acc);
         var tagShares = Neighbours(weights.SimilarTags, request.SimilarTags, self, acc);
 
-        // Shared values: genres, tags, studios, collection, and people by role.
+        // Shared values. Genres, tags, studios, your collections, language and country compare
+        // the two titles' whole lists; the TMDb collection and people earn points per shared value.
         foreach (var dimension in _dimensions)
         {
             var perMatch = weights.For(dimension);
@@ -331,42 +350,23 @@ public sealed class FeatureIndex
                 continue;
             }
 
+            if (IsSet(dimension))
+            {
+                ScoreSet(dimension, perMatch, source, weights, self, acc, request.Explain);
+                continue;
+            }
+
             foreach (var (rank, key, display) in Normalize(source.Get(dimension)))
             {
-                if (dimension == Dimension.Tag && weights.IgnoredTags.Contains(key))
-                {
-                    continue; // on the "Tags to ignore" list
-                }
-
                 var sourceBilling = dimension == Dimension.Actor ? Billing(rank, halfAt) : 1;
                 if (!_postings[(int)dimension].TryGetValue(key, out var list))
                 {
                     continue;
                 }
 
-                // People always earn their full weight: sharing a prolific director still means
-                // something. The discount is for genres, tags, studios and collections, and each
-                // can have its own curve (tags number in the thousands; genres in the dozens).
-                var rarity = IsPerson(dimension) ? 1 : Discount(dimension, list.Count, weights);
-                if (rarity < NegligibleRarity)
-                {
-                    // Too common to count. Skipping it also stops a crumb of points from letting
-                    // language, country, year and rating add to a title that shares nothing else.
-                    continue;
-                }
-
-                var documentFrequency = list.Count;
-                var supporting = IsSupporting(dimension);
                 foreach (var posting in list)
                 {
                     if (self.Contains(posting.Item))
-                    {
-                        continue;
-                    }
-
-                    // Sharing a language or a country alone doesn't make two films similar, so
-                    // these only add to titles that already share something.
-                    if (supporting && !acc.IsTouched(posting.Item))
                     {
                         continue;
                     }
@@ -378,8 +378,8 @@ public sealed class FeatureIndex
 
                     acc.Add(
                         posting.Item,
-                        perMatch * rarity * factor,
-                        request.Explain ? Describe(dimension, display, rank, posting.Rank, rarity, documentFrequency, perMatch * factor) : null,
+                        perMatch * factor,
+                        request.Explain ? Describe(dimension, display, rank, posting.Rank) : null,
                         KindOf(dimension));
                 }
             }
@@ -481,25 +481,8 @@ public sealed class FeatureIndex
                 }
             }
 
-            if (weights.GenreMismatch > 0 && score > 0)
-            {
-                var (share, onlyHere, onlyThere) = GenreMismatch(sourceGenres, item, weights.RarityStrength);
-                if (share > 0)
-                {
-                    var lost = score * weights.GenreMismatch * share;
-                    score -= lost;
-                    reasons?.Add(new ScoreReason(
-                        string.Create(
-                            CultureInfo.InvariantCulture,
-                            $"Different genres: {(onlyHere.Count > 0 ? string.Join(", ", onlyHere) : "none")} vs {(onlyThere.Count > 0 ? string.Join(", ", onlyThere) : "none")} (-{weights.GenreMismatch * share * 100:F0}%)"),
-                        -lost,
-                        ReasonKind.GenreMismatch));
-                }
-            }
-
             // Titles a set relates get a flat bonus, once however many sets relate them. It comes
-            // after the different-genres penalty, which is about scored similarity, and before the
-            // watched penalty, so a watched set member loses its share like anything else.
+            // before the watched penalty, so a watched set member loses its share like anything else.
             setGroups.TryGetValue(i, out var inSets);
             if (inSets is not null && weights.SetBonus > 0)
             {
@@ -527,11 +510,11 @@ public sealed class FeatureIndex
                 reasons.Add(new ScoreReason("Set: " + string.Join(", ", inSets), 0, ReasonKind.Set));
             }
 
-            // The set line leads, as it explains why the title is listed at all. Penalties that
-            // cut the whole sum come last. Each group is alphabetical, so every breakdown reads in
+            // The set line leads, as it explains why the title is listed at all. The watched
+            // penalty, which cuts the whole sum, comes last. Each group is alphabetical, so every breakdown reads in
             // the same order and a line is easy to find.
             var ordered = reasons?
-                .OrderBy(r => r.Kind == ReasonKind.Set ? 0 : r.Kind is ReasonKind.GenreMismatch or ReasonKind.Watched ? 2 : 1)
+                .OrderBy(r => r.Kind == ReasonKind.Set ? 0 : r.Kind == ReasonKind.Watched ? 2 : 1)
                 .ThenBy(r => r.Reason, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             results.Add((new ScoredItem(item.Id, item.Name, score, watched, ordered, inSets), i));
@@ -676,65 +659,105 @@ public sealed class FeatureIndex
     /// <summary>The source's TMDb collection titles, and the order a collection limit shows them in.</summary>
     private sealed record CollectionQueue(HashSet<int> Members, Queue<(ScoredItem Item, int Index, string Role)> Order);
 
-    /// <summary>A rarity multiplier below this (1% of the points) doesn't count at all.</summary>
-    internal const double NegligibleRarity = 0.01;
-
     /// <summary>
-    /// The discount for a value that <paramref name="documentFrequency"/> titles share: 1 for a
-    /// value only two titles have, towards 1 - strength for a value every title has.
+    /// A value's weight: its inverse document frequency, ln((titles + 1) / titles with it). Rare
+    /// values weigh most. The + 1 keeps a value every title has just above zero, so two titles
+    /// whose lists match exactly always earn full points.
     /// </summary>
     /// <param name="documentFrequency">How many indexed titles have the value.</param>
-    /// <param name="strength">The rarity strength, 0 to 1.</param>
-    /// <returns>A multiplier between 1 - strength and 1.</returns>
-    internal double Rarity(int documentFrequency, double strength)
+    /// <returns>The weight, above 0.</returns>
+    internal double Idf(int documentFrequency) => Math.Log((_items.Length + 1.0) / Math.Max(1, documentFrequency));
+
+    /// <summary>
+    /// Scores one dimension by comparing the two titles' whole lists: the cosine similarity of
+    /// their values, each weighted by <see cref="Idf"/>. Matching lists earn the full weight; one
+    /// shared rare value earns a good share; a shared common value, a little; and a title with
+    /// many values gains nothing from having more chances to match, since its extra values
+    /// lengthen its side of the cosine. The square root lifts partial matches, which raw cosine
+    /// scores harshly (one shared rare value among eight would earn about a quarter).
+    /// </summary>
+    private void ScoreSet(Dimension dimension, double weight, ItemFeatures source, SimilarityWeights weights, HashSet<int> self, Accumulator acc, bool explain)
     {
-        var n = _items.Length;
-        if (strength <= 0 || n < 3 || documentFrequency <= 2)
+        var postings = _postings[(int)dimension];
+        var ignore = dimension == Dimension.Tag ? weights.IgnoredTags : null;
+        var supporting = IsSupporting(dimension);
+        double sourceNorm = 0;
+        var shared = new Dictionary<int, double>();
+        var names = explain ? new Dictionary<int, List<(double Weight, string Display)>>() : null;
+        foreach (var (_, key, display) in Normalize(source.Get(dimension)))
         {
-            return 1;
+            if (ignore?.Contains(key) == true)
+            {
+                continue; // on the "Tags to ignore" list
+            }
+
+            var list = postings.GetValueOrDefault(key);
+            var w = Idf(list?.Count ?? 0);
+            sourceNorm += w * w;
+            foreach (var posting in list ?? [])
+            {
+                // Sharing a language or a country alone doesn't make two films similar, so
+                // these only add to titles that already share something.
+                if (self.Contains(posting.Item) || (supporting && !acc.IsTouched(posting.Item)))
+                {
+                    continue;
+                }
+
+                shared[posting.Item] = shared.GetValueOrDefault(posting.Item) + (w * w);
+                if (names is not null)
+                {
+                    if (!names.TryGetValue(posting.Item, out var mine))
+                    {
+                        mine = [];
+                        names[posting.Item] = mine;
+                    }
+
+                    mine.Add((w, display));
+                }
+            }
         }
 
-        var idf = Math.Clamp(Math.Log((double)n / documentFrequency) / Math.Log(n / 2.0), 0, 1);
-        return (1 - strength) + (strength * idf);
-    }
-
-    /// <summary>The discount for a value that many titles share, by the dimension's chosen curve.</summary>
-    /// <param name="dimension">The dimension.</param>
-    /// <param name="documentFrequency">How many indexed titles have the value.</param>
-    /// <param name="weights">The weights, which hold the strength and the curves.</param>
-    /// <returns>A multiplier between 0 and 1.</returns>
-    internal double Discount(Dimension dimension, int documentFrequency, SimilarityWeights weights)
-    {
-        var (curve, parameter) = weights.Curves.TryGetValue(dimension, out var c) ? c : (RarityCurve.Log, weights.RarityStrength);
-        return curve switch
+        if (shared.Count == 0 || sourceNorm <= 0)
         {
-            RarityCurve.Exponential => Exponential(documentFrequency, parameter),
-            RarityCurve.PowerLaw => PowerLaw(documentFrequency, parameter),
-            RarityCurve.None => 1,
-            _ => Rarity(documentFrequency, parameter)
-        };
+            return;
+        }
+
+        // Ignored tags count on neither side: take them back out of the candidates' lengths.
+        Dictionary<int, double>? ignored = null;
+        if (ignore is { Count: > 0 })
+        {
+            ignored = [];
+            foreach (var key in ignore)
+            {
+                if (!postings.TryGetValue(key, out var list))
+                {
+                    continue;
+                }
+
+                var w = Idf(list.Count);
+                foreach (var posting in list)
+                {
+                    if (shared.ContainsKey(posting.Item))
+                    {
+                        ignored[posting.Item] = ignored.GetValueOrDefault(posting.Item) + (w * w);
+                    }
+                }
+            }
+        }
+
+        var norms = _norms[(int)dimension]!;
+        foreach (var (item, overlap) in shared)
+        {
+            var candidateNorm = norms[item] - (ignored?.GetValueOrDefault(item) ?? 0);
+            if (candidateNorm <= 0)
+            {
+                continue;
+            }
+
+            var share = Math.Sqrt(Math.Min(1, overlap / Math.Sqrt(sourceNorm * candidateNorm)));
+            acc.Add(item, weight * share, names is null ? null : DescribeSet(dimension, share, names[item]), KindOf(dimension));
+        }
     }
-
-    /// <summary>
-    /// Exponential decay: 1 for a value only two titles have, halving for every
-    /// <paramref name="halfLife"/> more titles (with 2: 3 titles 0.71, 5 titles 0.35, 10 titles 0.06).
-    /// </summary>
-    /// <param name="documentFrequency">How many indexed titles have the value.</param>
-    /// <param name="halfLife">How many more titles halve its points.</param>
-    /// <returns>A multiplier between 0 and 1.</returns>
-    internal static double Exponential(int documentFrequency, double halfLife)
-        => halfLife <= 0 || documentFrequency <= 2 ? 1 : Math.Pow(0.5, (documentFrequency - 2) / halfLife);
-
-    /// <summary>
-    /// Power law: 1 for a value only two titles have, then (2 / titles) to the power of
-    /// <paramref name="exponent"/> (with 1: 3 titles 0.67, 5 titles 0.4, 10 titles 0.2, 100 titles 0.02).
-    /// Each doubling of the titles keeps 2^-exponent of the points.
-    /// </summary>
-    /// <param name="documentFrequency">How many indexed titles have the value.</param>
-    /// <param name="exponent">The exponent.</param>
-    /// <returns>A multiplier between 0 and 1.</returns>
-    internal static double PowerLaw(int documentFrequency, double exponent)
-        => exponent <= 0 || documentFrequency <= 2 ? 1 : Math.Pow(2.0 / documentFrequency, exponent);
 
     /// <summary>
     /// The weight of one billing position: 1 for top billing, falling steadily so that billing
@@ -819,30 +842,6 @@ public sealed class FeatureIndex
     /// weighted by rarity, so a missing "Drama" matters less than Family against Horror.
     /// Zero when either title has no genres: that's missing metadata, not a difference.
     /// </summary>
-    private (double Share, List<string> OnlyHere, List<string> OnlyThere) GenreMismatch(
-        List<(int Rank, string Key, string Display)> sourceGenres,
-        ItemFeatures candidate,
-        double rarityStrength)
-    {
-        var candidateGenres = Normalize(candidate.Get(Dimension.Genre)).ToList();
-        if (sourceGenres.Count == 0 || candidateGenres.Count == 0)
-        {
-            return (0, [], []);
-        }
-
-        var sourceKeys = sourceGenres.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
-        var candidateKeys = candidateGenres.Select(g => g.Key).ToHashSet(StringComparer.Ordinal);
-        var genrePostings = _postings[(int)Dimension.Genre];
-        double Weight(string key) => Rarity(genrePostings.TryGetValue(key, out var list) ? list.Count : 1, rarityStrength);
-
-        var onlyHere = sourceGenres.Where(g => !candidateKeys.Contains(g.Key)).ToList();
-        var onlyThere = candidateGenres.Where(g => !sourceKeys.Contains(g.Key)).ToList();
-        var total = sourceGenres.Sum(g => Weight(g.Key)) + onlyThere.Sum(g => Weight(g.Key));
-        var unshared = onlyHere.Sum(g => Weight(g.Key)) + onlyThere.Sum(g => Weight(g.Key));
-
-        return (total > 0 ? unshared / total : 0, [.. onlyHere.Select(g => g.Display)], [.. onlyThere.Select(g => g.Display)]);
-    }
-
     private Dictionary<int, double> Neighbours(double weight, IReadOnlyDictionary<Guid, double>? neighbours, HashSet<int> self, Accumulator acc)
     {
         var shares = new Dictionary<int, double>();
@@ -952,31 +951,52 @@ public sealed class FeatureIndex
     /// <returns>True for language and country.</returns>
     internal static bool IsSupporting(Dimension dimension) => dimension is Dimension.Language or Dimension.Country;
 
-    /// <summary>Whether a dimension is a role people are credited in (exempt from the rarity discount).</summary>
+    /// <summary>
+    /// Whether a dimension is scored by comparing whole lists (see <see cref="ScoreSet"/>). A title
+    /// has at most one TMDb collection, and people earn points one by one, weighted by billing.
+    /// </summary>
+    /// <param name="dimension">The dimension.</param>
+    /// <returns>True for genres, tags, studios, your collections, language and country.</returns>
+    internal static bool IsSet(Dimension dimension)
+        => dimension is Dimension.Genre or Dimension.Tag or Dimension.Studio or Dimension.MyCollection or Dimension.Language or Dimension.Country;
+
+    /// <summary>Whether a dimension is a role people are credited in.</summary>
     /// <param name="dimension">The dimension.</param>
     /// <returns>True for people.</returns>
     internal static bool IsPerson(Dimension dimension) => Array.IndexOf(_peopleDimensions, dimension) >= 0;
 
-    private static string Describe(Dimension dimension, string display, int sourceRank, int candidateRank, double rarity, int documentFrequency, double fullPoints)
+    private static string Describe(Dimension dimension, string display, int sourceRank, int candidateRank) => dimension switch
     {
-        var text = dimension switch
-        {
-            Dimension.Actor => string.Create(
-                CultureInfo.InvariantCulture,
-                $"Actor: {display} (billed #{sourceRank + 1} here, #{candidateRank + 1} there)"),
-            Dimension.Collection => string.Create(CultureInfo.InvariantCulture, $"Same collection (TMDb {display})"),
-            Dimension.OtherCrew => string.Create(CultureInfo.InvariantCulture, $"Crew: {display}"),
-            Dimension.MyCollection => string.Create(CultureInfo.InvariantCulture, $"Collection: {display}"),
-            Dimension.Language => string.Create(CultureInfo.InvariantCulture, $"Language: {Languages.DisplayName(display)}"),
-            _ => string.Create(CultureInfo.InvariantCulture, $"{dimension}: {display}")
-        };
+        Dimension.Actor => string.Create(
+            CultureInfo.InvariantCulture,
+            $"Actor: {display} (billed #{sourceRank + 1} here, #{candidateRank + 1} there)"),
+        Dimension.Collection => string.Create(CultureInfo.InvariantCulture, $"Same collection (TMDb {display})"),
+        Dimension.OtherCrew => string.Create(CultureInfo.InvariantCulture, $"Crew: {display}"),
+        _ => string.Create(CultureInfo.InvariantCulture, $"{dimension}: {display}")
+    };
 
-        // Say when the rarity discount applied, and what it cost, so the points add up on screen.
-        return rarity < 0.995
-            ? text + string.Create(
-                CultureInfo.InvariantCulture,
-                $" (in {documentFrequency:N0} of your titles, score dropped by {(1 - rarity) * 100:F0}% from {fullPoints:F1} to {fullPoints * rarity:F1})")
-            : text;
+    /// <summary>One line for a set-scored dimension: how alike the lists are, and what they share, rarest first.</summary>
+    private static string DescribeSet(Dimension dimension, double share, List<(double Weight, string Display)> shared)
+    {
+        const int Shown = 5;
+        var label = dimension switch
+        {
+            Dimension.Genre => "Genres",
+            Dimension.Tag => "Tags",
+            Dimension.Studio => "Studios",
+            Dimension.MyCollection => "Your collections",
+            Dimension.Language => "Language",
+            Dimension.Country => "Countries",
+            _ => dimension.ToString()
+        };
+        var names = shared
+            .OrderByDescending(s => s.Weight)
+            .ThenBy(s => s.Display, StringComparer.OrdinalIgnoreCase)
+            .Select(s => dimension == Dimension.Language ? Languages.DisplayName(s.Display) : s.Display)
+            .ToList();
+        var list = string.Join(", ", names.Take(Shown))
+            + (names.Count > Shown ? string.Create(CultureInfo.InvariantCulture, $" and {names.Count - Shown} more") : string.Empty);
+        return string.Create(CultureInfo.InvariantCulture, $"{label}: {share * 100:F0}% alike (shared: {list})");
     }
 
     private readonly record struct Posting(int Item, int Rank);
@@ -1174,9 +1194,6 @@ public enum ReasonKind
 
     /// <summary>Parental rating.</summary>
     Rating,
-
-    /// <summary>The different-genres penalty.</summary>
-    GenreMismatch,
 
     /// <summary>The watched penalty.</summary>
     Watched,

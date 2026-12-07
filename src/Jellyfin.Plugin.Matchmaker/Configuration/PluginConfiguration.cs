@@ -3,8 +3,9 @@ using MediaBrowser.Model.Plugins;
 namespace Jellyfin.Plugin.Matchmaker.Configuration;
 
 /// <summary>
-/// Matchmaker configuration. Weights are points per shared value before the rarity
-/// discount; only their sizes relative to each other matter.
+/// Matchmaker configuration. Weights are points per shared person or TMDb collection, and points
+/// for an exact match of genres, tags, studios, your collections, language and country; only their
+/// sizes relative to each other matter.
 /// </summary>
 public class PluginConfiguration : BasePluginConfiguration
 {
@@ -177,20 +178,29 @@ public class PluginConfiguration : BasePluginConfiguration
     /// <summary>Gets or sets a value indicating whether to use shared genres.</summary>
     public bool UseGenres { get; set; } = true;
 
-    /// <summary>Gets or sets the points per shared genre.</summary>
-    public double GenreWeight { get; set; } = 2;
+    /// <summary>
+    /// Gets or sets the points for two titles whose genre lists match exactly. A partial match earns a
+    /// share that grows with how much of the two lists is shared, rare values counting most.
+    /// </summary>
+    public double GenreWeight { get; set; } = 4;
 
     /// <summary>Gets or sets a value indicating whether to use shared tags.</summary>
     public bool UseTags { get; set; } = true;
 
-    /// <summary>Gets or sets the points per shared tag: what a tag only two titles have earns.</summary>
+    /// <summary>
+    /// Gets or sets the points for two titles whose tag lists match exactly. A partial match earns a
+    /// share that grows with how much of the two lists is shared, rare values counting most.
+    /// </summary>
     public double TagWeight { get; set; } = 20;
 
     /// <summary>Gets or sets a value indicating whether to use shared studios and networks.</summary>
     public bool UseStudios { get; set; } = true;
 
-    /// <summary>Gets or sets the points per shared studio or network.</summary>
-    public double StudioWeight { get; set; } = 1;
+    /// <summary>
+    /// Gets or sets the points for two titles whose studio and network lists match exactly. A partial match earns a
+    /// share that grows with how much of the two lists is shared, rare values counting most.
+    /// </summary>
+    public double StudioWeight { get; set; } = 3;
 
     /// <summary>Gets or sets a value indicating whether to use the same-collection bonus.</summary>
     public bool UseCollection { get; set; } = true;
@@ -226,17 +236,17 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool UseMyCollections { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets the points per shared collection you made yourself (collections Jellyfin
-    /// created from TMDb are covered by <see cref="CollectionWeight"/> instead).
+    /// Gets or sets the points for two titles whose lists of your own collections (collections Jellyfin made from TMDb count as <see cref="CollectionWeight"/> instead) match exactly. A partial match earns a
+    /// share that grows with how much of the two lists is shared, rare values counting most.
     /// </summary>
-    public double MyCollectionWeight { get; set; } = 1;
+    public double MyCollectionWeight { get; set; } = 5;
 
     /// <summary>Gets or sets a value indicating whether to use the same original language.</summary>
     public bool UseLanguage { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets the points for the same original language. Only added to titles that already
-    /// share something else.
+    /// Gets or sets the points for two titles whose original languages. Only added to titles that already share something else match exactly. A partial match earns a
+    /// share that grows with how much of the two lists is shared, rare values counting most.
     /// </summary>
     public double LanguageWeight { get; set; } = 3;
 
@@ -244,8 +254,8 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool UseCountry { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets the points per shared production country. Only added to titles that already
-    /// share something else.
+    /// Gets or sets the points for two titles whose production country lists. Only added to titles that already share something else match exactly. A partial match earns a
+    /// share that grows with how much of the two lists is shared, rare values counting most.
     /// </summary>
     public double CountryWeight { get; set; } = 3;
 
@@ -274,108 +284,6 @@ public class PluginConfiguration : BasePluginConfiguration
     /// is raised to this age first.
     /// </summary>
     public int RatingFloor { get; set; } = 6;
-
-    /// <summary>Gets or sets a value indicating whether to use discounting common values.</summary>
-    public bool UseRarity { get; set; } = true;
-
-    /// <summary>
-    /// Gets or sets the old single log strength (0–100). The settings page no longer shows it: a
-    /// kind whose own log strength is unset uses this, so a saved value carries over.
-    /// </summary>
-    public int RarityStrengthPercent { get; set; } = 90;
-
-    /// <summary>Gets or sets the rarity curve for genres: Log, Exponential, PowerLaw or None.</summary>
-    public string GenreRarity { get; set; } = "Log";
-
-    /// <summary>Gets or sets the log strength for genres (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
-    public int? GenreLogStrengthPercent { get; set; }
-
-    /// <summary>Gets or sets the exponential half-life for genres, in titles.</summary>
-    public double GenreHalfLife { get; set; } = 200;
-
-    /// <summary>Gets or sets the power-law exponent for genres.</summary>
-    public double GenrePowerLawExponent { get; set; } = 1;
-
-    /// <summary>Gets or sets the rarity curve for tags: Log, Exponential, PowerLaw or None.</summary>
-    public string TagRarity { get; set; } = "Exponential";
-
-    /// <summary>Gets or sets the log strength for tags (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
-    public int? TagLogStrengthPercent { get; set; }
-
-    /// <summary>Gets or sets the exponential half-life for tags, in titles.</summary>
-    public double TagHalfLife { get; set; } = 2;
-
-    /// <summary>Gets or sets the power-law exponent for tags.</summary>
-    public double TagPowerLawExponent { get; set; } = 1;
-
-    /// <summary>Gets or sets the rarity curve for studios and networks: Log, Exponential, PowerLaw or None.</summary>
-    public string StudioRarity { get; set; } = "Log";
-
-    /// <summary>Gets or sets the log strength for studios and networks (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
-    public int? StudioLogStrengthPercent { get; set; }
-
-    /// <summary>Gets or sets the exponential half-life for studios and networks, in titles.</summary>
-    public double StudioHalfLife { get; set; } = 20;
-
-    /// <summary>Gets or sets the power-law exponent for studios and networks.</summary>
-    public double StudioPowerLawExponent { get; set; } = 1;
-
-    /// <summary>Gets or sets the rarity curve for TMDb collections: Log, Exponential, PowerLaw or None.</summary>
-    public string CollectionRarity { get; set; } = "Log";
-
-    /// <summary>Gets or sets the log strength for TMDb collections (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
-    public int? CollectionLogStrengthPercent { get; set; }
-
-    /// <summary>Gets or sets the exponential half-life for TMDb collections, in titles.</summary>
-    public double CollectionHalfLife { get; set; } = 10;
-
-    /// <summary>Gets or sets the power-law exponent for TMDb collections.</summary>
-    public double CollectionPowerLawExponent { get; set; } = 1;
-
-    /// <summary>Gets or sets the rarity curve for your own collections: Log, Exponential, PowerLaw or None.</summary>
-    public string MyCollectionRarity { get; set; } = "Exponential";
-
-    /// <summary>Gets or sets the log strength for your own collections (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
-    public int? MyCollectionLogStrengthPercent { get; set; }
-
-    /// <summary>Gets or sets the exponential half-life for your own collections, in titles.</summary>
-    public double MyCollectionHalfLife { get; set; } = 10;
-
-    /// <summary>Gets or sets the power-law exponent for your own collections.</summary>
-    public double MyCollectionPowerLawExponent { get; set; } = 1;
-
-    /// <summary>Gets or sets the rarity curve for original languages: Log, Exponential, PowerLaw or None.</summary>
-    public string LanguageRarity { get; set; } = "Log";
-
-    /// <summary>Gets or sets the log strength for original languages (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
-    public int? LanguageLogStrengthPercent { get; set; }
-
-    /// <summary>Gets or sets the exponential half-life for original languages, in titles.</summary>
-    public double LanguageHalfLife { get; set; } = 500;
-
-    /// <summary>Gets or sets the power-law exponent for original languages.</summary>
-    public double LanguagePowerLawExponent { get; set; } = 1;
-
-    /// <summary>Gets or sets the rarity curve for production countries: Log, Exponential, PowerLaw or None.</summary>
-    public string CountryRarity { get; set; } = "Log";
-
-    /// <summary>Gets or sets the log strength for production countries (0–100); unset uses <see cref="RarityStrengthPercent"/>.</summary>
-    public int? CountryLogStrengthPercent { get; set; }
-
-    /// <summary>Gets or sets the exponential half-life for production countries, in titles.</summary>
-    public double CountryHalfLife { get; set; } = 200;
-
-    /// <summary>Gets or sets the power-law exponent for production countries.</summary>
-    public double CountryPowerLawExponent { get; set; } = 1;
-
-    /// <summary>Gets or sets a value indicating whether genres only one title has lower the score.</summary>
-    public bool UseGenreMismatch { get; set; } = true;
-
-    /// <summary>
-    /// Gets or sets the percentage of its score a title loses when none of its genres match
-    /// (0–100). Partial mismatches lose proportionally less; rare genres count more.
-    /// </summary>
-    public int GenreMismatchPercent { get; set; } = 40;
 
     /// <summary>Gets or sets a value indicating whether to use the watched penalty.</summary>
     public bool UseWatchedPenalty { get; set; } = true;

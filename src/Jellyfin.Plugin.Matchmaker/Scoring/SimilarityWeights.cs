@@ -41,19 +41,6 @@ public sealed class SimilarityWeights
     public int RatingFloor { get; set; }
 
     /// <summary>
-    /// Gets or sets the log strength, from 0 (no discount) to 1 (a value every title has is worth
-    /// nothing), for a dimension not in <see cref="Curves"/> and for weighting genre mismatches.
-    /// </summary>
-    public double RarityStrength { get; set; }
-
-    /// <summary>
-    /// Gets the rarity curve by dimension, with its setting: the log strength (0 to 1), the
-    /// exponential half-life (in titles) or the power-law exponent. A dimension that isn't listed
-    /// uses the log curve at <see cref="RarityStrength"/>. People are never discounted.
-    /// </summary>
-    public Dictionary<Dimension, (RarityCurve Curve, double Parameter)> Curves { get; } = [];
-
-    /// <summary>
     /// Gets or sets the billing position that counts half. Top billing counts fully, and later
     /// billings count steadily less without ever reaching zero. 0 counts every actor fully.
     /// </summary>
@@ -86,12 +73,6 @@ public sealed class SimilarityWeights
     /// Gets or sets a value indicating whether items with the same IMDb, TMDb or TVDb id count as one title.
     /// </summary>
     public bool MergeDuplicates { get; set; } = true;
-
-    /// <summary>
-    /// Gets or sets the fraction of the score a title loses when none of its genres match
-    /// (0.5 = half); partial mismatches lose proportionally less.
-    /// </summary>
-    public double GenreMismatch { get; set; }
 
     /// <summary>
     /// Gets or sets the points a title earns for being related to the viewed one by a hand-made
@@ -145,9 +126,7 @@ public sealed class SimilarityWeights
             Characters = c.UseCharacters ? NonNegative(c.CharacterWeight) : 0,
             Plot = c.UsePlot ? NonNegative(c.PlotWeight) : 0,
             SimilarTags = c.UseSimilarTags ? NonNegative(c.SimilarTagsWeight) : 0,
-            RarityStrength = c.UseRarity ? Strength(c.GenreLogStrengthPercent ?? c.RarityStrengthPercent) : 0,
             ActorHalfPointBilling = !c.UseBillingCurve || c.ActorHalfPointBilling <= 0 ? 0 : Math.Max(2, c.ActorHalfPointBilling),
-            GenreMismatch = c.UseGenreMismatch ? Math.Clamp(c.GenreMismatchPercent, 0, 100) / 100.0 : 0,
             WatchedPenalty = suggestions
                 ? (c.UseSuggestionsWatchedPenalty ? Math.Clamp(c.SuggestionsWatchedPenaltyPercent, 0, 100) / 100.0 : 0)
                 : (c.UseWatchedPenalty ? Math.Clamp(c.WatchedPenaltyPercent, 0, 100) / 100.0 : 0),
@@ -159,14 +138,6 @@ public sealed class SimilarityWeights
             IgnoredTags = Jellyfin.Plugin.Matchmaker.Plot.TagText.Ignored(c).Select(t => t.ToLowerInvariant()).ToHashSet(StringComparer.Ordinal)
         };
 
-
-        w.Curves[Dimension.Genre] = Curve(c, c.GenreRarity, c.GenreLogStrengthPercent, c.GenreHalfLife, c.GenrePowerLawExponent);
-        w.Curves[Dimension.Tag] = Curve(c, c.TagRarity, c.TagLogStrengthPercent, c.TagHalfLife, c.TagPowerLawExponent);
-        w.Curves[Dimension.Studio] = Curve(c, c.StudioRarity, c.StudioLogStrengthPercent, c.StudioHalfLife, c.StudioPowerLawExponent);
-        w.Curves[Dimension.Collection] = Curve(c, c.CollectionRarity, c.CollectionLogStrengthPercent, c.CollectionHalfLife, c.CollectionPowerLawExponent);
-        w.Curves[Dimension.MyCollection] = Curve(c, c.MyCollectionRarity, c.MyCollectionLogStrengthPercent, c.MyCollectionHalfLife, c.MyCollectionPowerLawExponent);
-        w.Curves[Dimension.Language] = Curve(c, c.LanguageRarity, c.LanguageLogStrengthPercent, c.LanguageHalfLife, c.LanguagePowerLawExponent);
-        w.Curves[Dimension.Country] = Curve(c, c.CountryRarity, c.CountryLogStrengthPercent, c.CountryHalfLife, c.CountryPowerLawExponent);
 
         w.PerMatch[Dimension.Genre] = c.UseGenres ? NonNegative(c.GenreWeight) : 0;
         w.PerMatch[Dimension.Tag] = c.UseTags ? NonNegative(c.TagWeight) : 0;
@@ -187,40 +158,4 @@ public sealed class SimilarityWeights
 
     private static double NonNegative(double value) => double.IsFinite(value) ? Math.Max(0, value) : 0;
 
-    private static double Strength(int percent) => Math.Clamp(percent, 0, 100) / 100.0;
-
-    /// <summary>
-    /// Reads one kind's curve setting. "Discount common values" off gives no discount. An unknown
-    /// name, or a half-life or exponent that isn't positive, falls back to the log curve. The
-    /// names "Shared" and "HalfLife" from earlier builds still read as log and exponential.
-    /// </summary>
-    private static (RarityCurve Curve, double Parameter) Curve(
-        PluginConfiguration c,
-        string? name,
-        int? logStrengthPercent,
-        double halfLife,
-        double exponent)
-    {
-        var strength = Strength(logStrengthPercent ?? c.RarityStrengthPercent);
-        if (!c.UseRarity)
-        {
-            return (RarityCurve.None, 0);
-        }
-
-        RarityCurve curve = name?.Trim().ToLowerInvariant() switch
-        {
-            "exponential" or "halflife" => RarityCurve.Exponential,
-            "powerlaw" => RarityCurve.PowerLaw,
-            "none" => RarityCurve.None,
-            _ => RarityCurve.Log
-        };
-
-        return curve switch
-        {
-            RarityCurve.None => (RarityCurve.None, 0),
-            RarityCurve.Exponential when halfLife > 0 && double.IsFinite(halfLife) => (RarityCurve.Exponential, halfLife),
-            RarityCurve.PowerLaw when exponent > 0 && double.IsFinite(exponent) => (RarityCurve.PowerLaw, exponent),
-            _ => (RarityCurve.Log, strength)
-        };
-    }
 }
