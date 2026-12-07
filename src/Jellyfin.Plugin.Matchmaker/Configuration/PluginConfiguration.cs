@@ -136,7 +136,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the "Tag importance" list, comma- or line-separated. A tag on its own counts for
     /// nothing: not in exact tag matching, and not in the Meilisearch tags embedding. "tag = 0.3"
     /// scales the tag's weight in exact tag matching instead. Starts with TMDb keywords about how a
-    /// film was made or released (such as "duringcreditsstinger"), all ignored. The name is kept
+    /// film was made or released (such as "*stinger" and "based on *"), all ignored. The name is kept
     /// from when this was the "Tags to ignore" list, so saved lists carry over.
     /// </summary>
     public string IgnoredTags { get; set; } = Plot.TagText.DefaultIgnored;
@@ -175,7 +175,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the points for two titles whose genre lists match exactly. A partial match earns a
     /// share that grows with how much of the two lists is shared, rare values counting most.
     /// </summary>
-    public double GenreWeight { get; set; } = 4;
+    public double GenreWeight { get; set; } = 3;
 
     /// <summary>Gets or sets a value indicating whether to use shared tags.</summary>
     public bool UseTags { get; set; } = true;
@@ -184,7 +184,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the points for two titles whose tag lists match exactly. A partial match earns a
     /// share that grows with how much of the two lists is shared, rare values counting most.
     /// </summary>
-    public double TagWeight { get; set; } = 20;
+    public double TagWeight { get; set; } = 30;
 
     /// <summary>Gets or sets a value indicating whether to use shared studios and networks.</summary>
     public bool UseStudios { get; set; } = true;
@@ -193,7 +193,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the points for two titles whose studio and network lists match exactly. A partial match earns a
     /// share that grows with how much of the two lists is shared, rare values counting most.
     /// </summary>
-    public double StudioWeight { get; set; } = 3;
+    public double StudioWeight { get; set; } = 1;
 
     /// <summary>Gets or sets a value indicating whether to use the same-collection bonus.</summary>
     public bool UseCollection { get; set; } = true;
@@ -232,7 +232,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the points for two titles whose lists of your own collections (collections Jellyfin made from TMDb count as <see cref="CollectionWeight"/> instead) match exactly. A partial match earns a
     /// share that grows with how much of the two lists is shared, rare values counting most.
     /// </summary>
-    public double MyCollectionWeight { get; set; } = 5;
+    public double MyCollectionWeight { get; set; } = 2;
 
     /// <summary>Gets or sets a value indicating whether to use the same original language.</summary>
     public bool UseLanguage { get; set; } = true;
@@ -241,7 +241,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the points for two titles whose original languages. Only added to titles that already share something else match exactly. A partial match earns a
     /// share that grows with how much of the two lists is shared, rare values counting most.
     /// </summary>
-    public double LanguageWeight { get; set; } = 3;
+    public double LanguageWeight { get; set; } = 1;
 
     /// <summary>Gets or sets a value indicating whether to use production countries.</summary>
     public bool UseCountry { get; set; } = true;
@@ -250,7 +250,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the points for two titles whose production country lists. Only added to titles that already share something else match exactly. A partial match earns a
     /// share that grows with how much of the two lists is shared, rare values counting most.
     /// </summary>
-    public double CountryWeight { get; set; } = 3;
+    public double CountryWeight { get; set; } = 1;
 
     /// <summary>Gets or sets a value indicating whether to use year proximity.</summary>
     public bool UseYear { get; set; } = true;
@@ -291,7 +291,7 @@ public class PluginConfiguration : BasePluginConfiguration
     /// Gets or sets the percentage of its score a watched title loses in the Suggestions tab's
     /// rows (0–100). High, so watched titles sink to the end of a row without leaving it empty.
     /// </summary>
-    public int SuggestionsWatchedPenaltyPercent { get; set; } = 95;
+    public int SuggestionsWatchedPenaltyPercent { get; set; } = 90;
 
     /// <summary>
     /// Gets or sets a value indicating whether items with the same IMDb, TMDb or TVDb id count

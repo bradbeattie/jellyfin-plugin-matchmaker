@@ -286,7 +286,7 @@ public sealed class LibraryFeatureIndex : IDisposable
 
     private static List<PlotDocument> PlotDocuments(BaseItemKind kind, IReadOnlyList<BaseItem> items, PluginConfiguration? config)
     {
-        var excluded = TagText.Ignored(config);
+        var excluded = TagText.Lookup(config);
         return items
             .Select(i => new PlotDocument(i.Id.ToString("N"), kind.ToString(), i.Tagline, i.Overview, TagText.Build(i.Tags, excluded)))
             .ToList();

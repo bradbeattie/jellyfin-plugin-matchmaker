@@ -31,6 +31,9 @@ public sealed class FeatureIndex
     private readonly CharacterIndex _characters;
     private readonly double[]?[] _norms;
 
+    // The importance of every indexed tag that isn't 1, for the last "Tag importance" list seen.
+    private TagScaleCache? _tagScales;
+
     private FeatureIndex(
         ItemFeatures[] items,
         Dictionary<Guid, int> byId,
@@ -688,7 +691,7 @@ public sealed class FeatureIndex
     private void ScoreSet(Dimension dimension, double weight, ItemFeatures source, SimilarityWeights weights, HashSet<int> self, Accumulator acc, bool explain)
     {
         var postings = _postings[(int)dimension];
-        var importance = dimension == Dimension.Tag ? weights.TagImportance : null;
+        var importance = dimension == Dimension.Tag && !weights.TagImportance.IsEmpty ? weights.TagImportance : null;
         var supporting = IsSupporting(dimension);
         double sourceNorm = 0;
         var shared = new Dictionary<int, double>();
@@ -702,7 +705,7 @@ public sealed class FeatureIndex
         foreach (var (_, key, display) in Normalize(source.Get(dimension)))
         {
             // The "Tag importance" list scales a tag's weight; 0 ignores it.
-            var scale = importance?.GetValueOrDefault(key, 1) ?? 1;
+            var scale = importance?.For(key) ?? 1;
             if (scale == 0)
             {
                 continue;
@@ -748,15 +751,12 @@ public sealed class FeatureIndex
         // The candidates' precomputed lengths count every tag at importance 1: rescale the
         // listed ones, which takes ignored tags out altogether.
         Dictionary<int, double>? rescaled = null;
-        if (importance is { Count: > 0 })
+        if (importance is not null)
         {
             rescaled = [];
-            foreach (var (key, scale) in importance)
+            foreach (var (key, scale) in TagScales(importance))
             {
-                if (scale == 1 || !postings.TryGetValue(key, out var list))
-                {
-                    continue;
-                }
+                var list = postings[key];
 
                 var w = Weight(list.Count);
                 foreach (var posting in list)
@@ -782,6 +782,34 @@ public sealed class FeatureIndex
             acc.Add(item, weight * share, names is null ? null : DescribeSet(dimension, share, names[item]), KindOf(dimension));
         }
     }
+
+    /// <summary>
+    /// The importance of every indexed tag whose importance isn't 1. Patterns such as "* director"
+    /// need every tag checked, so the answer is kept until the list changes.
+    /// </summary>
+    private Dictionary<string, double> TagScales(TagImportance importance)
+    {
+        var cached = _tagScales;
+        if (cached is not null && cached.Signature == importance.Signature)
+        {
+            return cached.Scales;
+        }
+
+        var scales = new Dictionary<string, double>(StringComparer.Ordinal);
+        foreach (var key in _postings[(int)Dimension.Tag].Keys)
+        {
+            var scale = importance.For(key);
+            if (scale != 1)
+            {
+                scales[key] = scale;
+            }
+        }
+
+        _tagScales = new TagScaleCache(importance.Signature, scales);
+        return scales;
+    }
+
+    private sealed record TagScaleCache(string Signature, Dictionary<string, double> Scales);
 
     /// <summary>
     /// The weight of one billing position: 1 for top billing, falling steadily so that billing

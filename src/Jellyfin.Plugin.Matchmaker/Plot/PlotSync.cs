@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Nodes;
 using Jellyfin.Plugin.Matchmaker.Configuration;
+using Jellyfin.Plugin.Matchmaker.Scoring;
 using System.Threading;
 using System.Threading.Tasks;
 
@@ -276,13 +277,13 @@ public static class TagText
     /// <summary>
     /// The default list: TMDb keywords that describe how a film was made or released rather than
     /// what it's about. Shared, they'd link unrelated films (every film in a big franchise has a stinger).
+    /// "based on *" covers source material (novels, comics, games and so on); a true story or a real
+    /// person says something about the film itself, so those two stay at their usual weight.
+    /// Written as the settings page writes it, so the default never shows as an unsaved change.
     /// </summary>
     public const string DefaultIgnored =
-        "duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, "
-        + "woman director, female director, independent film, short film, "
-        + "based on novel or book, based on novel, based on book, based on comic, based on play or musical, "
-        + "based on short story, based on video game, based on tv series, based on manga, "
-        + "\"based on song, poem or rhyme\", "
+        "*stinger, *credits scene, * director, independent film, short film, "
+        + "based on *, based on true story = 1, based on real person = 1, "
         + "sequel, prequel, remake, reboot, spin off, 3d, imax";
 
     /// <summary>
@@ -293,6 +294,13 @@ public static class TagText
     /// <returns>The tags, case-insensitive.</returns>
     public static IReadOnlySet<string> Ignored(PluginConfiguration? config)
         => Importance(config).Where(t => t.Value == 0).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The "Tag importance" list from the settings, ready to look tags up in, patterns included.
+    /// </summary>
+    /// <param name="config">The settings.</param>
+    /// <returns>The list.</returns>
+    public static TagImportance Lookup(PluginConfiguration? config) => new(Importance(config));
 
     /// <summary>
     /// Each listed tag's importance from the settings: the "Tag importance" list, plus anything
@@ -345,6 +353,22 @@ public static class TagText
     /// <param name="ignored">Tags to leave out (case-insensitive).</param>
     /// <returns>The text, or null when nothing is left.</returns>
     public static string? Build(IEnumerable<string>? tags, IReadOnlySet<string>? ignored = null)
+        => Build(tags, tag => ignored?.Contains(tag) == true);
+
+    /// <summary>
+    /// Joins a title's tags into one comma-separated list, leaving out tags at importance 0
+    /// (patterns included), duplicates and blanks.
+    /// </summary>
+    /// <param name="tags">The title's tags.</param>
+    /// <param name="importance">The "Tag importance" list.</param>
+    /// <returns>The text, or null when nothing is left.</returns>
+    public static string? Build(IEnumerable<string>? tags, TagImportance importance)
+    {
+        ArgumentNullException.ThrowIfNull(importance);
+        return Build(tags, tag => importance.For(tag) == 0);
+    }
+
+    private static string? Build(IEnumerable<string>? tags, Func<string, bool> leaveOut)
     {
         if (tags is null)
         {
@@ -356,7 +380,7 @@ public static class TagText
         foreach (var raw in tags)
         {
             var tag = raw?.Trim();
-            if (string.IsNullOrEmpty(tag) || ignored?.Contains(tag) == true || !seen.Add(tag))
+            if (string.IsNullOrEmpty(tag) || leaveOut(tag) || !seen.Add(tag))
             {
                 continue;
             }

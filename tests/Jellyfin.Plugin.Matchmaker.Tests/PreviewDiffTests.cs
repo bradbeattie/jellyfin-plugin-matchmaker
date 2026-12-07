@@ -89,7 +89,7 @@ public class PreviewDiffTests
         var b = new PluginConfiguration();
         Assert.False(PreviewDiff.Differs(a, b));
 
-        b.GenreWeight = 3;
+        b.GenreWeight = 5;
         Assert.True(PreviewDiff.Differs(a, b));
 
         b.GenreWeight = a.GenreWeight;

@@ -705,7 +705,7 @@ public class PlotTests
     [Fact]
     public void TagTextDropsIgnoredTagsAndRepeats()
     {
-        var ignored = TagText.Ignored(new Configuration.PluginConfiguration { IgnoredTags = TagText.DefaultIgnored + ",\n 4K \n Watched with Dad,," });
+        var ignored = TagText.Lookup(new Configuration.PluginConfiguration { IgnoredTags = TagText.DefaultIgnored + ",\n 4K \n Watched with Dad,," });
 
         var text = TagText.Build(["heist", "duringcreditsstinger", "Based On Novel Or Book", "4k", "Port Ellis", "HEIST", " ", "watched with dad", "casino"], ignored);
 
@@ -721,7 +721,7 @@ public class PlotTests
         var ignored = TagText.Ignored(new Configuration.PluginConfiguration { ExcludedEmbeddingTags = "4K" });
 
         Assert.Contains("4k", ignored);
-        Assert.Contains("duringcreditsstinger", ignored); // defaults still there
+        Assert.Contains("*stinger", ignored); // defaults still there
     }
 
     [Fact]
@@ -822,7 +822,7 @@ public class PlotTests
         var tags = TagText.Parse("heist, \"based on song, poem or rhyme\",casino\n\"unclosed, quote\nlast");
         Assert.Equal(["based on song, poem or rhyme", "casino", "heist", "last", "unclosed, quote"], tags.Order(StringComparer.Ordinal));
 
-        var ignored = TagText.Ignored(new Configuration.PluginConfiguration());
+        var ignored = TagText.Ignored(new Configuration.PluginConfiguration { IgnoredTags = "\"based on song, poem or rhyme\"" });
         Assert.Contains("Based on song, poem or rhyme", ignored);
         Assert.DoesNotContain("based on song", ignored);
         Assert.DoesNotContain("poem or rhyme", ignored);
@@ -841,6 +841,53 @@ public class PlotTests
         Assert.Equal(0, importance["negative"]);       // floored
         Assert.False(importance.ContainsKey("broken")); // a number that doesn't parse skips the entry
         Assert.Equal(0, importance["x, y"]);
+    }
+
+    [Fact]
+    public void TagPatternsUseAStarForAnyText()
+    {
+        var importance = new Scoring.TagImportance(TagText.ParseImportance(
+            "* director, *stinger, based on * = 0.5, based on novel* = 0.2, based on novel or book = 3, (film)*. = 2, a* = 4, *b = 5"));
+
+        Assert.Equal(0, importance.For("Woman Director"));
+        Assert.Equal(0, importance.For("duringcreditsstinger"));
+        Assert.Equal(0, importance.For("stinger"));                 // "*" can stand for nothing
+        Assert.Equal(1, importance.For("director"));                // "* director" needs the space
+        Assert.Equal(0.5, importance.For("based on manga"));
+        Assert.Equal(0.2, importance.For("based on novel"));        // the longer pattern wins
+        Assert.Equal(3, importance.For("Based on novel or book"));  // a tag written out in full beats any pattern
+        Assert.Equal(2, importance.For("(film)x."));               // other characters are taken literally
+        Assert.Equal(1, importance.For("(film)xy"));
+        Assert.Equal(5, importance.For("ab"));                      // equal length: the one listed last
+        Assert.Equal(1, importance.For("heist"));
+    }
+
+    [Fact]
+    public void TheDefaultsIgnoreHowAFilmWasMadeButNotWhatItsAbout()
+    {
+        var defaults = TagText.Lookup(new Configuration.PluginConfiguration());
+
+        foreach (var tag in new[]
+        {
+            "duringcreditsstinger", "aftercreditsstinger", "post-credits scene", "mid-credits scene", "woman director", "female director",
+            "based on novel or book", "based on comic", "based on song, poem or rhyme", "based on manga", "based on video game", "sequel", "imax"
+        })
+        {
+            Assert.Equal(0, defaults.For(tag));
+        }
+
+        foreach (var tag in new[] { "based on true story", "based on real person", "director", "heist", "time travel" })
+        {
+            Assert.Equal(1, defaults.For(tag));
+        }
+    }
+
+    [Fact]
+    public void TagPatternsLeaveTagsOutOfTheEmbedding()
+    {
+        var config = new Configuration.PluginConfiguration { IgnoredTags = "*stinger, based on *, kidnapping = 0.3" };
+
+        Assert.Equal("heist, kidnapping", TagText.Build(["heist", "aftercreditsstinger", "Based on manga", "kidnapping"], TagText.Lookup(config)));
     }
 
     [Fact]

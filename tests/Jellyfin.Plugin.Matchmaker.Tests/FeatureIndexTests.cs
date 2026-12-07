@@ -991,7 +991,23 @@ public class FeatureIndexTests
         // Two titles whose tags match exactly still earn full points.
         var exact = Film("Exact").With(Dimension.Tag, ["spotty", "heist", .. Own("source")]);
         var both = Score(source, filler.Append(exact), SimilarityWeights.FromConfiguration(new PluginConfiguration { IgnoredTags = "spotty = 0.3" }));
-        Assert.Equal(20, both.Single(r => r.Name == "Exact").Score, 6);
+        Assert.Equal(30, both.Single(r => r.Name == "Exact").Score, 6);
+    }
+
+    [Fact]
+    public void TagPatternsApplyToMatching()
+    {
+        var source = Film("Source").With(Dimension.Tag, "woman director", "heist");
+        var director = Film("Same director tag").With(Dimension.Tag, "Woman Director");
+        var heist = Film("Same heist tag").With(Dimension.Tag, "heist");
+        var filler = Enumerable.Range(0, 10).Select(i => Film("Filler " + i).With(Dimension.Tag, "filler"));
+
+        var results = Score(source, filler.Append(director).Append(heist), SimilarityWeights.FromConfiguration(new PluginConfiguration { IgnoredTags = "* director" }), new ScoreRequest { Explain = true });
+
+        // With the director tag ignored on both sides, the heist tag is the whole list: an exact match.
+        var only = Assert.Single(results);
+        Assert.Equal("Same heist tag", only.Name);
+        Assert.Equal(30, only.Score, 6);
     }
 
     [Fact]
@@ -1200,10 +1216,12 @@ public class FeatureIndexTests
 
         Assert.Equal(1, w.For(Dimension.Director));
         Assert.Equal(1, w.For(Dimension.Actor));
-        Assert.Equal(20, w.For(Dimension.Tag));
-        Assert.Equal(4, w.For(Dimension.Genre));
-        Assert.Equal(3, w.For(Dimension.Studio));
-        Assert.Equal(5, w.For(Dimension.MyCollection));
+        Assert.Equal(30, w.For(Dimension.Tag));
+        Assert.Equal(3, w.For(Dimension.Genre));
+        Assert.Equal(1, w.For(Dimension.Studio));
+        Assert.Equal(2, w.For(Dimension.MyCollection));
+        Assert.Equal(1, w.For(Dimension.Language));
+        Assert.Equal(1, w.For(Dimension.Country));
         Assert.Equal(5, w.ActorHalfPointBilling);
         Assert.Equal(10, w.SharedPeople);
         Assert.Equal(10, w.Characters);
@@ -1214,6 +1232,6 @@ public class FeatureIndexTests
         Assert.Equal(3, w.RatingRange);
         Assert.Equal(6, w.RatingFloor);
         Assert.Equal(0.2, w.WatchedPenalty, 6);
-        Assert.Equal(0.95, SimilarityWeights.FromConfiguration(new PluginConfiguration(), suggestions: true).WatchedPenalty, 6);
+        Assert.Equal(0.9, SimilarityWeights.FromConfiguration(new PluginConfiguration(), suggestions: true).WatchedPenalty, 6);
     }
 }

@@ -66,16 +66,16 @@ Matchmaker compares the whole lists of these, and the points are for an exact ma
 
 | What both titles have | Default points | Notes |
 |---|---|---|
-| Genres | 4 | |
-| Tags | 20 | The "Tag importance" table sets how much a tag counts. At 0 a tag is ignored, and at 0.3 it counts 30% of its usual weight. |
-| Studios or networks | 3 | |
-| Collections that you made | 5 | Collections that Jellyfin made from TMDb count as a TMDb collection instead. |
-| Original language | 3 | This only counts if the titles already share something else. |
-| Production countries | 3 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
+| Genres | 3 | |
+| Tags | 30 | The "Tag importance" table sets how much a tag counts. At 0 a tag is ignored, and at 0.3 it counts 30% of its usual weight. A `*` stands for any text, as in `* director` or `based on *`. A tag written out in full beats a pattern, and a longer pattern beats a shorter one. |
+| Studios or networks | 1 | |
+| Collections that you made | 2 | Collections that Jellyfin made from TMDb count as a TMDb collection instead. |
+| Original language | 1 | This only counts if the titles already share something else. |
+| Production countries | 1 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
 
 Two titles whose lists match exactly earn the full points, however common the values are. A partial match earns a share. Each value is weighted by the square of its rarity, where rarity is ln((titles + 1) ÷ titles that have it). The share is the square root of the cosine similarity of the two weighted lists. In practice:
 
-- **Rare values count most.** In a library of 200 films with 8 or 9 tags each, one shared tag that 3 films have earns about 14 of the 20 tag points. One shared tag that 100 films have earns under 1.
+- **Rare values count most.** In a library of 200 films with 8 or 9 tags each, one shared tag that 3 films have earns about 70% of the tag points. One shared tag that 100 films have earns under 5%.
 - **Values no other title has don't count.** They can never match, so they don't water down a title's other values.
 - **More values don't mean more chances.** A title's extra values lengthen its side of the comparison, so a film with 40 tags gains nothing over one with 8 that shares the same tags.
 
@@ -90,7 +90,7 @@ Matchmaker also adds these bonuses:
 
 Matchmaker then applies one penalty:
 
-- **Watched:** A watched title loses 20% of its score in More Like This, and 95% in Suggestions rows. A series counts as watched once you have played every episode.
+- **Watched:** A watched title loses 20% of its score in More Like This, and 90% in Suggestions rows. A series counts as watched once you have played every episode.
 
 You can switch off any feature and change any number on the settings page. The **Preview** tab shows the top results for any title, with a line-by-line breakdown of each score. The preview uses your unsaved settings. It also shows what Jellyfin would list without this plugin, and it can score a single pair of titles. You can look a title up by its name, its details-page link, an IMDb or TMDb link, or an id such as `tt0133093`, `tmdb:603` or `tvdb:121361`. A `tmdb:` id means a movie, as it does in sets. For a series, use its TMDb link or its TVDb id.
 
