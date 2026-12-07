@@ -346,7 +346,9 @@ public partial class MatchmakerController : ControllerBase
             Score = Math.Round(s.Score, 1),
             Watched = s.Watched,
             Sets = s.Sets ?? [],
-            Reasons = (s.Reasons ?? []).Select(r =>
+            // A line worth less than a twentieth of a point would show as +0.0, so it's left out.
+            // Set lines stay even at zero points, because they name the shared set.
+            Reasons = (s.Reasons ?? []).Where(r => r.Kind == ReasonKind.Set || Math.Round(r.Points, 1) != 0).Select(r =>
             {
                 var reason = new PreviewReason { Reason = r.Reason, Points = Math.Round(r.Points, 1), IsSet = r.Kind == ReasonKind.Set };
 
