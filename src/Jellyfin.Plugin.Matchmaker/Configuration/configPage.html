@@ -11,7 +11,8 @@
                 <!-- Sizing is inline on purpose: the emby-* stylesheets aren't always loaded for plugin pages. -->
                 <style>
                     #MatchmakerConfigPage .ws-grid { display: grid; grid-template-columns: minmax(12em, 18em) 7em 1fr; gap: 0.5em 1em; align-items: center; margin-bottom: 1.5em; }
-                    #MatchmakerConfigPage .ws-rarity { grid-template-columns: minmax(12em, 18em) 11em 7em 1fr; }
+                    #MatchmakerConfigPage .ws-rarity { grid-template-columns: minmax(11em, 18em) 9em 8em 8em 8em; min-width: 46em; }
+                    #MatchmakerConfigPage .ws-scroll { overflow-x: auto; }
                     #MatchmakerConfigPage .ws-grid select { width: 100%; box-sizing: border-box; padding: 0.35em 0.5em; font-size: 1em; }
                     #MatchmakerConfigPage .ws-grid input[type=number] { width: 100%; box-sizing: border-box; padding: 0.35em 0.5em; font-size: 1em; }
                     #MatchmakerConfigPage .ws-wide { display: grid; grid-template-columns: minmax(12em, 18em) 1fr; gap: 0.5em 1em; align-items: center; margin-bottom: 1em; }
@@ -151,7 +152,7 @@
 
                         <h3>Adjustments</h3>
                         <div class="ws-grid">
-                            <label class="ws-check"><input type="checkbox" id="wsUseRarity"> Discount common values (%)</label><input type="number" step="1" min="0" max="100" id="wsRarityStrengthPercent"><span class="ws-hint">A genre, tag, studio or collection that many titles share is worth less. Shared people are never discounted.</span>
+                            <label class="ws-check"><input type="checkbox" id="wsUseRarity"> Discount common values</label><span></span><span class="ws-hint">A genre, tag, studio or collection that many titles share is worth less. Choose how much less for each kind below. Shared people are never discounted.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseGenreMismatch"> Different genres penalty (%)</label><input type="number" step="1" min="0" max="100" id="wsGenreMismatchPercent"><span class="ws-hint">This is the share of its score that a title loses when none of its genres match. A partial match loses less.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseWatchedPenalty"> Watched penalty for More Like This (%)</label><input type="number" step="1" min="0" max="100" id="wsWatchedPenaltyPercent"><span class="ws-hint">This is the share of its score that a watched title loses.</span>
                             <label class="ws-check"><input type="checkbox" id="wsUseSuggestionsWatchedPenalty"> Watched penalty for Suggestions (%)</label><input type="number" step="1" min="0" max="100" id="wsSuggestionsWatchedPenaltyPercent"><span class="ws-hint">This does the same for Suggestions rows. Its default is high, which moves watched titles to the end of each row.</span>
@@ -160,16 +161,18 @@
                         </div>
 
                         <h4 style="margin: -0.5em 0 0.3em;">Rarity curve for each kind of value</h4>
-                        <div class="ws-hint" style="margin-bottom: 0.6em;">"Shared discount" uses the "Discount common values" percentage. "Half-life" gives full points to a value that only two titles have. The points halve for every this many more titles that have it, and a value worth under 1% doesn't count. "No discount" always gives full points. Unticking "Discount common values" turns off every curve.</div>
+                        <div class="ws-hint" style="margin-bottom: 0.6em;">Every curve gives full points to a value that only two titles have. <b>Log</b> slopes gently: a value that every title has keeps (100 − strength)% of its points. <b>Exponential</b> halves the points for every half-life more titles that have the value. <b>Power law</b> multiplies the points by (2 ÷ titles) to the power of the exponent, so each doubling of the titles keeps 2<sup>−exponent</sup> of them. A value worth under 1% of its points doesn't count. <b>No discount</b> always gives full points. Only the setting for the chosen curve applies.</div>
+                        <div class="ws-scroll">
                         <div class="ws-grid ws-rarity">
-                            <span class="ws-hint">Kind</span><span class="ws-hint">Curve</span><span class="ws-hint">Half-life (titles)</span><span></span>
-                            <label for="wsGenreRarity">Genre</label><select id="wsGenreRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsGenreHalfLife" aria-label="Genre half-life (titles)"><span></span>
-                            <label for="wsTagRarity">Tag</label><select id="wsTagRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsTagHalfLife" aria-label="Tag half-life (titles)"><span></span>
-                            <label for="wsStudioRarity">Studio or network</label><select id="wsStudioRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsStudioHalfLife" aria-label="Studio or network half-life (titles)"><span></span>
-                            <label for="wsCollectionRarity">Same TMDb collection</label><select id="wsCollectionRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsCollectionHalfLife" aria-label="Same TMDb collection half-life (titles)"><span></span>
-                            <label for="wsMyCollectionRarity">Same collection of yours</label><select id="wsMyCollectionRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsMyCollectionHalfLife" aria-label="Same collection of yours half-life (titles)"><span></span>
-                            <label for="wsLanguageRarity">Original language</label><select id="wsLanguageRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsLanguageHalfLife" aria-label="Original language half-life (titles)"><span></span>
-                            <label for="wsCountryRarity">Production country</label><select id="wsCountryRarity"><option value="Shared">Shared discount</option><option value="HalfLife">Half-life</option><option value="None">No discount</option></select><input type="number" step="any" min="0" id="wsCountryHalfLife" aria-label="Production country half-life (titles)"><span></span>
+                            <span class="ws-hint">Kind</span><span class="ws-hint">Curve</span><span class="ws-hint">Log strength (%)</span><span class="ws-hint">Half-life (titles)</span><span class="ws-hint">Power-law exponent</span>
+                            <label for="wsGenreRarity">Genre</label><select id="wsGenreRarity"><option value="Log">Log</option><option value="Exponential">Exponential</option><option value="PowerLaw">Power law</option><option value="None">No discount</option></select><input type="number" step="1" min="0" max="100" id="wsGenreLogStrengthPercent" aria-label="Genre log strength (%)"><input type="number" step="any" min="0" id="wsGenreHalfLife" aria-label="Genre half-life (titles)"><input type="number" step="any" min="0" id="wsGenrePowerLawExponent" aria-label="Genre power-law exponent">
+                            <label for="wsTagRarity">Tag</label><select id="wsTagRarity"><option value="Log">Log</option><option value="Exponential">Exponential</option><option value="PowerLaw">Power law</option><option value="None">No discount</option></select><input type="number" step="1" min="0" max="100" id="wsTagLogStrengthPercent" aria-label="Tag log strength (%)"><input type="number" step="any" min="0" id="wsTagHalfLife" aria-label="Tag half-life (titles)"><input type="number" step="any" min="0" id="wsTagPowerLawExponent" aria-label="Tag power-law exponent">
+                            <label for="wsStudioRarity">Studio or network</label><select id="wsStudioRarity"><option value="Log">Log</option><option value="Exponential">Exponential</option><option value="PowerLaw">Power law</option><option value="None">No discount</option></select><input type="number" step="1" min="0" max="100" id="wsStudioLogStrengthPercent" aria-label="Studio or network log strength (%)"><input type="number" step="any" min="0" id="wsStudioHalfLife" aria-label="Studio or network half-life (titles)"><input type="number" step="any" min="0" id="wsStudioPowerLawExponent" aria-label="Studio or network power-law exponent">
+                            <label for="wsCollectionRarity">Same TMDb collection</label><select id="wsCollectionRarity"><option value="Log">Log</option><option value="Exponential">Exponential</option><option value="PowerLaw">Power law</option><option value="None">No discount</option></select><input type="number" step="1" min="0" max="100" id="wsCollectionLogStrengthPercent" aria-label="Same TMDb collection log strength (%)"><input type="number" step="any" min="0" id="wsCollectionHalfLife" aria-label="Same TMDb collection half-life (titles)"><input type="number" step="any" min="0" id="wsCollectionPowerLawExponent" aria-label="Same TMDb collection power-law exponent">
+                            <label for="wsMyCollectionRarity">Same collection of yours</label><select id="wsMyCollectionRarity"><option value="Log">Log</option><option value="Exponential">Exponential</option><option value="PowerLaw">Power law</option><option value="None">No discount</option></select><input type="number" step="1" min="0" max="100" id="wsMyCollectionLogStrengthPercent" aria-label="Same collection of yours log strength (%)"><input type="number" step="any" min="0" id="wsMyCollectionHalfLife" aria-label="Same collection of yours half-life (titles)"><input type="number" step="any" min="0" id="wsMyCollectionPowerLawExponent" aria-label="Same collection of yours power-law exponent">
+                            <label for="wsLanguageRarity">Original language</label><select id="wsLanguageRarity"><option value="Log">Log</option><option value="Exponential">Exponential</option><option value="PowerLaw">Power law</option><option value="None">No discount</option></select><input type="number" step="1" min="0" max="100" id="wsLanguageLogStrengthPercent" aria-label="Original language log strength (%)"><input type="number" step="any" min="0" id="wsLanguageHalfLife" aria-label="Original language half-life (titles)"><input type="number" step="any" min="0" id="wsLanguagePowerLawExponent" aria-label="Original language power-law exponent">
+                            <label for="wsCountryRarity">Production country</label><select id="wsCountryRarity"><option value="Log">Log</option><option value="Exponential">Exponential</option><option value="PowerLaw">Power law</option><option value="None">No discount</option></select><input type="number" step="1" min="0" max="100" id="wsCountryLogStrengthPercent" aria-label="Production country log strength (%)"><input type="number" step="any" min="0" id="wsCountryHalfLife" aria-label="Production country half-life (titles)"><input type="number" step="any" min="0" id="wsCountryPowerLawExponent" aria-label="Production country power-law exponent">
+                        </div>
                         </div>
                     </div>
 
@@ -239,8 +242,14 @@
                     UseCollection: true, CollectionWeight: 20, UseCollectionLimit: true, CollectionLimit: 1, UseOtherCollectionLimit: true, OtherCollectionLimit: 1, UseMyCollections: true, MyCollectionWeight: 2,
                     UseLanguage: true, LanguageWeight: 3, UseCountry: true, CountryWeight: 3,
                     UseYear: true, YearWeight: 1, YearRange: 30, UseRating: true, RatingWeight: 2, RatingRange: 3, RatingFloor: 6,
-                    UseRarity: true, RarityStrengthPercent: 90,
-                    GenreRarity: 'Shared', GenreHalfLife: 200, TagRarity: 'HalfLife', TagHalfLife: 2, StudioRarity: 'Shared', StudioHalfLife: 20, CollectionRarity: 'Shared', CollectionHalfLife: 10, MyCollectionRarity: 'HalfLife', MyCollectionHalfLife: 10, LanguageRarity: 'Shared', LanguageHalfLife: 500, CountryRarity: 'Shared', CountryHalfLife: 200,
+                    UseRarity: true,
+                    GenreRarity: 'Log', GenreLogStrengthPercent: 90, GenreHalfLife: 200, GenrePowerLawExponent: 1,
+                    TagRarity: 'Exponential', TagLogStrengthPercent: 90, TagHalfLife: 2, TagPowerLawExponent: 1,
+                    StudioRarity: 'Log', StudioLogStrengthPercent: 90, StudioHalfLife: 20, StudioPowerLawExponent: 1,
+                    CollectionRarity: 'Log', CollectionLogStrengthPercent: 90, CollectionHalfLife: 10, CollectionPowerLawExponent: 1,
+                    MyCollectionRarity: 'Exponential', MyCollectionLogStrengthPercent: 90, MyCollectionHalfLife: 10, MyCollectionPowerLawExponent: 1,
+                    LanguageRarity: 'Log', LanguageLogStrengthPercent: 90, LanguageHalfLife: 500, LanguagePowerLawExponent: 1,
+                    CountryRarity: 'Log', CountryLogStrengthPercent: 90, CountryHalfLife: 200, CountryPowerLawExponent: 1,
                     UseGenreMismatch: true, GenreMismatchPercent: 40, UseWatchedPenalty: true, WatchedPenaltyPercent: 20, UseSuggestionsWatchedPenalty: true, SuggestionsWatchedPenaltyPercent: 95,
                     MergeDuplicates: true, MinimumScore: 0,
                     UseSets: true, SetBonus: 100, Sets: "# Each group: a unique name, then a list of ids that all relate to each other.\n# A nested list relates to the rest of the group but not within itself:\n#   Name: [A, [B, C]]   ->  A-B and A-C, but not B-C\n# Ids: tt... (IMDb), \"tmdb:...\" (TMDb movie) or \"tvdb:...\" (TVDb series);\n# quote tmdb: and tvdb: ids inside [ ].\n",
@@ -249,7 +258,7 @@
                     UseSimilarTags: true, SimilarTagsWeight: 40,
                     IgnoredTags: 'duringcreditsstinger, aftercreditsstinger, post-credits scene, mid-credits scene, woman director, female director, independent film, short film, based on novel or book, based on novel, based on book, based on comic, based on play or musical, based on short story, based on video game, based on tv series, based on manga, "based on song, poem or rhyme", sequel, prequel, remake, reboot, spin off, 3d, imax'
                 };
-                var integerKeys = ['ActorHalfPointBilling', 'CollectionLimit', 'OtherCollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'RarityStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
+                var integerKeys = ['ActorHalfPointBilling', 'CollectionLimit', 'OtherCollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'GenreLogStrengthPercent', 'TagLogStrengthPercent', 'StudioLogStrengthPercent', 'CollectionLogStrengthPercent', 'MyCollectionLogStrengthPercent', 'LanguageLogStrengthPercent', 'CountryLogStrengthPercent', 'GenreMismatchPercent', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
 
                 // Which inputs each checkbox switches on and off.
                 var toggles = {
@@ -260,7 +269,7 @@
                     UseGenres: ['GenreWeight'], UseTags: ['TagWeight'], UseStudios: ['StudioWeight'], UseCollection: ['CollectionWeight'], UseCollectionLimit: ['CollectionLimit'], UseOtherCollectionLimit: ['OtherCollectionLimit'], UseMyCollections: ['MyCollectionWeight'],
                     UseLanguage: ['LanguageWeight'], UseCountry: ['CountryWeight'],
                     UseYear: ['YearWeight', 'YearRange'], UseRating: ['RatingWeight', 'RatingRange', 'RatingFloor'],
-                    UseRarity: ['RarityStrengthPercent'], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
+                    UseRarity: [], UsePlot: ['PlotWeight'], UseSimilarTags: ['SimilarTagsWeight'], UseGenreMismatch: ['GenreMismatchPercent'], UseWatchedPenalty: ['WatchedPenaltyPercent'], UseSuggestionsWatchedPenalty: ['SuggestionsWatchedPenaltyPercent'], UseSets: ['SetBonus']
                 };
 
                 var rarityKinds = ['Genre', 'Tag', 'Studio', 'Collection', 'MyCollection', 'Language', 'Country'];
@@ -281,8 +290,11 @@
                     // A half-life only applies to the half-life curve, and every curve needs the discount on.
                     rarityKinds.forEach(function (kind) {
                         var rarityOn = field('UseRarity').checked;
+                        var curve = field(kind + 'Rarity').value;
                         setEnabled(field(kind + 'Rarity'), rarityOn);
-                        setEnabled(field(kind + 'HalfLife'), rarityOn && field(kind + 'Rarity').value === 'HalfLife');
+                        setEnabled(field(kind + 'LogStrengthPercent'), rarityOn && curve === 'Log');
+                        setEnabled(field(kind + 'HalfLife'), rarityOn && curve === 'Exponential');
+                        setEnabled(field(kind + 'PowerLawExponent'), rarityOn && curve === 'PowerLaw');
                     });
 
                     // The address and key are only needed when not borrowing the Meilisearch plugin's.
@@ -295,9 +307,23 @@
 
                 function field(key) { return page.querySelector('#ws' + key); }
 
+                // A setting's saved value, or its default. A kind's unset log strength uses the old
+                // single strength, so a saved value carries over; curve names from earlier builds map
+                // to today's.
+                function stored(config, key) {
+                    var value = config[key];
+                    if ((value === undefined || value === null) && /LogStrengthPercent$/.test(key)) {
+                        value = config.RarityStrengthPercent;
+                    }
+                    if (/Rarity$/.test(key) && typeof value === 'string') {
+                        value = { shared: 'Log', none: 'None', halflife: 'Exponential', exponential: 'Exponential', powerlaw: 'PowerLaw', log: 'Log' }[value.toLowerCase()] || 'Log';
+                    }
+                    return value === undefined || value === null ? defaults[key] : value;
+                }
+
                 function fill(config) {
                     Object.keys(defaults).forEach(function (key) {
-                        var value = config[key] === undefined || config[key] === null ? defaults[key] : config[key];
+                        var value = stored(config, key);
                         if (typeof defaults[key] === 'boolean') {
                             field(key).checked = !!value;
                         } else {
@@ -353,10 +379,10 @@
                     var current = read({});
                     var saved = savedConfig || {};
                     return Object.keys(defaults).filter(function (key) {
-                        var was = saved[key] === undefined || saved[key] === null ? defaults[key] : saved[key];
+                        var was = stored(saved, key);
                         return current[key] !== was;
                     }).map(function (key) {
-                        var was = saved[key] === undefined || saved[key] === null ? defaults[key] : saved[key];
+                        var was = stored(saved, key);
                         var long = typeof defaults[key] === 'string' && (String(was).length > 40 || String(current[key]).length > 40);
                         if (key === 'PlotMeilisearchApiKey' || long) return settingLabel(key) + ': changed';
                         return settingLabel(key) + ': ' + describeValue(was) + ' → ' + describeValue(current[key]);
@@ -618,7 +644,7 @@
                     var current = read({});
                     var saved = savedConfig || {};
                     return syncKeys.filter(function (key) {
-                        var was = saved[key] === undefined || saved[key] === null ? defaults[key] : saved[key];
+                        var was = stored(saved, key);
                         return current[key] !== was;
                     }).map(function (key) { return syncLabels[key]; });
                 }

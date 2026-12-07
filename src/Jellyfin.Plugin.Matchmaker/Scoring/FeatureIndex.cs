@@ -705,30 +705,36 @@ public sealed class FeatureIndex
     /// <returns>A multiplier between 0 and 1.</returns>
     internal double Discount(Dimension dimension, int documentFrequency, SimilarityWeights weights)
     {
-        // "Discount common values" switched off turns off every curve.
-        if (weights.RarityStrength <= 0)
-        {
-            return 1;
-        }
-
-        var (curve, halfLife) = weights.Curves.TryGetValue(dimension, out var c) ? c : (RarityCurve.Shared, 0);
+        var (curve, parameter) = weights.Curves.TryGetValue(dimension, out var c) ? c : (RarityCurve.Log, weights.RarityStrength);
         return curve switch
         {
+            RarityCurve.Exponential => Exponential(documentFrequency, parameter),
+            RarityCurve.PowerLaw => PowerLaw(documentFrequency, parameter),
             RarityCurve.None => 1,
-            RarityCurve.HalfLife => HalfLife(documentFrequency, halfLife),
-            _ => Rarity(documentFrequency, weights.RarityStrength)
+            _ => Rarity(documentFrequency, parameter)
         };
     }
 
     /// <summary>
-    /// The half-life discount: 1 for a value only two titles have, halving for every
+    /// Exponential decay: 1 for a value only two titles have, halving for every
     /// <paramref name="halfLife"/> more titles (with 2: 3 titles 0.71, 5 titles 0.35, 10 titles 0.06).
     /// </summary>
     /// <param name="documentFrequency">How many indexed titles have the value.</param>
     /// <param name="halfLife">How many more titles halve its points.</param>
     /// <returns>A multiplier between 0 and 1.</returns>
-    internal static double HalfLife(int documentFrequency, double halfLife)
+    internal static double Exponential(int documentFrequency, double halfLife)
         => halfLife <= 0 || documentFrequency <= 2 ? 1 : Math.Pow(0.5, (documentFrequency - 2) / halfLife);
+
+    /// <summary>
+    /// Power law: 1 for a value only two titles have, then (2 / titles) to the power of
+    /// <paramref name="exponent"/> (with 1: 3 titles 0.67, 5 titles 0.4, 10 titles 0.2, 100 titles 0.02).
+    /// Each doubling of the titles keeps 2^-exponent of the points.
+    /// </summary>
+    /// <param name="documentFrequency">How many indexed titles have the value.</param>
+    /// <param name="exponent">The exponent.</param>
+    /// <returns>A multiplier between 0 and 1.</returns>
+    internal static double PowerLaw(int documentFrequency, double exponent)
+        => exponent <= 0 || documentFrequency <= 2 ? 1 : Math.Pow(2.0 / documentFrequency, exponent);
 
     /// <summary>
     /// The weight of one billing position: 1 for top billing, falling steadily so that billing

@@ -68,15 +68,16 @@ For each pair of titles of the same type, Matchmaker adds these points:
 | An original language | 3 | This only counts if the titles already share something else. |
 | A production country | 3 | This only counts if the titles already share something else. TMDb supplies countries for movies but not for series. |
 
-A genre, tag, studio, collection, language or country that many titles share is worth less. At the default strength, a value that every title has keeps 10% of its points. Shared people are never discounted.
+A genre, tag, studio, collection, language or country that many titles share is worth less. Shared people are never discounted. Under "Rarity curve for each kind of value", each kind picks one of four curves:
 
-Each kind of value can use its own curve, which you choose under "Rarity curve for each kind of value":
-
-- **Shared discount** uses the strength above. It's a gentle curve that suits genres, languages and countries, which have few values that many titles share.
-- **Half-life** gives full points to a value that only two titles have. The points then halve for every N more titles that have it. A value worth under 1% of its points doesn't count at all.
+- **Log** slopes gently. A value that every title has keeps (100 − strength)% of its points, and the strength defaults to 90%. It suits genres, languages and countries, which have few values that many titles share.
+- **Exponential** halves the points for every half-life more titles that have the value.
+- **Power law** multiplies the points by (2 ÷ titles) to the power of the exponent. Each doubling of the titles keeps 2^−exponent of the points, so it drops fastest right after two titles.
 - **No discount** always gives full points.
 
-Tags default to a half-life of 2, because there are thousands of them. At the default 20 points, a tag earns 20 in 2 titles, 14 in 3, 7 in 5 and about 1 in 10. A tag in about 16 or more titles doesn't count. Your own collections default to a half-life of 10. Everything else defaults to the shared discount.
+Every curve gives full points to a value that only two titles have. A value worth under 1% of its points doesn't count at all. Unticking "Discount common values" turns off every curve.
+
+Tags default to exponential with a half-life of 2, because there are thousands of them. At the default 20 points, a tag earns 20 in 2 titles, 14 in 3, 7 in 5 and about 1 in 10. A tag in about 16 or more titles doesn't count. Your own collections default to exponential with a half-life of 10. Everything else defaults to log.
 
 Matchmaker also adds these bonuses:
 
