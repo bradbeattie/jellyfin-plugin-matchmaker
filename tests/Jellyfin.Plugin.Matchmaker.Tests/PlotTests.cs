@@ -827,4 +827,28 @@ public class PlotTests
         Assert.DoesNotContain("based on song", ignored);
         Assert.DoesNotContain("poem or rhyme", ignored);
     }
+
+    [Fact]
+    public void TagImportanceReadsANumberAfterAnEqualsSign()
+    {
+        var importance = TagText.ParseImportance("sequel, kidnapping = 0.3\nHeist=2, \"a = b\" = 1.5, huge = 50, negative = -1, broken = lots, \"x, y\"");
+
+        Assert.Equal(0, importance["Sequel"]);
+        Assert.Equal(0.3, importance["kidnapping"]);
+        Assert.Equal(2, importance["heist"]);
+        Assert.Equal(1.5, importance["a = b"]);        // quoted, so the first "=" is part of the tag
+        Assert.Equal(10, importance["huge"]);          // capped
+        Assert.Equal(0, importance["negative"]);       // floored
+        Assert.False(importance.ContainsKey("broken")); // a number that doesn't parse skips the entry
+        Assert.Equal(0, importance["x, y"]);
+    }
+
+    [Fact]
+    public void OnlyTagsAtImportanceZeroLeaveTheEmbedding()
+    {
+        var config = new Configuration.PluginConfiguration { IgnoredTags = "sequel, kidnapping = 0.3", ExcludedEmbeddingTags = "4K" };
+
+        Assert.Equal(["4K", "sequel"], TagText.Ignored(config).Order(StringComparer.Ordinal));
+        Assert.Equal("heist, kidnapping", TagText.Build(["heist", "sequel", "kidnapping", "4k"], TagText.Ignored(config)));
+    }
 }

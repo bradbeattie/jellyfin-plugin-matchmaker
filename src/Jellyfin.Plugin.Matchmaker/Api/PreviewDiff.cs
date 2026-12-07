@@ -28,7 +28,17 @@ public static class PreviewDiff
         ArgumentNullException.ThrowIfNull(b);
         foreach (var property in typeof(PluginConfiguration).GetProperties())
         {
-            if (property.CanRead && !Equals(property.GetValue(a), property.GetValue(b)))
+            if (property.Name == nameof(PluginConfiguration.IgnoredTags))
+            {
+                // The same tags at the same importance, however the list is written.
+                var x = Plot.TagText.ParseImportance(a.IgnoredTags);
+                var y = Plot.TagText.ParseImportance(b.IgnoredTags);
+                if (x.Count != y.Count || x.Any(t => !y.TryGetValue(t.Key, out var v) || v != t.Value))
+                {
+                    return true;
+                }
+            }
+            else if (property.CanRead && !Equals(property.GetValue(a), property.GetValue(b)))
             {
                 return true;
             }

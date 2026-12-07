@@ -96,4 +96,18 @@ public class PreviewDiffTests
         b.Sets = "A: [tt1, tt2]\n";
         Assert.True(PreviewDiff.Differs(a, b));
     }
+
+    [Fact]
+    public void TagImportanceComparesTheTagsNotTheText()
+    {
+        var a = new PluginConfiguration { IgnoredTags = "sequel,Kidnapping=0.3\n\"x, y\"" };
+        var b = new PluginConfiguration { IgnoredTags = "kidnapping = 0.3, sequel, \"x, y\"" };
+        Assert.False(PreviewDiff.Differs(a, b));
+
+        b.IgnoredTags = "kidnapping = 0.4, sequel, \"x, y\"";
+        Assert.True(PreviewDiff.Differs(a, b));
+
+        b.IgnoredTags = "kidnapping = 0.3, sequel";
+        Assert.True(PreviewDiff.Differs(a, b));
+    }
 }

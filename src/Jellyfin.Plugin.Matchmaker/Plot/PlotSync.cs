@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
@@ -264,11 +265,14 @@ public static class PlotScores
 }
 
 /// <summary>
-/// The "Tags to ignore" list, and the text the tags channel embeds. Ignored tags count for
-/// nothing anywhere: not in exact tag matching, and not in the tags embedding.
+/// The "Tag importance" list, and the text the tags channel embeds. A tag at importance 0 is
+/// ignored: it counts for nothing in exact tag matching, and it's left out of the tags embedding.
 /// </summary>
 public static class TagText
 {
+    /// <summary>The most a tag's importance can be: ten times its usual weight.</summary>
+    public const double MaxImportance = 10;
+
     /// <summary>
     /// The default list: TMDb keywords that describe how a film was made or released rather than
     /// what it's about. Shared, they'd link unrelated films (every film in a big franchise has a stinger).
@@ -282,16 +286,55 @@ public static class TagText
         + "sequel, prequel, remake, reboot, spin off, 3d, imax";
 
     /// <summary>
-    /// The ignored tags from the settings: the "Tags to ignore" list plus anything still in the
-    /// older "Tags to leave out" setting.
+    /// The ignored tags from the settings: those at importance 0 on the "Tag importance" list,
+    /// plus anything still in the older "Tags to leave out" setting.
     /// </summary>
     /// <param name="config">The settings.</param>
     /// <returns>The tags, case-insensitive.</returns>
     public static IReadOnlySet<string> Ignored(PluginConfiguration? config)
+        => Importance(config).Where(t => t.Value == 0).Select(t => t.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Each listed tag's importance from the settings: the "Tag importance" list, plus anything
+    /// still in the older "Tags to leave out" setting at importance 0.
+    /// </summary>
+    /// <param name="config">The settings.</param>
+    /// <returns>Importance by tag, case-insensitive. Unlisted tags have importance 1.</returns>
+    public static IReadOnlyDictionary<string, double> Importance(PluginConfiguration? config)
     {
-        var ignored = new HashSet<string>(Parse(config?.IgnoredTags ?? DefaultIgnored), StringComparer.OrdinalIgnoreCase);
-        ignored.UnionWith(Parse(config?.ExcludedEmbeddingTags));
-        return ignored;
+        var importance = new Dictionary<string, double>(ParseImportance(config?.IgnoredTags ?? DefaultIgnored), StringComparer.OrdinalIgnoreCase);
+        foreach (var tag in Parse(config?.ExcludedEmbeddingTags))
+        {
+            importance[tag] = 0;
+        }
+
+        return importance;
+    }
+
+    /// <summary>
+    /// Parses the "Tag importance" list. Entries are separated by commas or new lines. An entry is
+    /// a tag, optionally followed by "=" and a number: "heist = 2" doubles a tag's weight,
+    /// "sequel = 0.5" halves it, and a tag with no number is ignored (importance 0). A tag with a
+    /// comma or an "=" in it goes in double quotes. An entry whose number doesn't parse is skipped.
+    /// </summary>
+    /// <param name="setting">The setting.</param>
+    /// <returns>Importance by tag, case-insensitive, from 0 to <see cref="MaxImportance"/>.</returns>
+    public static IReadOnlyDictionary<string, double> ParseImportance(string? setting)
+    {
+        var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (tag, number) in Entries(setting))
+        {
+            if (number is null)
+            {
+                result[tag] = 0;
+            }
+            else if (double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value))
+            {
+                result[tag] = Math.Clamp(value, 0, MaxImportance);
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -331,20 +374,26 @@ public static class TagText
     /// <param name="setting">The setting.</param>
     /// <returns>The tags, case-insensitive.</returns>
     public static IReadOnlySet<string> Parse(string? setting)
+        => Entries(setting).Select(e => e.Tag).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    // Splits a list into tags, each with the text after an unquoted "=" if it has one.
+    private static List<(string Tag, string? Number)> Entries(string? setting)
     {
-        var tags = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var current = new StringBuilder();
+        var entries = new List<(string Tag, string? Number)>();
+        var tag = new StringBuilder();
+        StringBuilder? number = null;
         var quoted = false;
 
         void Flush()
         {
-            var tag = current.ToString().Trim();
-            if (tag.Length > 0)
+            var name = tag.ToString().Trim();
+            if (name.Length > 0)
             {
-                tags.Add(tag);
+                entries.Add((name, number?.ToString().Trim()));
             }
 
-            current.Clear();
+            tag.Clear();
+            number = null;
         }
 
         foreach (var c in setting ?? string.Empty)
@@ -359,13 +408,17 @@ public static class TagText
                 quoted = false;
                 Flush();
             }
+            else if (c == '=' && !quoted && number is null)
+            {
+                number = new StringBuilder();
+            }
             else
             {
-                current.Append(c);
+                (number ?? tag).Append(c);
             }
         }
 
         Flush();
-        return tags;
+        return entries;
     }
 }
