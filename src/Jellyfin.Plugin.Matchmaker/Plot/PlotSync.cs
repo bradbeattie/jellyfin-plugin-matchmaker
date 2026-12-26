@@ -271,9 +271,6 @@ public static class PlotScores
 /// </summary>
 public static class TagText
 {
-    /// <summary>The most a tag's importance can be: ten times its usual weight.</summary>
-    public const double MaxImportance = 10;
-
     /// <summary>
     /// The default list: TMDb keywords that describe how a film was made or released rather than
     /// what it's about. Shared, they'd link unrelated films (every film in a big franchise has a stinger).
@@ -337,13 +334,13 @@ public static class TagText
     public static TagImportance Lookup(PluginConfiguration? config)
         => new(Importance(config), Moods.ToDictionary(m => m, _ => MoodImportanceOf(config), StringComparer.OrdinalIgnoreCase));
 
-    /// <summary>The "Mood keywords" setting, kept between 0 and <see cref="MaxImportance"/>.</summary>
+    /// <summary>The "Mood keywords" setting, 0 or above.</summary>
     /// <param name="config">The settings.</param>
     /// <returns>The importance of a mood keyword the list doesn't name.</returns>
     public static double MoodImportanceOf(PluginConfiguration? config)
     {
         var value = config?.MoodImportance ?? DefaultMoodImportance;
-        return double.IsFinite(value) ? Math.Clamp(value, 0, MaxImportance) : DefaultMoodImportance;
+        return double.IsFinite(value) ? Math.Max(0, value) : DefaultMoodImportance;
     }
 
     /// <summary>
@@ -370,7 +367,7 @@ public static class TagText
     /// comma or an "=" in it goes in double quotes. An entry whose number doesn't parse is skipped.
     /// </summary>
     /// <param name="setting">The setting.</param>
-    /// <returns>Importance by tag, case-insensitive, from 0 to <see cref="MaxImportance"/>.</returns>
+    /// <returns>Importance by tag, case-insensitive, 0 or above.</returns>
     public static IReadOnlyDictionary<string, double> ParseImportance(string? setting)
     {
         var result = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
@@ -382,7 +379,7 @@ public static class TagText
             }
             else if (double.TryParse(number, NumberStyles.Float, CultureInfo.InvariantCulture, out var value) && double.IsFinite(value))
             {
-                result[tag] = Math.Clamp(value, 0, MaxImportance);
+                result[tag] = Math.Max(0, value);
             }
         }
 

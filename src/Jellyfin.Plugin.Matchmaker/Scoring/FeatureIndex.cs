@@ -1041,14 +1041,33 @@ public sealed class FeatureIndex
             Dimension.Country => "Countries",
             _ => dimension.ToString()
         };
-        var names = shared
-            .OrderByDescending(s => s.Weight)
-            .ThenBy(s => s.Display, StringComparer.OrdinalIgnoreCase)
-            .Select(s => dimension == Dimension.Language ? Languages.DisplayName(s.Display) : s.Display)
-            .ToList();
-        var list = string.Join(", ", names.Take(Shown))
-            + (names.Count > Shown ? string.Create(CultureInfo.InvariantCulture, $" and {names.Count - Shown} more") : string.Empty);
-        return string.Create(CultureInfo.InvariantCulture, $"{label}: {share * 100:F0}% alike (shared: {list})");
+        string List(IEnumerable<(double Weight, string Display)> values)
+        {
+            var names = values
+                .OrderByDescending(s => s.Weight)
+                .ThenBy(s => s.Display, StringComparer.OrdinalIgnoreCase)
+                .Select(s => dimension == Dimension.Language ? Languages.DisplayName(s.Display) : s.Display)
+                .ToList();
+            return string.Join(", ", names.Take(Shown))
+                + (names.Count > Shown ? string.Create(CultureInfo.InvariantCulture, $" and {names.Count - Shown} more") : string.Empty);
+        }
+
+        // Mood keywords usually weigh less than subjects, so they'd sort to the end and vanish
+        // into "and N more". They get a list of their own instead.
+        var moods = dimension == Dimension.Tag ? shared.Where(s => Plot.TagText.Moods.Contains(s.Display)).ToList() : [];
+        var rest = shared.Except(moods).ToList();
+        var parts = new List<string>();
+        if (rest.Count > 0)
+        {
+            parts.Add("shared: " + List(rest));
+        }
+
+        if (moods.Count > 0)
+        {
+            parts.Add((moods.Count == 1 ? "shared mood: " : "shared moods: ") + List(moods));
+        }
+
+        return string.Create(CultureInfo.InvariantCulture, $"{label}: {share * 100:F0}% alike ({string.Join("; ", parts)})");
     }
 
     private readonly record struct Posting(int Item, int Rank);
