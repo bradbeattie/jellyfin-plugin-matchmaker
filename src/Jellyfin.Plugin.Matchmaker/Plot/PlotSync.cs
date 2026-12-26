@@ -287,6 +287,40 @@ public static class TagText
         + "sequel, prequel, remake, reboot, spin off, 3d, imax";
 
     /// <summary>
+    /// TMDb's mood keywords, such as "hopeful" or "ominous". They describe a film's tone rather
+    /// than what it's about, so a shared mood says less than a shared subject. They count
+    /// the "Mood keywords" setting unless the "Tag importance" list names them (or a pattern
+    /// there covers them). They aren't part of the list itself, so they don't fill the table.
+    /// </summary>
+    public static readonly IReadOnlySet<string> Moods = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+    {
+        "absurd", "admiring", "adoring", "affectation", "aggressive", "ambiguous", "ambivalent", "amused", "angry", "antagonistic",
+        "anxious", "apathetic", "apologetic", "appreciative", "approving", "arrogant", "assertive", "audacious", "authoritarian", "awestruck",
+        "baffled", "bewildered", "biting", "bitter", "blunt", "bold", "brisk", "burlesque", "callous", "calm",
+        "candid", "casual", "cautionary", "celebratory", "cheerful", "cliché", "clinical", "comforting", "commanding", "compassionate",
+        "complex", "complicated", "conceited", "condescending", "critical", "cruel", "curious", "cynical", "defiant", "demeaning",
+        "depressed", "depressing", "derisive", "derogatory", "desperate", "detached", "didactic", "dignified", "direct", "disapproving",
+        "disdainful", "disgusted", "disheartening", "disrespectful", "distressing", "disturbed", "domineering", "doubtful", "dramatic", "dreary",
+        "dubious", "earnest", "egotistical", "embarrassed", "empathetic", "enchant", "enraged", "enthusiastic", "euphoric", "excited",
+        "exhilarated", "exuberant", "factual", "familiar", "farcical", "forceful", "foreboding", "frantic", "frightened", "frustrated",
+        "furious", "gentle", "ghoulish", "gloomy", "grand", "grave", "grim", "hard", "harsh", "hilarious",
+        "hopeful", "hopeless", "horrified", "hostile", "hum", "impartial", "incredulous", "indifferent", "inflammatory", "informative",
+        "insecure", "inspirational", "instructive", "intense", "intimate", "introspective", "ironic", "irreverent", "joyful", "joyous",
+        "lighthearted", "loving", "lyrical", "macabre", "malicious", "matter of fact", "mean spirited", "meditative", "melancholy", "melodramatic",
+        "mischievous", "mocking", "modest", "mourning", "mysterious", "negative", "nervous", "nostalgic", "objective", "ominous",
+        "optimistic", "paranoid", "pathetic", "pessimistic", "philosophical", "playful", "powerful", "pretentious", "provocative", "psychotic",
+        "questioning", "reflective", "relaxed", "reminiscent", "ridiculous", "romantic", "sarcastic", "sardonic", "satirical", "scathing",
+        "sceptical", "sentimental", "serene", "serious", "shocking", "sincere", "sinister", "skeptical", "somber", "speculative",
+        "stern", "straightforward", "subjective", "submissive", "suspenseful", "suspicious", "sympathetic", "taunting", "tense", "thoughtful",
+        "tragic", "unassuming", "understated", "urgent", "vexed", "vibrant", "vindictive", "whimsical", "wistful", "witty",
+        "wonder", "wry", "zealous",
+    };
+
+    /// <summary>The default importance of a mood keyword that the "Tag importance" list doesn't name.</summary>
+    public const double DefaultMoodImportance = 0.5;
+
+
+    /// <summary>
     /// The ignored tags from the settings: those at importance 0 on the "Tag importance" list,
     /// plus anything still in the older "Tags to leave out" setting.
     /// </summary>
@@ -300,7 +334,17 @@ public static class TagText
     /// </summary>
     /// <param name="config">The settings.</param>
     /// <returns>The list.</returns>
-    public static TagImportance Lookup(PluginConfiguration? config) => new(Importance(config));
+    public static TagImportance Lookup(PluginConfiguration? config)
+        => new(Importance(config), Moods.ToDictionary(m => m, _ => MoodImportanceOf(config), StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>The "Mood keywords" setting, kept between 0 and <see cref="MaxImportance"/>.</summary>
+    /// <param name="config">The settings.</param>
+    /// <returns>The importance of a mood keyword the list doesn't name.</returns>
+    public static double MoodImportanceOf(PluginConfiguration? config)
+    {
+        var value = config?.MoodImportance ?? DefaultMoodImportance;
+        return double.IsFinite(value) ? Math.Clamp(value, 0, MaxImportance) : DefaultMoodImportance;
+    }
 
     /// <summary>
     /// Each listed tag's importance from the settings: the "Tag importance" list, plus anything

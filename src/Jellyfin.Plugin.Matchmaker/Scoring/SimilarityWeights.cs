@@ -142,7 +142,7 @@ public sealed class SimilarityWeights
             MergeDuplicates = c.MergeDuplicates,
             OtherCollectionLimit = c.UseOtherCollectionLimit ? Math.Max(0, c.OtherCollectionLimit) : null,
             CollectionLimit = c.UseCollectionLimit ? Math.Clamp(c.CollectionLimit, 0, MaxCollectionLimit) : null,
-            TagImportance = new TagImportance(Jellyfin.Plugin.Matchmaker.Plot.TagText.Importance(c))
+            TagImportance = Jellyfin.Plugin.Matchmaker.Plot.TagText.Lookup(c)
         };
 
 

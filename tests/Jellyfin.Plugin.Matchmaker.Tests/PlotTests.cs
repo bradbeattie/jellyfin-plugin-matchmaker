@@ -880,6 +880,43 @@ public class PlotTests
         {
             Assert.Equal(1, defaults.For(tag));
         }
+
+        // TMDb's mood keywords count half, without being on the list itself.
+        foreach (var tag in new[] { "absurd", "Hopeful", "matter of fact", "mean spirited", "cliché", "zealous" })
+        {
+            Assert.Equal(0.5, defaults.For(tag));
+        }
+
+        Assert.Equal(193, TagText.Moods.Count);
+        Assert.DoesNotContain("absurd", TagText.DefaultIgnored, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheListOverridesAMoodsDefault()
+    {
+        var importance = TagText.Lookup(new Configuration.PluginConfiguration { IgnoredTags = "absurd = 2, hope* = 1, sinister" });
+
+        Assert.Equal(2, importance.For("absurd"));
+        Assert.Equal(1, importance.For("hopeful"));   // a pattern counts too
+        Assert.Equal(0, importance.For("sinister"));
+        Assert.Equal(0.5, importance.For("ominous")); // not on the list: the mood default
+        Assert.Equal(1, importance.For("heist"));
+    }
+
+    [Fact]
+    public void TheMoodSettingSetsTheDefault()
+    {
+        Assert.Equal(1, TagText.Lookup(new Configuration.PluginConfiguration { MoodImportance = 1 }).For("ominous"));
+        Assert.Equal(10, TagText.Lookup(new Configuration.PluginConfiguration { MoodImportance = 50 }).For("ominous"));
+        Assert.Equal(0.5, TagText.Lookup(new Configuration.PluginConfiguration { MoodImportance = double.NaN }).For("ominous"));
+
+        // At 0 the moods are ignored, which also takes them out of the Meilisearch tags text.
+        var off = new Configuration.PluginConfiguration { MoodImportance = 0 };
+        Assert.Equal(0, TagText.Lookup(off).For("ominous"));
+        Assert.Equal("heist", TagText.Build(["heist", "Ominous"], TagText.Lookup(off)));
+        Assert.Equal("heist, Ominous", TagText.Build(["heist", "Ominous"], TagText.Lookup(new Configuration.PluginConfiguration())));
+        Assert.NotEqual(PlotService.SyncSettingsKey(new Configuration.PluginConfiguration()), PlotService.SyncSettingsKey(off));
+        Assert.Equal(PlotService.SyncSettingsKey(new Configuration.PluginConfiguration()), PlotService.SyncSettingsKey(new Configuration.PluginConfiguration { MoodImportance = 2 }));
     }
 
     [Fact]

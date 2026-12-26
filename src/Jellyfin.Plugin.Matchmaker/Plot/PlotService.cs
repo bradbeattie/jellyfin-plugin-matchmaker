@@ -191,7 +191,8 @@ public sealed class PlotService : IDisposable
             config.TagsIndexName?.Trim(),
             plot,
             tags,
-            string.Join(",", TagText.Ignored(config).Order(StringComparer.OrdinalIgnoreCase)));
+            string.Join(",", TagText.Ignored(config).Order(StringComparer.OrdinalIgnoreCase)),
+            TagText.MoodImportanceOf(config) == 0); // at 0, the mood keywords leave the tags text too
     }
 
     /// <summary>
