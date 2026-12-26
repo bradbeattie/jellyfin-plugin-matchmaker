@@ -289,7 +289,7 @@ public static class TagText
     /// <summary>
     /// TMDb's mood keywords, such as "hopeful" or "ominous". They describe a film's tone rather
     /// than what it's about, so a shared mood says less than a shared subject. They count
-    /// <see cref="MoodImportance"/> unless the "Tag importance" list names them (or a pattern
+    /// the "Mood keywords" setting unless the "Tag importance" list names them (or a pattern
     /// there covers them). They aren't part of the list itself, so they don't fill the table.
     /// </summary>
     public static readonly IReadOnlySet<string> Moods = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
@@ -316,8 +316,8 @@ public static class TagText
         "wonder", "wry", "zealous",
     };
 
-    /// <summary>The importance of a mood keyword that the "Tag importance" list doesn't name.</summary>
-    public const double MoodImportance = 0.5;
+    /// <summary>The default importance of a mood keyword that the "Tag importance" list doesn't name.</summary>
+    public const double DefaultMoodImportance = 0.5;
 
 
     /// <summary>
@@ -335,7 +335,16 @@ public static class TagText
     /// <param name="config">The settings.</param>
     /// <returns>The list.</returns>
     public static TagImportance Lookup(PluginConfiguration? config)
-        => new(Importance(config), Moods.ToDictionary(m => m, _ => MoodImportance, StringComparer.OrdinalIgnoreCase));
+        => new(Importance(config), Moods.ToDictionary(m => m, _ => MoodImportanceOf(config), StringComparer.OrdinalIgnoreCase));
+
+    /// <summary>The "Mood keywords" setting, kept between 0 and <see cref="MaxImportance"/>.</summary>
+    /// <param name="config">The settings.</param>
+    /// <returns>The importance of a mood keyword the list doesn't name.</returns>
+    public static double MoodImportanceOf(PluginConfiguration? config)
+    {
+        var value = config?.MoodImportance ?? DefaultMoodImportance;
+        return double.IsFinite(value) ? Math.Clamp(value, 0, MaxImportance) : DefaultMoodImportance;
+    }
 
     /// <summary>
     /// Each listed tag's importance from the settings: the "Tag importance" list, plus anything

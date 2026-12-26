@@ -141,6 +141,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public string IgnoredTags { get; set; } = Plot.TagText.DefaultIgnored;
 
+    /// <summary>
+    /// Gets or sets how much TMDb's mood keywords (such as "hopeful" or "ominous") count when the
+    /// "Tag importance" list doesn't name them: 1 counts them like any tag, 0 ignores them.
+    /// </summary>
+    public double MoodImportance { get; set; } = Plot.TagText.DefaultMoodImportance;
+
     /// <summary>Gets or sets a value indicating whether to reuse the Meilisearch plugin's address and key.</summary>
     public bool PlotUseMeilisearchPlugin { get; set; } = true;
 

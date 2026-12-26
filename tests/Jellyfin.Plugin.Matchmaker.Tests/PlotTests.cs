@@ -904,6 +904,22 @@ public class PlotTests
     }
 
     [Fact]
+    public void TheMoodSettingSetsTheDefault()
+    {
+        Assert.Equal(1, TagText.Lookup(new Configuration.PluginConfiguration { MoodImportance = 1 }).For("ominous"));
+        Assert.Equal(10, TagText.Lookup(new Configuration.PluginConfiguration { MoodImportance = 50 }).For("ominous"));
+        Assert.Equal(0.5, TagText.Lookup(new Configuration.PluginConfiguration { MoodImportance = double.NaN }).For("ominous"));
+
+        // At 0 the moods are ignored, which also takes them out of the Meilisearch tags text.
+        var off = new Configuration.PluginConfiguration { MoodImportance = 0 };
+        Assert.Equal(0, TagText.Lookup(off).For("ominous"));
+        Assert.Equal("heist", TagText.Build(["heist", "Ominous"], TagText.Lookup(off)));
+        Assert.Equal("heist, Ominous", TagText.Build(["heist", "Ominous"], TagText.Lookup(new Configuration.PluginConfiguration())));
+        Assert.NotEqual(PlotService.SyncSettingsKey(new Configuration.PluginConfiguration()), PlotService.SyncSettingsKey(off));
+        Assert.Equal(PlotService.SyncSettingsKey(new Configuration.PluginConfiguration()), PlotService.SyncSettingsKey(new Configuration.PluginConfiguration { MoodImportance = 2 }));
+    }
+
+    [Fact]
     public void TagPatternsLeaveTagsOutOfTheEmbedding()
     {
         var config = new Configuration.PluginConfiguration { IgnoredTags = "*stinger, based on *, kidnapping = 0.3" };

@@ -140,7 +140,10 @@
 
                         <div style="margin: -0.5em 0 1.5em;">
                             <label for="wsIgnoredTags" style="display: block; margin-bottom: 0.3em;">Tag importance</label>
-                            <div class="ws-hint" style="margin-bottom: 0.5em;">This sets how much a tag counts. At 0, Matchmaker ignores the tag entirely. At 0.3, the tag counts 30% of its usual weight, and at 2 it counts double. Unlisted tags count 1, and the most is 10. A "*" in a tag stands for any text, so "* director" covers "woman director" and "*stinger" covers "aftercreditsstinger". A tag written out in full beats a pattern, and a longer pattern beats a shorter one. The default list ignores TMDb keywords that describe how a film was made rather than what it's about. TMDb's mood keywords, such as "hopeful" or "ominous", count 0.5 unless you list them here.</div>
+                            <div class="ws-hint" style="margin-bottom: 0.5em;">This sets how much a tag counts. At 0, Matchmaker ignores the tag entirely. At 0.3, the tag counts 30% of its usual weight, and at 2 it counts double. Unlisted tags count 1, and the most is 10. A "*" in a tag stands for any text, so "* director" covers "woman director" and "*stinger" covers "aftercreditsstinger". A tag written out in full beats a pattern, and a longer pattern beats a shorter one. The default list ignores TMDb keywords that describe how a film was made rather than what it's about. </div>
+                            <div class="ws-grid" style="margin-bottom: 0.8em;">
+                                <label for="wsMoodImportance">Mood keywords</label><input type="number" step="any" min="0" max="10" id="wsMoodImportance"><span class="ws-hint">TMDb's mood keywords, such as "hopeful" or "ominous", describe a film's tone rather than what it's about. They count this much unless the table lists them. At 1 they count like any other tag, and at 0 they're ignored.</span>
+                            </div>
                             <div class="ws-tag-table-wrap">
                                 <table class="ws-tag-table">
                                     <thead><tr><th>Tag</th><th>Importance</th><th></th></tr></thead>
@@ -250,6 +253,7 @@
                     UsePlot: true, PlotWeight: 40, PlotUseMeilisearchPlugin: true,
                     PlotMeilisearchUrl: '', PlotMeilisearchApiKey: '', PlotIndexName: 'jellyfin-similarity-plot', TagsIndexName: 'jellyfin-similarity-tags', PlotModel: 'Alibaba-NLP/gte-modernbert-base', TagsModel: '',
                     UseSimilarTags: true, SimilarTagsWeight: 40,
+                    MoodImportance: 0.5,
                     IgnoredTags: '*stinger, *credits scene, * director, independent film, short film, based on *, based on true story = 1, based on real person = 1, sequel, prequel, remake, reboot, spin off, 3d, imax'
                 };
                 var integerKeys = ['CollectionLimit', 'OtherCollectionLimit', 'YearRange', 'RatingRange', 'RatingFloor', 'WatchedPenaltyPercent', 'SuggestionsWatchedPenaltyPercent'];
@@ -423,6 +427,7 @@
                         var value = parseFloat(input.value);
                         if (!isFinite(value) || value < 0) value = defaults[key];
                         if (key === 'CollectionLimit') value = Math.min(value, 3);
+                        if (key === 'MoodImportance') value = Math.min(value, 10);
                         config[key] = integerKeys.indexOf(key) >= 0 ? Math.round(value) : value;
                     });
                     return config;
@@ -743,11 +748,11 @@
 
                 // Sync now and automatic syncs use the saved settings, so unsaved Meilisearch
                 // changes would silently not apply. Lists what differs from the saved values.
-                var syncKeys = ['UsePlot', 'UseSimilarTags', 'PlotUseMeilisearchPlugin', 'PlotMeilisearchUrl', 'PlotMeilisearchApiKey', 'PlotIndexName', 'TagsIndexName', 'PlotModel', 'TagsModel', 'IgnoredTags'];
+                var syncKeys = ['UsePlot', 'UseSimilarTags', 'PlotUseMeilisearchPlugin', 'PlotMeilisearchUrl', 'PlotMeilisearchApiKey', 'PlotIndexName', 'TagsIndexName', 'PlotModel', 'TagsModel', 'IgnoredTags', 'MoodImportance'];
                 var syncLabels = {
                     UsePlot: 'Similar plot', UseSimilarTags: 'Similar tags', PlotUseMeilisearchPlugin: "Use the Meilisearch plugin's connection",
                     PlotMeilisearchUrl: 'Meilisearch address', PlotMeilisearchApiKey: 'API key', PlotIndexName: 'Plot index', TagsIndexName: 'Tags index',
-                    PlotModel: 'Plot model', TagsModel: 'Tags model', IgnoredTags: 'Tag importance'
+                    PlotModel: 'Plot model', TagsModel: 'Tags model', IgnoredTags: 'Tag importance', MoodImportance: 'Mood keywords'
                 };
 
                 function unsavedSyncChanges() {
