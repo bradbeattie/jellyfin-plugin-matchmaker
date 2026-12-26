@@ -140,9 +140,9 @@
 
                         <div style="margin: -0.5em 0 1.5em;">
                             <label for="wsIgnoredTags" style="display: block; margin-bottom: 0.3em;">Tag importance</label>
-                            <div class="ws-hint" style="margin-bottom: 0.5em;">This sets how much a tag counts. At 0, Matchmaker ignores the tag entirely. At 0.3, the tag counts 30% of its usual weight, and at 2 it counts double. Unlisted tags count 1, and the most is 10. A "*" in a tag stands for any text, so "* director" covers "woman director" and "*stinger" covers "aftercreditsstinger". A tag written out in full beats a pattern, and a longer pattern beats a shorter one. The default list ignores TMDb keywords that describe how a film was made rather than what it's about. </div>
+                            <div class="ws-hint" style="margin-bottom: 0.5em;">This sets how much a tag counts. At 0, Matchmaker ignores the tag entirely. At 0.3, the tag counts 30% of its usual weight, and at 2 it counts double. Unlisted tags count 1. A "*" in a tag stands for any text, so "* director" covers "woman director" and "*stinger" covers "aftercreditsstinger". A tag written out in full beats a pattern, and a longer pattern beats a shorter one. The default list ignores TMDb keywords that describe how a film was made rather than what it's about. </div>
                             <div class="ws-grid" style="margin-bottom: 0.8em;">
-                                <label for="wsMoodImportance">Mood keywords</label><input type="number" step="any" min="0" max="10" id="wsMoodImportance"><span class="ws-hint">TMDb's mood keywords, such as "hopeful" or "ominous", describe a film's tone rather than what it's about. They count this much unless the table lists them. At 1 they count like any other tag, and at 0 they're ignored.</span>
+                                <label for="wsMoodImportance">Mood keywords</label><input type="number" step="any" min="0" id="wsMoodImportance"><span class="ws-hint">TMDb's mood keywords, such as "hopeful" or "ominous", describe a film's tone rather than what it's about. They count this much unless the table lists them. At 1 they count like any other tag, and at 0 they're ignored.</span>
                             </div>
                             <div class="ws-tag-table-wrap">
                                 <table class="ws-tag-table">
@@ -303,7 +303,7 @@
                         if (name) {
                             var value = number === null ? 0 : parseFloat(number.trim());
                             if (isFinite(value) && (number === null || /^[-+]?[\d.]+(e[-+]?\d+)?$/i.test(number.trim()))) {
-                                value = Math.min(10, Math.max(0, value));
+                                value = Math.max(0, value);
                                 var at = entries.findIndex(function (e) { return e.tag.toLowerCase() === name.toLowerCase(); });
                                 if (at >= 0) entries[at].importance = value;
                                 else entries.push({ tag: name, importance: value });
@@ -345,7 +345,6 @@
                     var importance = document.createElement('input');
                     importance.type = 'number';
                     importance.min = '0';
-                    importance.max = '10';
                     importance.step = 'any';
                     importance.value = entry.importance;
                     importance.setAttribute('aria-label', 'Importance');
@@ -378,7 +377,7 @@
                             return writeTagImportance([].map.call(body.rows, function (row) {
                                 var inputs = row.querySelectorAll('input');
                                 var value = parseFloat(inputs[1].value);
-                                return { tag: inputs[0].value, importance: isFinite(value) ? Math.min(10, Math.max(0, value)) : 0 };
+                                return { tag: inputs[0].value, importance: isFinite(value) ? Math.max(0, value) : 0 };
                             }).filter(function (e) { return e.tag.replace(/"/g, '').trim(); }));
                         },
                         set: function (text) {
@@ -427,7 +426,6 @@
                         var value = parseFloat(input.value);
                         if (!isFinite(value) || value < 0) value = defaults[key];
                         if (key === 'CollectionLimit') value = Math.min(value, 3);
-                        if (key === 'MoodImportance') value = Math.min(value, 10);
                         config[key] = integerKeys.indexOf(key) >= 0 ? Math.round(value) : value;
                     });
                     return config;
@@ -739,6 +737,15 @@
                     link.addEventListener('click', function (e) {
                         e.preventDefault();
                         showTab(link.getAttribute('data-goto-tab'), true);
+                    });
+                });
+
+                // A number above an input's maximum snaps back to it, so the cap is visible
+                // rather than applied silently on save.
+                page.querySelectorAll('input[type=number][max]').forEach(function (input) {
+                    input.addEventListener('change', function () {
+                        var value = parseFloat(input.value), max = parseFloat(input.max);
+                        if (isFinite(value) && value > max) input.value = input.max;
                     });
                 });
 

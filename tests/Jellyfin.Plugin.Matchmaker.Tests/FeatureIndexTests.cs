@@ -1011,6 +1011,21 @@ public class FeatureIndexTests
     }
 
     [Fact]
+    public void SharedMoodsGetTheirOwnListInTheBreakdown()
+    {
+        var tags = new[] { "heist", "Ominous", "Tense", "vault", "a1", "a2", "a3", "a4", "a5", "a6" };
+        var source = Film("Source").With(Dimension.Tag, tags);
+        var match = Film("Match").With(Dimension.Tag, tags);
+        var moodOnly = Film("Mood only").With(Dimension.Tag, "ominous");
+        var filler = Enumerable.Range(0, 20).Select(i => Film("Filler " + i).With(Dimension.Tag, "filler", i < 3 ? "ominous" : "x"));
+
+        var results = Score(source, filler.Append(match).Append(moodOnly), SimilarityWeights.FromConfiguration(new PluginConfiguration()), new ScoreRequest { Explain = true });
+
+        Assert.Equal("Tags: 100% alike (shared: a1, a2, a3, a4, a5 and 3 more; shared moods: Tense, Ominous)", Assert.Single(results.Single(r => r.Name == "Match").Reasons!).Reason);
+        Assert.EndsWith("(shared mood: Ominous)", Assert.Single(results.Single(r => r.Name == "Mood only").Reasons!).Reason, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MatchingIgnoresCaseAndSpacing()
     {
         var source = Film("Source").With(Dimension.Director, "Dana Reyes");

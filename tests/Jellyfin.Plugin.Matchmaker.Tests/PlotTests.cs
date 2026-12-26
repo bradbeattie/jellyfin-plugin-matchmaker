@@ -837,7 +837,7 @@ public class PlotTests
         Assert.Equal(0.3, importance["kidnapping"]);
         Assert.Equal(2, importance["heist"]);
         Assert.Equal(1.5, importance["a = b"]);        // quoted, so the first "=" is part of the tag
-        Assert.Equal(10, importance["huge"]);          // capped
+        Assert.Equal(50, importance["huge"]);          // no upper limit
         Assert.Equal(0, importance["negative"]);       // floored
         Assert.False(importance.ContainsKey("broken")); // a number that doesn't parse skips the entry
         Assert.Equal(0, importance["x, y"]);
@@ -907,7 +907,7 @@ public class PlotTests
     public void TheMoodSettingSetsTheDefault()
     {
         Assert.Equal(1, TagText.Lookup(new Configuration.PluginConfiguration { MoodImportance = 1 }).For("ominous"));
-        Assert.Equal(10, TagText.Lookup(new Configuration.PluginConfiguration { MoodImportance = 50 }).For("ominous"));
+        Assert.Equal(1000, TagText.Lookup(new Configuration.PluginConfiguration { MoodImportance = 1000 }).For("ominous"));
         Assert.Equal(0.5, TagText.Lookup(new Configuration.PluginConfiguration { MoodImportance = double.NaN }).For("ominous"));
 
         // At 0 the moods are ignored, which also takes them out of the Meilisearch tags text.
