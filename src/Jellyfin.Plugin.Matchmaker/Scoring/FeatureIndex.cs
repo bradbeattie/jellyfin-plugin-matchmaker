@@ -1052,22 +1052,9 @@ public sealed class FeatureIndex
                 + (names.Count > Shown ? string.Create(CultureInfo.InvariantCulture, $" and {names.Count - Shown} more") : string.Empty);
         }
 
-        // Mood keywords usually weigh less than subjects, so they'd sort to the end and vanish
-        // into "and N more". They get a list of their own instead.
-        var moods = dimension == Dimension.Tag ? shared.Where(s => Plot.TagText.Moods.Contains(s.Display)).ToList() : [];
-        var rest = shared.Except(moods).ToList();
-        var parts = new List<string>();
-        if (rest.Count > 0)
-        {
-            parts.Add("shared: " + List(rest));
-        }
-
-        if (moods.Count > 0)
-        {
-            parts.Add((moods.Count == 1 ? "shared mood: " : "shared moods: ") + List(moods));
-        }
-
-        return string.Create(CultureInfo.InvariantCulture, $"{label}: {share * 100:F0}% alike ({string.Join("; ", parts)})");
+        // Heaviest first: rarer values, and tags the "Tag importance" list or the mood setting
+        // makes count more.
+        return string.Create(CultureInfo.InvariantCulture, $"{label}: {share * 100:F0}% alike (shared: {List(shared)})");
     }
 
     private readonly record struct Posting(int Item, int Rank);
