@@ -880,6 +880,27 @@ public class PlotTests
         {
             Assert.Equal(1, defaults.For(tag));
         }
+
+        // TMDb's mood keywords count half, without being on the list itself.
+        foreach (var tag in new[] { "absurd", "Hopeful", "matter of fact", "mean spirited", "cliché", "zealous" })
+        {
+            Assert.Equal(0.5, defaults.For(tag));
+        }
+
+        Assert.Equal(193, TagText.Moods.Count);
+        Assert.DoesNotContain("absurd", TagText.DefaultIgnored, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TheListOverridesAMoodsDefault()
+    {
+        var importance = TagText.Lookup(new Configuration.PluginConfiguration { IgnoredTags = "absurd = 2, hope* = 1, sinister" });
+
+        Assert.Equal(2, importance.For("absurd"));
+        Assert.Equal(1, importance.For("hopeful"));   // a pattern counts too
+        Assert.Equal(0, importance.For("sinister"));
+        Assert.Equal(0.5, importance.For("ominous")); // not on the list: the mood default
+        Assert.Equal(1, importance.For("heist"));
     }
 
     [Fact]

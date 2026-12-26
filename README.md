@@ -67,7 +67,7 @@ Matchmaker compares the whole lists of these, and the points are for an exact ma
 | What both titles have | Default points | Notes |
 |---|---|---|
 | Genres | 3 | |
-| Tags | 30 | The "Tag importance" table sets how much a tag counts. At 0 a tag is ignored, and at 0.3 it counts 30% of its usual weight. A `*` stands for any text, as in `* director` or `based on *`. A tag written out in full beats a pattern, and a longer pattern beats a shorter one. |
+| Tags | 30 | The "Tag importance" table sets how much a tag counts. At 0 a tag is ignored, and at 0.3 it counts 30% of its usual weight. A `*` stands for any text, as in `* director` or `based on *`. A tag written out in full beats a pattern, and a longer pattern beats a shorter one. TMDb's mood keywords, such as "hopeful" or "ominous", count 0.5 unless the table lists them. |
 | Studios or networks | 1 | |
 | Collections that you made | 2 | Collections that Jellyfin made from TMDb count as a TMDb collection instead. |
 | Original language | 1 | This only counts if the titles already share something else. |
