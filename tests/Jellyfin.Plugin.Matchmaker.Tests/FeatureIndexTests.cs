@@ -1011,18 +1011,18 @@ public class FeatureIndexTests
     }
 
     [Fact]
-    public void SharedMoodsGetTheirOwnListInTheBreakdown()
+    public void TheBreakdownListsTheHeaviestSharedTagsFirst()
     {
         var tags = new[] { "heist", "Ominous", "Tense", "vault", "a1", "a2", "a3", "a4", "a5", "a6" };
         var source = Film("Source").With(Dimension.Tag, tags);
         var match = Film("Match").With(Dimension.Tag, tags);
-        var moodOnly = Film("Mood only").With(Dimension.Tag, "ominous");
         var filler = Enumerable.Range(0, 20).Select(i => Film("Filler " + i).With(Dimension.Tag, "filler", i < 3 ? "ominous" : "x"));
+        string Line(double mood) => Assert.Single(Score(source, filler.Append(match), SimilarityWeights.FromConfiguration(new PluginConfiguration { MoodImportance = mood }), new ScoreRequest { Explain = true })
+            .Single(r => r.Name == "Match").Reasons!).Reason;
 
-        var results = Score(source, filler.Append(match).Append(moodOnly), SimilarityWeights.FromConfiguration(new PluginConfiguration()), new ScoreRequest { Explain = true });
-
-        Assert.Equal("Tags: 100% alike (shared: a1, a2, a3, a4, a5 and 3 more; shared moods: Tense, Ominous)", Assert.Single(results.Single(r => r.Name == "Match").Reasons!).Reason);
-        Assert.EndsWith("(shared mood: Ominous)", Assert.Single(results.Single(r => r.Name == "Mood only").Reasons!).Reason, StringComparison.Ordinal);
+        // At half weight, moods sort last; weighted up, they lead.
+        Assert.Equal("Tags: 100% alike (shared: a1, a2, a3, a4, a5 and 5 more)", Line(0.5));
+        Assert.Equal("Tags: 100% alike (shared: Tense, Ominous, a1, a2, a3 and 5 more)", Line(10000));
     }
 
     [Fact]
