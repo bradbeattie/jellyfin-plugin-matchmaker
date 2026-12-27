@@ -46,7 +46,7 @@ public sealed class SimilarityService
     /// <param name="config">The settings (the saved ones, or the preview's).</param>
     /// <param name="explain">Whether to record why each title scored.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <param name="only">Score just this one title against the item (the preview's comparison); the minimum score doesn't apply.</param>
+    /// <param name="only">Score just these titles against the item, for the preview. The minimum score and the TMDb collection limits don't apply.</param>
     /// <returns>The best matches, best first.</returns>
     public async Task<IReadOnlyList<ScoredItem>> ScoreAsync(
         BaseItem item,
@@ -57,7 +57,7 @@ public sealed class SimilarityService
         PluginConfiguration config,
         bool explain,
         CancellationToken cancellationToken,
-        Guid? only = null)
+        IReadOnlySet<Guid>? only = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(excludeIds);
@@ -67,6 +67,8 @@ public sealed class SimilarityService
         if (only is not null)
         {
             weights.MinimumScore = 0;
+            weights.CollectionLimit = null;
+            weights.OtherCollectionLimit = null;
         }
 
         var index = await _index.GetAsync(kind, cancellationToken).ConfigureAwait(false);
@@ -88,10 +90,10 @@ public sealed class SimilarityService
             request.Played = access.Played;
         }
 
-        if (only is { } onlyId)
+        if (only is not null)
         {
             var allowedSoFar = request.IsAllowed;
-            request.IsAllowed = id => id == onlyId && (allowedSoFar is null || allowedSoFar(id));
+            request.IsAllowed = id => only.Contains(id) && (allowedSoFar is null || allowedSoFar(id));
         }
 
         await AddSetsAndNeighboursAsync(item, kind, source, request, weights, config, cancellationToken).ConfigureAwait(false);

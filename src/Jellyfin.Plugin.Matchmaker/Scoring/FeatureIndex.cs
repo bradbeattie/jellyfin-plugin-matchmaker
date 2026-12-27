@@ -84,6 +84,16 @@ public sealed class FeatureIndex
             ? [.. matches.Select(i => _items[i].Id)]
             : [];
 
+    /// <summary>
+    /// The id that stands for an item's title. When copies count as one title, every copy gives
+    /// the same id. An item outside the index stands for itself.
+    /// </summary>
+    /// <param name="id">The item's id.</param>
+    /// <param name="mergeDuplicates">Whether copies count as one title.</param>
+    /// <returns>The id to compare titles by.</returns>
+    public Guid TitleId(Guid id, bool mergeDuplicates)
+        => mergeDuplicates && _byId.TryGetValue(id, out var i) ? _items[_title[i]].Id : id;
+
     /// <summary>Gets an index with no items.</summary>
     public static FeatureIndex Empty { get; } = Build([]);
 

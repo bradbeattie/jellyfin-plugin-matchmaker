@@ -83,6 +83,27 @@ public class PreviewDiffTests
     }
 
     [Fact]
+    public void LeftOutListsOnlyWhatThePreviewDoesntShowWithJellyfinsRanks()
+    {
+        var leftOut = PreviewDiff.LeftOut([Id("A"), Id("B"), Id("C")], [Id("B"), Id("X")], id => id);
+
+        Assert.Equal([new PreviewDiff.LeftOutTitle(Id("A"), 1), new PreviewDiff.LeftOutTitle(Id("C"), 3)], leftOut);
+    }
+
+    [Fact]
+    public void LeftOutCountsCopiesAsOneTitleWhenTheyMerge()
+    {
+        ItemFeatures Copy(string name, string imdb) => new(Id(name), name) { PresentationKey = name, ExternalIds = [imdb] };
+        var index = FeatureIndex.Build([Copy("A", "Imdb:tt1"), Copy("A 4K", "Imdb:tt1"), Copy("B", "Imdb:tt2"), Copy("B 4K", "Imdb:tt2")]);
+        Guid[] jellyfin = [Id("A 4K"), Id("B"), Id("B 4K")];
+
+        // The preview shows A, so its copy isn't missing, and B's two copies count once.
+        Assert.Equal([new PreviewDiff.LeftOutTitle(Id("B"), 2)], PreviewDiff.LeftOut(jellyfin, [Id("A")], id => index.TitleId(id, true)));
+        Assert.Equal(3, PreviewDiff.LeftOut(jellyfin, [Id("A")], id => index.TitleId(id, false)).Count);
+        Assert.Equal(Id("unknown"), index.TitleId(Id("unknown"), true));
+    }
+
+    [Fact]
     public void SpotsAnyChangedSetting()
     {
         var a = new PluginConfiguration();
