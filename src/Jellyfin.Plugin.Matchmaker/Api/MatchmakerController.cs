@@ -157,7 +157,8 @@ public partial class MatchmakerController : ControllerBase
             return await Compare(item, kind, request.CompareWith, user, config, saved, cancellationToken).ConfigureAwait(false);
         }
 
-        // Rank every title, so one that Jellyfin lists and Matchmaker leaves out can report its rank.
+        // Finding the best titles means scoring every related one, so keep them all: the titles
+        // that Jellyfin lists and Matchmaker leaves out then have their ranks and breakdowns already.
         var current = _similarity.ScoreAsync(item, kind, user, [], int.MaxValue, config, true, cancellationToken);
 
         // Both sides of the comparison cover a wider window than the list, so a title just
@@ -236,7 +237,7 @@ public partial class MatchmakerController : ControllerBase
     }
 
     /// <summary>
-    /// Loads the titles a preview lists: their years, their ids for sets, and the plot and tags
+    /// Loads the titles a preview lists: their years, and the plot and tags
     /// behind a strong Meilisearch match.
     /// </summary>
     private Dictionary<Guid, BaseItem> LoadForPreview(IEnumerable<Guid> ids)
@@ -248,7 +249,7 @@ public partial class MatchmakerController : ControllerBase
             : _libraryManager.GetItemList(new InternalItemsQuery
                 {
                     ItemIds = lookupIds,
-                    DtoOptions = new DtoOptions(false) { EnableImages = false, Fields = [ItemFields.Overview, ItemFields.Tags, ItemFields.ProviderIds] }
+                    DtoOptions = new DtoOptions(false) { EnableImages = false, Fields = [ItemFields.Overview, ItemFields.Tags] }
                 })
                 .ToDictionary(i => i.Id);
     }
@@ -271,25 +272,33 @@ public partial class MatchmakerController : ControllerBase
             return [];
         }
 
-        var ids = missing.Select(m => m.Id).ToHashSet();
-        var scores = (await _similarity.ScoreAsync(item, kind, user, [], ids.Count, config, true, cancellationToken, ids).ConfigureAwait(false))
-            .ToDictionary(s => s.Id);
-        var ranks = all.Select((s, i) => (Title: titleOf(s.Id), Rank: i + 1)).ToDictionary(r => r.Title, r => r.Rank);
-        var found = LoadForPreview(ids);
+        // Only the others need another pass: a limit or the minimum score removed them, or they share nothing.
+        var ranked = all.Select((s, i) => (Score: s, Rank: i + 1)).ToDictionary(r => titleOf(r.Score.Id));
+        var self = titleOf(item.Id);
+        var unranked = missing.Select(m => m.Id).Where(id => titleOf(id) != self && !ranked.ContainsKey(titleOf(id))).ToHashSet();
+        var removed = unranked.Count == 0
+            ? []
+            : (await _similarity.ScoreAsync(item, kind, user, [], unranked.Count, config, true, cancellationToken, unranked).ConfigureAwait(false))
+                .ToDictionary(s => s.Id);
+        var found = LoadForPreview(missing.Select(m => m.Id));
         var listed = jellyfin.DistinctBy(i => i.Id).ToDictionary(i => i.Id);
 
         return missing.Select(m =>
         {
             var candidate = found.GetValueOrDefault(m.Id) ?? listed[m.Id];
-            var score = scores.GetValueOrDefault(m.Id);
-            var preview = ToPreviewItem(score ?? new ScoredItem(m.Id, candidate.Name, 0, false, null), item, candidate, config);
+            var title = titleOf(m.Id);
+            var isRanked = ranked.TryGetValue(title, out var place);
+            var score = isRanked ? place.Score : removed.GetValueOrDefault(m.Id);
+
+            // The ranked copy of a title can have another name than the copy Jellyfin lists.
+            var preview = ToPreviewItem(score is null ? new ScoredItem(m.Id, candidate.Name, 0, false, null) : score with { Name = candidate.Name }, item, candidate, config);
             preview.JellyfinRank = m.JellyfinRank;
             preview.InJellyfinList = true;
-            if (ranks.TryGetValue(titleOf(m.Id), out var rank))
+            if (isRanked)
             {
-                preview.Rank = rank;
+                preview.Rank = place.Rank;
             }
-            else if (titleOf(m.Id) == titleOf(item.Id))
+            else if (title == self)
             {
                 preview.LeftOutBecause = "a copy of the title you're viewing";
             }
@@ -414,7 +423,6 @@ public partial class MatchmakerController : ControllerBase
         {
             Name = s.Name,
             Year = candidate?.ProductionYear,
-            SetId = SetId(candidate),
             Score = Math.Round(s.Score, 1),
             Watched = s.Watched,
             Sets = s.Sets ?? [],
@@ -650,9 +658,6 @@ public class PreviewItem
 
     /// <summary>Gets or sets the year.</summary>
     public int? Year { get; set; }
-
-    /// <summary>Gets or sets the id that names it in a manual set, such as tt0133093.</summary>
-    public string? SetId { get; set; }
 
     /// <summary>Gets or sets the score.</summary>
     public double Score { get; set; }
