@@ -776,7 +776,7 @@
                             head.className = 'ws-head';
                             var name = el('div');
                             name.className = 'ws-name';
-                            named(name, r.Name, r.Year, r.SetId);
+                            named(name, r.Name, r.Year);
                             if (leftOut || result.ComparedWithSaved) {
                                 var move = leftOut ? { text: 'not included', className: 'ws-down' } : movement(i + 1, r);
                                 var badge = el('span', move.text);
@@ -787,8 +787,7 @@
                         }
                         var notes = [];
                         if (leftOut) {
-                            if (r.Rank) notes.push('Matchmaker ranks it #' + r.Rank);
-                            else if (r.LeftOutBecause) notes.push(r.LeftOutBecause.charAt(0).toUpperCase() + r.LeftOutBecause.slice(1));
+                            if (r.LeftOutBecause) notes.push(r.LeftOutBecause.charAt(0).toUpperCase() + r.LeftOutBecause.slice(1));
                         } else if (!comparing && result.HasJellyfinList && !r.InJellyfinList) {
                             notes.push('Not in Jellyfin\'s own list');
                         }
