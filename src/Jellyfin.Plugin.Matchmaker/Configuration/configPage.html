@@ -52,6 +52,7 @@
                     #MatchmakerConfigPage .ws-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
                     #MatchmakerConfigPage [hidden] { display: none !important; }
                     #MatchmakerConfigPage .ws-result { margin: 0.8em 0; padding: 0.9em 1.2em 0.75em 0.8em; border-radius: 6px; background: rgba(128,128,128,0.12); }
+                    #MatchmakerConfigPage .ws-head { margin: -0.9em -1.2em 0.7em -0.8em; padding: 0.7em 1.2em 0.6em 0.8em; border-bottom: 1px solid rgba(128,128,128,0.35); border-radius: 6px 6px 0 0; background: rgba(128,128,128,0.12); }
                     #MatchmakerConfigPage .ws-result.ws-in-set { box-shadow: inset 3px 0 #00a4dc; }
                     /* Font sizes go on a row's cells, never on the row, so every row's columns line up. */
                     #MatchmakerConfigPage .ws-row { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); column-gap: 1em; align-items: baseline; }
@@ -62,7 +63,7 @@
                     #MatchmakerConfigPage .ws-meta > span { font-size: 0.9em; opacity: 0.7; }
                     #MatchmakerConfigPage .ws-result ul { margin: 0.6em 0 0; padding: 0; list-style: none; }
                     #MatchmakerConfigPage .ws-result li.ws-row > span, #MatchmakerConfigPage .ws-result summary > span { font-size: 0.95em; }
-                    #MatchmakerConfigPage .ws-result ul:first-child { margin-top: 0; }
+                    #MatchmakerConfigPage .ws-head + ul, #MatchmakerConfigPage .ws-result ul:first-child { margin-top: 0; }
                     #MatchmakerConfigPage .ws-result li { padding: 0.1em 0; }
                     #MatchmakerConfigPage .ws-result li.ws-minor { opacity: 0.6; }
                     #MatchmakerConfigPage .ws-result li.ws-set { font-weight: 600; color: #00a4dc; }
@@ -770,7 +771,9 @@
                         var box = el('div');
                         box.className = 'ws-result' + (r.Sets && r.Sets.length ? ' ws-in-set' : '');
                         // The place in this section's list, then the title, in line with the breakdown below.
+                        var head = el('div');
                         if (!comparing) {
+                            head.className = 'ws-head';
                             var name = el('div');
                             name.className = 'ws-name';
                             named(name, r.Name, r.Year, r.SetId);
@@ -780,7 +783,7 @@
                                 badge.className = 'ws-move ' + move.className;
                                 name.appendChild(badge);
                             }
-                            box.appendChild(row('div', '', rankTag(leftOut ? r.JellyfinRank : i + 1), name));
+                            head.appendChild(row('div', '', rankTag(leftOut ? r.JellyfinRank : i + 1), name));
                         }
                         var notes = [];
                         if (leftOut) {
@@ -791,8 +794,9 @@
                         }
                         if (r.Watched) notes.push('Watched');
                         if (notes.length) {
-                            box.appendChild(row('div', 'ws-meta', el('span'), el('span', notes.join(' · '))));
+                            head.appendChild(row('div', 'ws-meta', el('span'), el('span', notes.join(' · '))));
                         }
+                        if (head.firstChild) box.appendChild(head);
                         var list = el('ul');
                         r.Reasons.forEach(function (reason) {
                             if (reason.IsSet) {
