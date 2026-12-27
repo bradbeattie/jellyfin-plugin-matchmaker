@@ -158,7 +158,7 @@ public partial class MatchmakerController : ControllerBase
         }
 
         // Finding the best titles means scoring every related one, so keep them all: the titles
-        // that Jellyfin lists and Matchmaker leaves out then have their breakdowns already.
+        // that Jellyfin lists and Matchmaker leaves out then have their ranks and breakdowns already.
         var current = _similarity.ScoreAsync(item, kind, user, [], int.MaxValue, config, true, cancellationToken);
 
         // Both sides of the comparison cover a wider window than the list, so a title just
@@ -273,7 +273,7 @@ public partial class MatchmakerController : ControllerBase
         }
 
         // Only the others need another pass: a limit or the minimum score removed them, or they share nothing.
-        var ranked = all.ToDictionary(s => titleOf(s.Id));
+        var ranked = all.Select((s, i) => (Score: s, Rank: i + 1)).ToDictionary(r => titleOf(r.Score.Id));
         var self = titleOf(item.Id);
         var unranked = missing.Select(m => m.Id).Where(id => titleOf(id) != self && !ranked.ContainsKey(titleOf(id))).ToHashSet();
         var removed = unranked.Count == 0
@@ -287,8 +287,8 @@ public partial class MatchmakerController : ControllerBase
         {
             var candidate = found.GetValueOrDefault(m.Id) ?? listed[m.Id];
             var title = titleOf(m.Id);
-            var isRanked = ranked.TryGetValue(title, out var score);
-            score ??= removed.GetValueOrDefault(m.Id);
+            var isRanked = ranked.TryGetValue(title, out var place);
+            var score = isRanked ? place.Score : removed.GetValueOrDefault(m.Id);
 
             // The ranked copy of a title can have another name than the copy Jellyfin lists.
             var preview = ToPreviewItem(score is null ? new ScoredItem(m.Id, candidate.Name, 0, false, null) : score with { Name = candidate.Name }, item, candidate, config);
@@ -296,11 +296,9 @@ public partial class MatchmakerController : ControllerBase
             preview.InJellyfinList = true;
             if (isRanked)
             {
-                // It scores, but too low for the list: the breakdown says enough.
-                return preview;
+                preview.Rank = place.Rank;
             }
-
-            if (title == self)
+            else if (title == self)
             {
                 preview.LeftOutBecause = "a copy of the title you're viewing";
             }
@@ -673,7 +671,10 @@ public class PreviewItem
     /// <summary>Gets or sets its rank in Jellyfin's own list (1 = first); only set for a left-out title.</summary>
     public int? JellyfinRank { get; set; }
 
-    /// <summary>Gets or sets why a title is left out, when it's for another reason than ranking too low.</summary>
+    /// <summary>Gets or sets its rank in Matchmaker's full results; only set for a left-out title that has one.</summary>
+    public int? Rank { get; set; }
+
+    /// <summary>Gets or sets why a left-out title has no rank.</summary>
     public string? LeftOutBecause { get; set; }
 
     /// <summary>
