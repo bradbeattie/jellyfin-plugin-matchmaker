@@ -327,6 +327,12 @@ public sealed partial class FilmSetIndex
             warnings.Add(ex.Start.Line > 0 ? $"Line {ex.Start.Line}: {message}" : message);
             return new FilmSetIndex(groups, warnings, YamlFormat, true);
         }
+        catch (InvalidOperationException)
+        {
+            // YamlDotNet's own limit on nesting, which keeps such text from overflowing the stack.
+            warnings.Add("The lists are nested too deeply.");
+            return new FilmSetIndex(groups, warnings, YamlFormat, true);
+        }
 
         if (stream.Documents.Count == 0)
         {

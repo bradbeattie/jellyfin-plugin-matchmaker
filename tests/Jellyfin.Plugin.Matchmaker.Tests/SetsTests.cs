@@ -209,4 +209,15 @@ public class SetsTests
 
         Assert.Equal(new[] { "C" }, Score(a, [b, c], string.Empty).Select(r => r.Name));
     }
+
+    [Fact]
+    public void VeryDeepNestingIsAProblemToReportNotACrash()
+    {
+        var text = "A: " + new string('[', 100_000) + "tt1" + new string(']', 100_000) + "\n";
+
+        var index = FilmSetIndex.Parse(text);
+
+        Assert.True(index.Failed);
+        Assert.Equal(["The lists are nested too deeply."], index.Warnings);
+    }
 }
