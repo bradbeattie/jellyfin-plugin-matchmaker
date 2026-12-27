@@ -777,8 +777,8 @@
                             var name = el('div');
                             name.className = 'ws-name';
                             named(name, r.Name, r.Year, r.SetId);
-                            if (result.ComparedWithSaved && !leftOut) {
-                                var move = movement(i + 1, r);
+                            if (leftOut || result.ComparedWithSaved) {
+                                var move = leftOut ? { text: 'not included', className: 'ws-down' } : movement(i + 1, r);
                                 var badge = el('span', move.text);
                                 badge.className = 'ws-move ' + move.className;
                                 name.appendChild(badge);
