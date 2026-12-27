@@ -26,19 +26,39 @@
                     #MatchmakerConfigPage .ws-tab[aria-selected=true] { opacity: 1; font-weight: 600; border-bottom-color: #00a4dc; }
                     #MatchmakerConfigPage .ws-tab:focus-visible { outline: 2px solid #00a4dc; outline-offset: -2px; }
                     #MatchmakerConfigPage [hidden] { display: none !important; }
-                    #MatchmakerConfigPage .ws-result { margin: 0.6em 0; padding: 0.5em 0.8em; border-left: 3px solid rgba(128,128,128,0.5); }
-                    #MatchmakerConfigPage .ws-result ul { margin: 0.3em 0 0; padding-left: 1.2em; font-size: 0.9em; }
-                    #MatchmakerConfigPage .ws-result li.ws-minor, #MatchmakerConfigPage ol li.ws-minor { opacity: 0.6; }
-                    #MatchmakerConfigPage .ws-compare { font-weight: normal; margin: 0.3em 0 0.6em; }
-                    #MatchmakerConfigPage .ws-compare-toggle > summary { cursor: pointer; }
-                    #MatchmakerConfigPage .ws-compare dt { font-style: italic; opacity: 0.8; }
-                    #MatchmakerConfigPage .ws-compare dd { margin: 0 0 0.4em 1em; white-space: pre-wrap; }
-                    #MatchmakerConfigPage .ws-result li.ws-set { font-weight: 600; color: #00a4dc; list-style: square; }
-                    #MatchmakerConfigPage .ws-result.ws-in-set { border-left-color: #00a4dc; }
+                    #MatchmakerConfigPage #wsPreviewOutput { max-width: 54em; line-height: 1.5; }
+                    #MatchmakerConfigPage #wsPreviewOutput h3 { margin: 2.2em 0 0; font-size: 1.2em; font-weight: 600; }
+                    #MatchmakerConfigPage #wsPreviewOutput h3:first-child { margin-top: 1em; }
+                    #MatchmakerConfigPage #wsPreviewOutput h3 + .ws-hint { margin: 0.2em 0 0; }
+                    #MatchmakerConfigPage .ws-result { margin: 0.8em 0; padding: 0.9em 1.2em 0.75em 0.8em; border-radius: 6px; background: rgba(128,128,128,0.12); }
+                    #MatchmakerConfigPage .ws-result.ws-in-set { box-shadow: inset 3px 0 #00a4dc; }
+                    /* Font sizes go on a row's cells, never on the row, so every row's columns line up. */
+                    #MatchmakerConfigPage .ws-row { display: grid; grid-template-columns: 3.2em minmax(0, 1fr); column-gap: 1em; align-items: baseline; }
+                    #MatchmakerConfigPage .ws-pts { text-align: right; font-variant-numeric: tabular-nums; }
+                    #MatchmakerConfigPage .ws-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6em; font-size: 1.1em; font-weight: 600; }
+                    #MatchmakerConfigPage .ws-rank, #MatchmakerConfigPage .ws-year { font-weight: normal; opacity: 0.6; }
+                    #MatchmakerConfigPage .ws-name .ws-move { margin-left: auto; font-size: 0.82em; }
+                    #MatchmakerConfigPage .ws-meta > span { font-size: 0.9em; opacity: 0.7; }
+                    #MatchmakerConfigPage .ws-result ul { margin: 0.6em 0 0; padding: 0; list-style: none; }
+                    #MatchmakerConfigPage .ws-result li.ws-row > span, #MatchmakerConfigPage .ws-result summary > span { font-size: 0.95em; }
+                    #MatchmakerConfigPage .ws-result ul:first-child { margin-top: 0; }
+                    #MatchmakerConfigPage .ws-result li { padding: 0.1em 0; }
+                    #MatchmakerConfigPage .ws-result li.ws-minor { opacity: 0.6; }
+                    #MatchmakerConfigPage .ws-result li.ws-set { font-weight: 600; color: #00a4dc; }
                     #MatchmakerConfigPage .ws-result li.ws-negative { color: #ef7a6e; }
-                    #MatchmakerConfigPage .ws-pts { display: inline-block; min-width: 3.4em; margin-right: 0.6em; text-align: right; font-variant-numeric: tabular-nums; }
-                    #MatchmakerConfigPage .ws-set-id { font-family: monospace; font-weight: normal; margin-left: 0.5em; padding: 0 0.3em; border-radius: 3px; background: rgba(128,128,128,0.2); user-select: all; cursor: text; }
-                    #MatchmakerConfigPage .ws-move { font-weight: 600; margin-left: 0.6em; }
+                    #MatchmakerConfigPage .ws-result li.ws-total { font-weight: 600; }
+                    #MatchmakerConfigPage .ws-result li.ws-total:not(:first-child) { margin-top: 0.35em; padding-top: 0.35em; border-top: 1px solid rgba(128,128,128,0.3); }
+                    #MatchmakerConfigPage .ws-compare-toggle > summary { cursor: pointer; }
+                    #MatchmakerConfigPage .ws-compare-toggle > summary::-webkit-details-marker { display: none; }
+                    #MatchmakerConfigPage .ws-compare-toggle .ws-why::after { content: '\25B8'; display: inline-block; margin-left: 0.5em; opacity: 0.6; }
+                    #MatchmakerConfigPage .ws-compare-toggle[open] .ws-why::after { transform: rotate(90deg); }
+                    #MatchmakerConfigPage .ws-compare { margin: 0.4em 0 0.7em 4.2em; padding: 0.7em 0.9em; border-radius: 4px; background: rgba(128,128,128,0.12); }
+                    #MatchmakerConfigPage .ws-compare dt { font-size: 0.9em; font-weight: 600; }
+                    #MatchmakerConfigPage .ws-compare dd { margin: 0 0 0.7em; font-size: 0.9em; white-space: pre-wrap; opacity: 0.8; }
+                    #MatchmakerConfigPage .ws-compare dd:last-child { margin-bottom: 0; }
+                    #MatchmakerConfigPage .ws-set-id { font-family: monospace; font-size: 0.8rem; font-weight: normal; padding: 0.1em 0.4em; border-radius: 3px; background: rgba(128,128,128,0.2); opacity: 0.8; user-select: all; cursor: text; }
+                    #MatchmakerConfigPage .ws-move { font-weight: 600; }
+                    #MatchmakerConfigPage .ws-total .ws-move { margin-left: 0.6em; }
                     #MatchmakerConfigPage .ws-up { color: #5cb85c; }
                     #MatchmakerConfigPage .ws-down { color: #ef7a6e; }
                     #MatchmakerConfigPage .ws-new { color: #00a4dc; }
@@ -495,11 +515,46 @@
 
                 // A title's id, ready to copy into a manual set: one click selects all of it.
                 function setId(id) {
-                    if (!id) return document.createTextNode('');
                     var span = el('span', id);
                     span.className = 'ws-set-id';
                     span.title = 'The id to use in a manual set';
                     return span;
+                }
+
+                // Adds a title's name, year and id.
+                function named(into, name, year, id) {
+                    into.appendChild(el('span', name));
+                    if (year) {
+                        into.appendChild(document.createTextNode(' '));
+                        var when = el('span', '(' + year + ')');
+                        when.className = 'ws-year';
+                        into.appendChild(when);
+                    }
+                    if (id) {
+                        into.appendChild(document.createTextNode(' '));
+                        into.appendChild(setId(id));
+                    }
+                }
+
+                // One row of a result: a right-aligned number, then the content beside it.
+                function row(tag, className, number, content) {
+                    var line = el(tag);
+                    line.className = 'ws-row' + (className ? ' ' + className : '');
+                    line.appendChild(number);
+                    line.appendChild(content);
+                    return line;
+                }
+
+                function hint(text) {
+                    var p = el('p', text);
+                    p.className = 'ws-hint';
+                    return p;
+                }
+
+                function rankTag(rank) {
+                    var tag = el('span', rank ? '#' + rank : '');
+                    tag.className = 'ws-pts ws-rank';
+                    return tag;
                 }
 
                 function showPreview(result, changes) {
@@ -507,14 +562,12 @@
                     out.innerHTML = '';
                     var comparing = !!result.ComparedTo;
                     if (result.Title) {
-                        var title = el('p', undefined, 'font-weight: bold;');
-                        title.appendChild(document.createTextNode((comparing ? '' : 'Similar to ') + result.Title + (result.Year ? ' (' + result.Year + ')' : '')));
-                        title.appendChild(setId(result.SetId));
+                        var title = el('h3', comparing ? '' : 'Similar to ');
+                        named(title, result.Title, result.Year, result.SetId);
                         if (comparing) {
-                            title.appendChild(document.createTextNode(' vs ' + result.ComparedTo + (result.ComparedToYear ? ' (' + result.ComparedToYear + ')' : '')));
-                            title.appendChild(setId(result.ComparedToSetId));
+                            title.appendChild(document.createTextNode(' vs '));
+                            named(title, result.ComparedTo, result.ComparedToYear, result.ComparedToSetId);
                         }
-                        title.appendChild(document.createTextNode(':'));
                         out.appendChild(title);
                     }
                     if (result.ComparedWithSaved) {
@@ -532,54 +585,52 @@
                     if (result.Title && !comparing && !result.Message && !result.Results.length) {
                         out.appendChild(el('p', 'No matches above the minimum score.'));
                     }
-                    result.Results.forEach(function (r, i) {
+                    // One title's breakdown. A left-out title comes from Jellyfin's own list.
+                    function resultBox(r, i, leftOut) {
                         var box = el('div');
                         box.className = 'ws-result' + (r.Sets && r.Sets.length ? ' ws-in-set' : '');
-                        var heading = el('div');
+                        // The place in this section's list, then the title, in line with the breakdown below.
                         if (!comparing) {
-                            heading.appendChild(document.createTextNode((i + 1) + '. ' + r.Name + (r.Year ? ' (' + r.Year + ')' : '')));
-                            heading.appendChild(setId(r.SetId));
+                            var name = el('div');
+                            name.className = 'ws-name';
+                            named(name, r.Name, r.Year, r.SetId);
+                            if (result.ComparedWithSaved && !leftOut) {
+                                var move = movement(i + 1, r);
+                                var badge = el('span', move.text);
+                                badge.className = 'ws-move ' + move.className;
+                                name.appendChild(badge);
+                            }
+                            box.appendChild(row('div', '', rankTag(leftOut ? r.JellyfinRank : i + 1), name));
                         }
-                        heading.appendChild(document.createTextNode((comparing ? 'Score' : '') + ': '
-                            + r.Score.toFixed(1)
-                            + (r.Watched ? '  · watched' : '')
-                            + (!comparing && result.WithoutPlugin && result.WithoutPlugin.length && !r.InJellyfinList ? '  · not in Jellyfin\'s own list' : '')));
-                        if (result.ComparedWithSaved) {
-                            var move = comparing
-                                ? { text: 'saved: ' + r.SavedScore.toFixed(1) + (r.Score === r.SavedScore ? '' : ', ' + points(r.Score - r.SavedScore)), className: r.Score > r.SavedScore ? 'ws-up' : r.Score < r.SavedScore ? 'ws-down' : 'ws-minor' }
-                                : movement(i + 1, r);
-                            var badge = el('span', move.text);
-                            badge.className = 'ws-move ' + move.className;
-                            heading.appendChild(badge);
+                        var notes = [];
+                        if (leftOut) {
+                            if (r.Rank) notes.push('Matchmaker ranks it #' + r.Rank);
+                            else if (r.LeftOutBecause) notes.push(r.LeftOutBecause.charAt(0).toUpperCase() + r.LeftOutBecause.slice(1));
+                        } else if (!comparing && result.HasJellyfinList && !r.InJellyfinList) {
+                            notes.push('Not in Jellyfin\'s own list');
                         }
-                        box.appendChild(heading);
+                        if (r.Watched) notes.push('Watched');
+                        if (notes.length) {
+                            box.appendChild(row('div', 'ws-meta', el('span'), el('span', notes.join(' · '))));
+                        }
                         var list = el('ul');
                         r.Reasons.forEach(function (reason) {
                             if (reason.IsSet) {
-                                var setLine = el('li');
-                                if (reason.Points > 0) setLine.appendChild(pointsTag(reason.Points));
-                                setLine.appendChild(document.createTextNode(reason.Reason));
-                                setLine.className = 'ws-set';
-                                list.appendChild(setLine);
+                                list.appendChild(row('li', 'ws-set', reason.Points > 0 ? pointsTag(reason.Points) : el('span'), el('span', reason.Reason)));
                                 return;
                             }
-                            // The line's content: the points, then the reason.
-                            function line(into) {
-                                into.appendChild(pointsTag(reason.Points));
-                                var why = el('span', reason.Reason);
-                                why.className = 'ws-why';
-                                into.appendChild(why);
-                                return into;
-                            }
-                            var item = el('li');
+                            var why = el('span', reason.Reason);
+                            why.className = 'ws-why';
                             // Penalties in red, contributions under 2 points (0.1 to 1.9) faded.
-                            item.className = reason.Points < 0 ? 'ws-negative' : reason.Points < 2 ? 'ws-minor' : '';
+                            var tone = reason.Points < 0 ? 'ws-negative' : reason.Points < 2 ? 'ws-minor' : '';
                             // A strong Meilisearch match carries the plot or tags of both titles to
                             // compare. They start collapsed; clicking the line shows them.
                             if (reason.Here || reason.There) {
+                                var item = el('li');
+                                item.className = tone;
                                 var details = el('details');
                                 details.className = 'ws-compare-toggle';
-                                details.appendChild(line(el('summary')));
+                                details.appendChild(row('summary', '', pointsTag(reason.Points), why));
                                 var texts = el('dl');
                                 texts.className = 'ws-compare';
                                 [[result.Title, reason.Here], [comparing ? result.ComparedTo : r.Name, reason.There]].forEach(function (side) {
@@ -588,42 +639,60 @@
                                 });
                                 details.appendChild(texts);
                                 item.appendChild(details);
+                                list.appendChild(item);
                             } else {
-                                line(item);
+                                list.appendChild(row('li', tone, pointsTag(reason.Points), why));
                             }
-                            list.appendChild(item);
                         });
+                        // The total closes the sum, in the same column as the points above it.
+                        var sum = el('span', r.Score.toFixed(1));
+                        sum.className = 'ws-pts';
+                        var total = el('span', 'Total');
+                        if (comparing && result.ComparedWithSaved) {
+                            var was = el('span', 'saved: ' + r.SavedScore.toFixed(1) + (r.Score === r.SavedScore ? '' : ', ' + points(r.Score - r.SavedScore)));
+                            was.className = 'ws-move ' + (r.Score > r.SavedScore ? 'ws-up' : r.Score < r.SavedScore ? 'ws-down' : 'ws-minor');
+                            total.appendChild(document.createTextNode(' '));
+                            total.appendChild(was);
+                        }
+                        list.appendChild(row('li', 'ws-total', sum, total));
                         box.appendChild(list);
-                        out.appendChild(box);
-                    });
+                        return box;
+                    }
+                    result.Results.forEach(function (r, i) { out.appendChild(resultBox(r, i, false)); });
 
                     // Titles the saved settings show that these settings push out of the list.
                     if (result.DroppedOut && result.DroppedOut.length) {
-                        out.appendChild(el('p', 'No longer in the list with these changes:', 'font-weight: bold; margin-top: 1.5em;'));
-                        var dropped = el('ul', undefined, 'margin: 0.3em 0 0; padding-left: 1.6em;');
+                        out.appendChild(el('h3', 'No longer in the list with these changes'));
+                        out.appendChild(hint('The numbers are their places with your saved settings.'));
+                        var dropped = el('div');
+                        dropped.className = 'ws-result';
+                        var droppedList = el('ul');
                         result.DroppedOut.forEach(function (d) {
-                            var li = el('li', d.Name + (d.Year ? ' (' + d.Year + ')' : '') + ': was #' + d.SavedRank + ' with ' + d.SavedScore.toFixed(1) + ', ');
+                            var text = el('span');
+                            named(text, d.Name, d.Year);
+                            text.appendChild(document.createTextNode(' scored ' + d.SavedScore.toFixed(1) + ', '));
                             var now = el('span', d.Rank
                                 ? 'now #' + d.Rank + ' with ' + d.Score.toFixed(1)
                                 : 'now below #' + diffWindow + ' or not scored');
                             now.className = 'ws-down';
-                            li.appendChild(now);
-                            dropped.appendChild(li);
+                            text.appendChild(now);
+                            droppedList.appendChild(row('li', '', rankTag(d.SavedRank), text));
                         });
+                        dropped.appendChild(droppedList);
                         out.appendChild(dropped);
                     }
 
-                    // What Jellyfin's own providers would show if this plugin weren't installed.
-                    if (!comparing && result.WithoutPlugin && result.WithoutPlugin.length) {
-                        out.appendChild(el('p', 'Without this plugin, More Like This would show:', 'font-weight: bold; margin-top: 1.5em;'));
-                        out.appendChild(el('p', 'A check mark means Matchmaker also picks that title.', 'opacity: 0.7; font-size: 0.9em; margin-top: -0.5em;'));
-                        var builtIn = el('ol', undefined, 'margin: 0.3em 0 0; padding-left: 1.6em;');
-                        result.WithoutPlugin.forEach(function (t) {
-                            var li = el('li', t.Name + (t.Year ? ' (' + t.Year + ')' : '') + (t.AlsoInPlugin ? '  ✓ also here' : ''));
-                            if (!t.AlsoInPlugin) li.className = 'ws-minor';
-                            builtIn.appendChild(li);
-                        });
-                        out.appendChild(builtIn);
+                    // Titles that Jellyfin's own providers would show and Matchmaker doesn't.
+                    if (result.JellyfinError) {
+                        out.appendChild(el('p', 'Jellyfin\'s own list isn\'t available to compare: ' + result.JellyfinError, 'margin-top: 2em;'));
+                    } else if (result.HasJellyfinList) {
+                        out.appendChild(el('h3', 'Jellyfin\'s picks that Matchmaker leaves out'));
+                        if (result.LeftOut.length) {
+                            out.appendChild(hint('Jellyfin would show these titles without this plugin. The numbers are their places in Jellyfin\'s list, and the scores are Matchmaker\'s.'));
+                            result.LeftOut.forEach(function (r, i) { out.appendChild(resultBox(r, i, true)); });
+                        } else {
+                            out.appendChild(hint('None. Matchmaker shows every title that Jellyfin would.'));
+                        }
                     }
                 }
 

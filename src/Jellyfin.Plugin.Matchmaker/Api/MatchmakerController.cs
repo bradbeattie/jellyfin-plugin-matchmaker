@@ -157,36 +157,29 @@ public partial class MatchmakerController : ControllerBase
             return await Compare(item, kind, request.CompareWith, user, config, saved, cancellationToken).ConfigureAwait(false);
         }
 
-        // Both sides score a wider window than they show, so a title just outside the list
-        // reports its rank instead of looking new.
-        var window = saved is null ? limit : Math.Max(limit, PreviewDiff.Window);
-        var current = _similarity.ScoreAsync(item, kind, user, [], window, config, true, cancellationToken);
+        // Rank every title, so one that Jellyfin lists and Matchmaker leaves out can report its rank.
+        var current = _similarity.ScoreAsync(item, kind, user, [], int.MaxValue, config, true, cancellationToken);
+
+        // Both sides of the comparison cover a wider window than the list, so a title just
+        // outside the list reports its rank instead of looking new.
+        var window = Math.Max(limit, PreviewDiff.Window);
         var before = saved is null
             ? null
             : _similarity.ScoreAsync(item, kind, user, [], window, saved, false, cancellationToken);
         var all = await current.ConfigureAwait(false);
-        var diff = before is null ? null : PreviewDiff.Compare(all, await before.ConfigureAwait(false), limit);
+        var diff = before is null ? null : PreviewDiff.Compare(all.Take(window).ToList(), await before.ConfigureAwait(false), limit);
         var scored = all.Take(limit).ToList();
-
-        // An empty ItemIds list means "no filter", so only look titles up when there's something to look up.
-        // They give each title's year, and the plot and tags behind a strong Meilisearch match.
-        var lookupIds = scored.Select(s => s.Id).Concat(diff?.DroppedOut.Select(d => d.Item.Id) ?? []).Distinct().ToArray();
-        Dictionary<Guid, BaseItem> found = lookupIds.Length == 0
-            ? []
-            : _libraryManager.GetItemList(new InternalItemsQuery
-                {
-                    ItemIds = lookupIds,
-                    DtoOptions = new DtoOptions(false) { EnableImages = false, Fields = [ItemFields.Overview, ItemFields.Tags] }
-                })
-                .ToDictionary(i => i.Id);
+        var found = LoadForPreview(scored.Select(s => s.Id).Concat(diff?.DroppedOut.Select(d => d.Item.Id) ?? []));
 
         var enabled = kind == BaseItemKind.Series ? config.EnableSeries : config.EnableMovies;
 
         // What More Like This would show if this plugin weren't installed: Jellyfin's own
         // manager, with your library's providers and order, while this plugin stands aside.
-        var shown = scored.Select(s => s.Id).ToHashSet();
-        var inJellyfinList = new HashSet<Guid>();
-        IReadOnlyList<PreviewTitle> without = [];
+        var jellyfinTitles = new HashSet<Guid>();
+        IReadOnlyList<PreviewItem> leftOut = [];
+        string? jellyfinError = null;
+        var index = await _index.GetAsync(kind, cancellationToken).ConfigureAwait(false);
+        Guid TitleOf(Guid id) => index.TitleId(id, config.MergeDuplicates);
         try
         {
             var builtIn = await ProviderSuppression.WithoutThisPluginAsync(() => _similarItemsManager.GetSimilarItemsAsync(
@@ -198,13 +191,13 @@ public partial class MatchmakerController : ControllerBase
                     _libraryManager.GetLibraryOptions(item),
                     cancellationToken))
                 .ConfigureAwait(false);
-            without = builtIn.Select(i => new PreviewTitle { Name = i.Name, Year = i.ProductionYear, AlsoInPlugin = shown.Contains(i.Id) }).ToList();
-            inJellyfinList.UnionWith(builtIn.Select(i => i.Id));
+            leftOut = await ScoreLeftOutAsync(item, kind, user, config, builtIn, all, scored, TitleOf, cancellationToken).ConfigureAwait(false);
+            jellyfinTitles.UnionWith(builtIn.Select(i => TitleOf(i.Id)));
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             // The comparison is a bonus: never let it break the preview.
-            without = [new PreviewTitle { Name = "(Jellyfin's own providers failed: " + e.Message + ")" }];
+            jellyfinError = e.Message;
         }
 
         return new PreviewResult
@@ -217,7 +210,7 @@ public partial class MatchmakerController : ControllerBase
             Results = scored.Select((s, i) =>
             {
                 var preview = ToPreviewItem(s, item, found.GetValueOrDefault(s.Id), config);
-                preview.InJellyfinList = inJellyfinList.Contains(s.Id);
+                preview.InJellyfinList = jellyfinTitles.Contains(TitleOf(s.Id));
                 if (diff?.Shown[i] is { } was)
                 {
                     preview.SavedRank = was.Rank;
@@ -226,7 +219,9 @@ public partial class MatchmakerController : ControllerBase
 
                 return preview;
             }).ToList(),
-            WithoutPlugin = without,
+            HasJellyfinList = jellyfinTitles.Count > 0,
+            LeftOut = leftOut,
+            JellyfinError = jellyfinError,
             ComparedWithSaved = diff is not null,
             DroppedOut = diff?.DroppedOut.Select(d => new PreviewDropped
             {
@@ -238,6 +233,82 @@ public partial class MatchmakerController : ControllerBase
                 Score = d.Score is { } score ? Math.Round(score, 1) : null
             }).ToList() ?? []
         };
+    }
+
+    /// <summary>
+    /// Loads the titles a preview lists: their years, their ids for sets, and the plot and tags
+    /// behind a strong Meilisearch match.
+    /// </summary>
+    private Dictionary<Guid, BaseItem> LoadForPreview(IEnumerable<Guid> ids)
+    {
+        // An empty ItemIds list means "no filter", so only look titles up when there's something to look up.
+        var lookupIds = ids.Distinct().ToArray();
+        return lookupIds.Length == 0
+            ? []
+            : _libraryManager.GetItemList(new InternalItemsQuery
+                {
+                    ItemIds = lookupIds,
+                    DtoOptions = new DtoOptions(false) { EnableImages = false, Fields = [ItemFields.Overview, ItemFields.Tags, ItemFields.ProviderIds] }
+                })
+                .ToDictionary(i => i.Id);
+    }
+
+    /// <summary>Scores the titles that Jellyfin's own list has and Matchmaker's doesn't, in Jellyfin's order.</summary>
+    private async Task<IReadOnlyList<PreviewItem>> ScoreLeftOutAsync(
+        BaseItem item,
+        BaseItemKind kind,
+        Jellyfin.Database.Implementations.Entities.User? user,
+        PluginConfiguration config,
+        IReadOnlyList<BaseItem> jellyfin,
+        IReadOnlyList<ScoredItem> all,
+        List<ScoredItem> shown,
+        Func<Guid, Guid> titleOf,
+        CancellationToken cancellationToken)
+    {
+        var missing = PreviewDiff.LeftOut(jellyfin.Select(i => i.Id).ToList(), shown.Select(s => s.Id), titleOf);
+        if (missing.Count == 0)
+        {
+            return [];
+        }
+
+        var ids = missing.Select(m => m.Id).ToHashSet();
+        var scores = (await _similarity.ScoreAsync(item, kind, user, [], ids.Count, config, true, cancellationToken, ids).ConfigureAwait(false))
+            .ToDictionary(s => s.Id);
+        var ranks = all.Select((s, i) => (Title: titleOf(s.Id), Rank: i + 1)).ToDictionary(r => r.Title, r => r.Rank);
+        var found = LoadForPreview(ids);
+        var listed = jellyfin.DistinctBy(i => i.Id).ToDictionary(i => i.Id);
+
+        return missing.Select(m =>
+        {
+            var candidate = found.GetValueOrDefault(m.Id) ?? listed[m.Id];
+            var score = scores.GetValueOrDefault(m.Id);
+            var preview = ToPreviewItem(score ?? new ScoredItem(m.Id, candidate.Name, 0, false, null), item, candidate, config);
+            preview.JellyfinRank = m.JellyfinRank;
+            preview.InJellyfinList = true;
+            if (ranks.TryGetValue(titleOf(m.Id), out var rank))
+            {
+                preview.Rank = rank;
+            }
+            else if (titleOf(m.Id) == titleOf(item.Id))
+            {
+                preview.LeftOutBecause = "a copy of the title you're viewing";
+            }
+            else if (score is null)
+            {
+                preview.LeftOutBecause = "nothing in common that Matchmaker scores";
+            }
+            else if (score.Sets is null && score.Score < config.MinimumScore)
+            {
+                preview.LeftOutBecause = "below the minimum score";
+            }
+            else if (config.UseCollectionLimit || config.UseOtherCollectionLimit)
+            {
+                // Matchmaker ranks every other title that scores, so only a limit can remove this one.
+                preview.LeftOutBecause = "removed by a TMDb collection limit";
+            }
+
+            return preview;
+        }).ToList();
     }
 
     /// <summary>Scores one title against another, with the full breakdown.</summary>
@@ -280,8 +351,9 @@ public partial class MatchmakerController : ControllerBase
             return result;
         }
 
-        var current = _similarity.ScoreAsync(item, kind, user, [], 1, config, true, cancellationToken, other.Id);
-        var before = saved is null ? null : _similarity.ScoreAsync(item, kind, user, [], 1, saved, false, cancellationToken, other.Id);
+        var only = new HashSet<Guid> { other.Id };
+        var current = _similarity.ScoreAsync(item, kind, user, [], 1, config, true, cancellationToken, only);
+        var before = saved is null ? null : _similarity.ScoreAsync(item, kind, user, [], 1, saved, false, cancellationToken, only);
         var scored = await current.ConfigureAwait(false);
         double? savedScore = before is null ? null : (await before.ConfigureAwait(false)).FirstOrDefault()?.Score ?? 0;
         result.ComparedWithSaved = savedScore is not null;
@@ -529,8 +601,14 @@ public class PreviewResult
     /// <summary>Gets or sets the scored titles, best first.</summary>
     public IReadOnlyList<PreviewItem> Results { get; set; } = [];
 
-    /// <summary>Gets or sets what More Like This would show without this plugin, in Jellyfin's order.</summary>
-    public IReadOnlyList<PreviewTitle> WithoutPlugin { get; set; } = [];
+    /// <summary>Gets or sets a value indicating whether Jellyfin's own providers listed anything to compare with.</summary>
+    public bool HasJellyfinList { get; set; }
+
+    /// <summary>Gets or sets the titles that Jellyfin's own providers list and Matchmaker leaves out, in Jellyfin's order.</summary>
+    public IReadOnlyList<PreviewItem> LeftOut { get; set; } = [];
+
+    /// <summary>Gets or sets why Jellyfin's own providers failed, or null when they worked.</summary>
+    public string? JellyfinError { get; set; }
 
     /// <summary>
     /// Gets or sets a value indicating whether the settings differ from the saved ones, so each
@@ -564,19 +642,6 @@ public class PreviewDropped
     public double? Score { get; set; }
 }
 
-/// <summary>One title in the "without this plugin" list.</summary>
-public class PreviewTitle
-{
-    /// <summary>Gets or sets the name.</summary>
-    public string Name { get; set; } = string.Empty;
-
-    /// <summary>Gets or sets the year.</summary>
-    public int? Year { get; set; }
-
-    /// <summary>Gets or sets a value indicating whether this plugin's list has it too.</summary>
-    public bool AlsoInPlugin { get; set; }
-}
-
 /// <summary>One previewed title.</summary>
 public class PreviewItem
 {
@@ -597,6 +662,15 @@ public class PreviewItem
 
     /// <summary>Gets or sets a value indicating whether Jellyfin's own providers would show it too.</summary>
     public bool InJellyfinList { get; set; }
+
+    /// <summary>Gets or sets its rank in Jellyfin's own list (1 = first); only set for a left-out title.</summary>
+    public int? JellyfinRank { get; set; }
+
+    /// <summary>Gets or sets its rank in Matchmaker's full results; only set for a left-out title that has one.</summary>
+    public int? Rank { get; set; }
+
+    /// <summary>Gets or sets why a left-out title has no rank.</summary>
+    public string? LeftOutBecause { get; set; }
 
     /// <summary>
     /// Gets or sets its rank under the saved settings (1 = first), when the preview compares with

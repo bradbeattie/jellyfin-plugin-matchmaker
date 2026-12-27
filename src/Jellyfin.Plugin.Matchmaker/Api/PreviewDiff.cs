@@ -80,6 +80,30 @@ public static class PreviewDiff
         return new Result(shown, dropped);
     }
 
+    /// <summary>Finds the titles in Jellyfin's own list that the preview doesn't show.</summary>
+    /// <param name="jellyfin">The ids in Jellyfin's list, in its order.</param>
+    /// <param name="shown">The ids the preview shows.</param>
+    /// <param name="titleOf">Gives the id that stands for an item's title, so copies compare equal.</param>
+    /// <returns>Each missing title once, with its rank in Jellyfin's list (1 = first).</returns>
+    public static IReadOnlyList<LeftOutTitle> LeftOut(IReadOnlyList<Guid> jellyfin, IEnumerable<Guid> shown, Func<Guid, Guid> titleOf)
+    {
+        ArgumentNullException.ThrowIfNull(jellyfin);
+        ArgumentNullException.ThrowIfNull(shown);
+        ArgumentNullException.ThrowIfNull(titleOf);
+
+        var seen = shown.Select(titleOf).ToHashSet();
+        var missing = new List<LeftOutTitle>();
+        for (var i = 0; i < jellyfin.Count; i++)
+        {
+            if (seen.Add(titleOf(jellyfin[i])))
+            {
+                missing.Add(new LeftOutTitle(jellyfin[i], i + 1));
+            }
+        }
+
+        return missing;
+    }
+
     private static Dictionary<Guid, Before> Ranks(IReadOnlyList<ScoredItem> results)
     {
         var ranks = new Dictionary<Guid, Before>();
@@ -90,6 +114,11 @@ public static class PreviewDiff
 
         return ranks;
     }
+
+    /// <summary>A title that Jellyfin's own list has and the preview doesn't.</summary>
+    /// <param name="Id">The item's id.</param>
+    /// <param name="JellyfinRank">Its rank in Jellyfin's list.</param>
+    public sealed record LeftOutTitle(Guid Id, int JellyfinRank);
 
     /// <summary>A title's rank (1 = first) and score under one set of settings.</summary>
     /// <param name="Rank">The rank.</param>
