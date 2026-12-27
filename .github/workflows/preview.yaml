@@ -10,6 +10,10 @@ name: Preview
 # plugin repository never lists a preview. Only servers that add this URL see it:
 #   https://github.com/<owner>/<repo>/releases/download/preview/manifest.json
 #
+# Every preview reuses that release, and its tag never moves. If the tag moved while a release
+# was running, git would refuse to fetch or push it, and semantic-release would fail. The
+# release's notes, not its tag, say which commit a preview was built from.
+#
 # A preview's version is the newest release with the run number as its fourth part, such as
 # 2.3.0.57. Jellyfin sees each preview as an update to the last one. The next real release,
 # such as 2.3.1.0 or 2.4.0.0, outranks every preview, so a test server moves back to releases.
@@ -54,8 +58,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ steps.package.outputs.version }}
-          # Pull requests build a merge commit with main, which no branch holds, so the tag
-          # points at the pull request's own latest commit instead.
+          # Pull requests build a merge commit with main, which no branch holds, so the notes
+          # name the pull request's own latest commit instead.
           TARGET: ${{ github.event.pull_request.head.sha || github.sha }}
           SOURCE: "${{ github.event.pull_request && format('#{0} ({1}): {2}', github.event.pull_request.number, github.event.pull_request.head.ref, github.event.pull_request.title) || github.ref_name }}"
         run: |
@@ -67,8 +71,21 @@ jobs:
             "$(cut -d' ' -f1 "dist/$zip.md5")" "$changelog" > dist/manifest.json
           cat dist/manifest.json
 
-          gh release delete preview --cleanup-tag --yes 2>/dev/null || true
-          gh release create preview "dist/$zip" "dist/$zip.md5" dist/manifest.json \
-            --prerelease --latest=false --target "$TARGET" \
-            --title "Preview $VERSION" --notes "$changelog"
+          if ! gh release view preview > /dev/null 2>&1; then
+            gh release create preview --prerelease --latest=false --target "$TARGET" \
+              --title "Preview $VERSION" --notes "$changelog"
+          fi
+
+          # The zip goes up before the manifest that lists it, and old builds go last, so the
+          # manifest never points at a missing file.
+          gh release upload preview "dist/$zip" "dist/$zip.md5" --clobber
+          gh release upload preview dist/manifest.json --clobber
+          gh release edit preview --title "Preview $VERSION" --notes "$changelog"
+          gh release view preview --json assets --jq '.assets[].name' > dist/assets.txt
+          while read -r name; do
+            case "$name" in
+              "$zip" | "$zip.md5" | manifest.json) ;;
+              *) gh release delete-asset preview "$name" --yes ;;
+            esac
+          done < dist/assets.txt
           echo "Published $VERSION: $changelog" >> "$GITHUB_STEP_SUMMARY"
