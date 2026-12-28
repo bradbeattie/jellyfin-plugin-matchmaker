@@ -120,9 +120,9 @@
                 </div>
 
                 <div class="ws-tabs" role="tablist" aria-label="Settings sections">
-                    <button type="button" class="ws-tab" role="tab" id="wsTab-sets" aria-controls="wsPanel-sets" data-tab="sets">Sets</button>
                     <button type="button" class="ws-tab" role="tab" id="wsTab-scoring" aria-controls="wsPanel-scoring" data-tab="scoring">Scoring</button>
                     <button type="button" class="ws-tab" role="tab" id="wsTab-meilisearch" aria-controls="wsPanel-meilisearch" data-tab="meilisearch">Meilisearch</button>
+                    <button type="button" class="ws-tab" role="tab" id="wsTab-sets" aria-controls="wsPanel-sets" data-tab="sets">Manual matches</button>
                     <button type="button" class="ws-tab" role="tab" id="wsTab-preview" aria-controls="wsPanel-preview" data-tab="preview">Preview</button>
                 </div>
                 <form id="MatchmakerConfigForm">
@@ -936,7 +936,7 @@
                 // and the preview always uses whatever is on them.
                 var tabs = Array.prototype.slice.call(page.querySelectorAll('.ws-tab'));
                 var tabKey = 'Matchmaker.tab';
-                var currentTab = 'sets';
+                var currentTab = 'scoring';
 
                 function tabTitle(name) {
                     return page.querySelector('#wsTab-' + name).textContent.trim();
@@ -975,9 +975,9 @@
                     });
                 });
 
-                var startTab = 'sets';
+                var startTab = 'scoring';
                 try { startTab = sessionStorage.getItem(tabKey) || startTab; } catch (e) { /* storage unavailable */ }
-                showTab(tabs.some(function (t) { return t.getAttribute('data-tab') === startTab; }) ? startTab : 'sets');
+                showTab(tabs.some(function (t) { return t.getAttribute('data-tab') === startTab; }) ? startTab : 'scoring');
 
                 // A bad value on a hidden tab would block Save without showing why: open its tab first.
                 page.querySelector('#MatchmakerConfigForm').addEventListener('invalid', function (e) {

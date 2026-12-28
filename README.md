@@ -19,7 +19,7 @@ Jellyfin 12 has a built-in provider called "Local Genre/Tag". It has these gaps:
 
 ## Sets
 
-A set is a group of titles that you decide belong together. You enter sets on the **Sets** tab of the settings page:
+A set is a group of titles that you decide belong together. You enter sets on the **Manual matches** tab of the settings page:
 
 ```yaml
 Same story, told twice: [tt1111111, tt2222222]
