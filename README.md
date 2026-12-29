@@ -44,7 +44,7 @@ Each set member gets a bonus of 100 points by default. You can change it on the 
 
 Some rules:
 
-- Each set needs a unique name. If a name contains `: ` or starts with a YAML special character, put it in quotes.
+- Each set needs a unique name. Names don't affect scoring; they're only there to help you organize. If a name contains `: ` or starts with a YAML special character, put it in quotes.
 - Indent with spaces. In the settings box, the Tab key inserts two spaces.
 - A `tmdb:` id only matches movies. For series, use IMDb or TVDb ids.
 - The older one-line format (`tt1, tt2/tt3  # name`) still works.
