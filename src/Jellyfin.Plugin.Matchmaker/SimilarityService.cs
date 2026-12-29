@@ -47,6 +47,8 @@ public sealed class SimilarityService
     /// <param name="explain">Whether to record why each title scored.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <param name="only">Score just these titles against the item, for the preview. The minimum score and the TMDb collection limits don't apply.</param>
+    /// <param name="lookups">Shares library and Meilisearch reads between several calls for the same item, type and user.</param>
+    /// <param name="explainOnly">Records why for just these titles, when <paramref name="explain"/> is on; null means every title.</param>
     /// <returns>The best matches, best first.</returns>
     public async Task<IReadOnlyList<ScoredItem>> ScoreAsync(
         BaseItem item,
@@ -57,12 +59,15 @@ public sealed class SimilarityService
         PluginConfiguration config,
         bool explain,
         CancellationToken cancellationToken,
-        IReadOnlySet<Guid>? only = null)
+        IReadOnlySet<Guid>? only = null,
+        SimilarityLookups? lookups = null,
+        IReadOnlySet<Guid>? explainOnly = null)
     {
         ArgumentNullException.ThrowIfNull(item);
         ArgumentNullException.ThrowIfNull(excludeIds);
         ArgumentNullException.ThrowIfNull(config);
 
+        lookups ??= new SimilarityLookups();
         var weights = SimilarityWeights.FromConfiguration(config);
         if (only is not null)
         {
@@ -74,20 +79,20 @@ public sealed class SimilarityService
         var index = await _index.GetAsync(kind, cancellationToken).ConfigureAwait(false);
 
         // Read the viewed item live, so a title added since the last rebuild still gets results.
-        var source = _index.GetFeatures(item);
+        var source = lookups.Source(() => _index.GetFeatures(item));
 
         var request = new ScoreRequest
         {
             Limit = limit,
             Exclude = excludeIds.Count > 0 ? excludeIds.ToHashSet() : null,
-            Explain = explain
+            Explain = explain,
+            ExplainOnly = explainOnly ?? only
         };
 
         if (user is not null)
         {
-            var access = UserAccess(kind, user, weights.WatchedPenalty > 0);
-            request.IsAllowed = access.Allowed.Contains;
-            request.Played = access.Played;
+            request.IsAllowed = lookups.Allowed(() => AllowedIds(kind, user)).Contains;
+            request.Played = weights.WatchedPenalty > 0 ? lookups.Played(() => PlayedIds(kind, user)) : null;
         }
 
         if (only is not null)
@@ -96,7 +101,7 @@ public sealed class SimilarityService
             request.IsAllowed = id => only.Contains(id) && (allowedSoFar is null || allowedSoFar(id));
         }
 
-        await AddSetsAndNeighboursAsync(item, kind, source, request, weights, config, cancellationToken).ConfigureAwait(false);
+        await AddSetsAndNeighboursAsync(item, kind, source, request, weights, config, lookups, cancellationToken).ConfigureAwait(false);
         return index.Score(source, request, weights);
     }
 
@@ -134,7 +139,8 @@ public sealed class SimilarityService
 
         var weights = SimilarityWeights.FromConfiguration(config, suggestions: true);
         var index = await _index.GetAsync(kind, cancellationToken).ConfigureAwait(false);
-        (HashSet<Guid> Allowed, HashSet<Guid>? Played)? access = user is null ? null : UserAccess(kind, user, weights.WatchedPenalty > 0);
+        var allowed = user is null ? null : AllowedIds(kind, user);
+        var played = user is not null && weights.WatchedPenalty > 0 ? PlayedIds(kind, user) : null;
         var exclude = excludeIds.Count > 0 ? excludeIds.ToHashSet() : null;
 
         // Jellyfin loads IMDb, TMDb and TVDb ids only when a request asks for them, and the
@@ -156,11 +162,11 @@ public sealed class SimilarityService
             {
                 Limit = limit,
                 Exclude = exclude,
-                IsAllowed = access is null ? null : access.Value.Allowed.Contains,
-                Played = access?.Played
+                IsAllowed = allowed is null ? null : allowed.Contains,
+                Played = played
             };
 
-            await AddSetsAndNeighboursAsync(item, kind, source, request, weights, config, cancellationToken).ConfigureAwait(false);
+            await AddSetsAndNeighboursAsync(item, kind, source, request, weights, config, new SimilarityLookups(), cancellationToken).ConfigureAwait(false);
             return (item.Id, Results: index.Score(source, request, weights));
         })).ConfigureAwait(false);
 
@@ -173,29 +179,24 @@ public sealed class SimilarityService
     }
 
     /// <summary>
-    /// The titles a user may see (allowed libraries, parental rating limit and blocked tags, the
-    /// same filtering the library views use) and, when asked, the ones they've watched. For
-    /// series, "watched" means every episode has been played.
+    /// The titles a user may see: allowed libraries, parental rating limit and blocked tags, the
+    /// same filtering the library views use.
     /// </summary>
-    private (HashSet<Guid> Allowed, HashSet<Guid>? Played) UserAccess(BaseItemKind kind, User user, bool withPlayed)
-    {
-        var allowed = _libraryManager.GetItemIds(new InternalItemsQuery(user)
+    private HashSet<Guid> AllowedIds(BaseItemKind kind, User user)
+        => _libraryManager.GetItemIds(new InternalItemsQuery(user)
         {
             IncludeItemTypes = [kind],
             IsVirtualItem = false
         }).ToHashSet();
 
-        var played = withPlayed
-            ? _libraryManager.GetItemIds(new InternalItemsQuery(user)
-            {
-                IncludeItemTypes = [kind],
-                IsVirtualItem = false,
-                IsPlayed = true
-            }).ToHashSet()
-            : null;
-
-        return (allowed, played);
-    }
+    /// <summary>The titles a user has watched. For series, that means every episode has been played.</summary>
+    private HashSet<Guid> PlayedIds(BaseItemKind kind, User user)
+        => _libraryManager.GetItemIds(new InternalItemsQuery(user)
+        {
+            IncludeItemTypes = [kind],
+            IsVirtualItem = false,
+            IsPlayed = true
+        }).ToHashSet();
 
     /// <summary>Adds the item's set members and its Meilisearch plot and tag neighbours to a request.</summary>
     private async Task AddSetsAndNeighboursAsync(
@@ -205,6 +206,7 @@ public sealed class SimilarityService
         ScoreRequest request,
         SimilarityWeights weights,
         PluginConfiguration config,
+        SimilarityLookups lookups,
         CancellationToken cancellationToken)
     {
         if (config.UseSets)
@@ -214,8 +216,8 @@ public sealed class SimilarityService
         }
 
         // The two Meilisearch questions run side by side.
-        var plot = weights.Plot > 0 ? _plot.SimilarAsync(item.Id, kind, config, EmbeddingChannel.Plot, cancellationToken) : null;
-        var tags = weights.SimilarTags > 0 ? _plot.SimilarAsync(item.Id, kind, config, EmbeddingChannel.Tags, cancellationToken) : null;
+        var plot = weights.Plot > 0 ? lookups.Neighbours(config, EmbeddingChannel.Plot, () => _plot.SimilarAsync(item.Id, kind, config, EmbeddingChannel.Plot, cancellationToken)) : null;
+        var tags = weights.SimilarTags > 0 ? lookups.Neighbours(config, EmbeddingChannel.Tags, () => _plot.SimilarAsync(item.Id, kind, config, EmbeddingChannel.Tags, cancellationToken)) : null;
         if (plot is not null)
         {
             request.Plot = await plot.ConfigureAwait(false);

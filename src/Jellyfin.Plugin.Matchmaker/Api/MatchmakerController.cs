@@ -137,6 +137,7 @@ public partial class MatchmakerController : ControllerBase
     {
         ArgumentNullException.ThrowIfNull(request);
 
+        var timings = new PreviewTimings();
         var item = await FindItemAsync(request.Title, cancellationToken).ConfigureAwait(false);
         if (item is null)
         {
@@ -157,25 +158,44 @@ public partial class MatchmakerController : ControllerBase
             return await Compare(item, kind, request.CompareWith, user, config, saved, cancellationToken).ConfigureAwait(false);
         }
 
+        timings.Mark("find");
+
+        // What More Like This would show if this plugin weren't installed: Jellyfin's own
+        // manager, with your library's providers and order, while this plugin stands aside. It
+        // needs nothing from the scoring, so it runs at the same time.
+        var jellyfinList = Task.Run(
+            () => timings.TimeAsync("jellyfin", () => ProviderSuppression.WithoutThisPluginAsync(() => _similarItemsManager.GetSimilarItemsAsync(
+                item,
+                [],
+                user,
+                new DtoOptions(false) { EnableImages = false },
+                limit,
+                _libraryManager.GetLibraryOptions(item),
+                cancellationToken))),
+            cancellationToken);
+
+        // Every pass below scores the same title for the same user, so they share their lookups.
+        var lookups = new SimilarityLookups(timings);
+
         // Finding the best titles means scoring every related one, so keep them all: the titles
-        // that Jellyfin lists and Matchmaker leaves out then have their ranks and breakdowns already.
-        var current = _similarity.ScoreAsync(item, kind, user, [], int.MaxValue, config, true, cancellationToken);
+        // that Jellyfin lists and Matchmaker leaves out then have their ranks already. Breakdowns
+        // are slow to write, so only the titles on the page get one, in a second pass.
+        var current = _similarity.ScoreAsync(item, kind, user, [], int.MaxValue, config, false, cancellationToken, lookups: lookups);
 
         // Both sides of the comparison cover a wider window than the list, so a title just
         // outside the list reports its rank instead of looking new.
         var window = Math.Max(limit, PreviewDiff.Window);
         var before = saved is null
             ? null
-            : _similarity.ScoreAsync(item, kind, user, [], window, saved, false, cancellationToken);
+            : _similarity.ScoreAsync(item, kind, user, [], window, saved, false, cancellationToken, lookups: lookups);
         var all = await current.ConfigureAwait(false);
         var diff = before is null ? null : PreviewDiff.Compare(all.Take(window).ToList(), await before.ConfigureAwait(false), limit);
-        var scored = all.Take(limit).ToList();
+        var scored = await ExplainAsync(item, kind, user, config, all.Take(limit), lookups, cancellationToken).ConfigureAwait(false);
         var found = LoadForPreview(scored.Select(s => s.Id).Concat(diff?.DroppedOut.Select(d => d.Item.Id) ?? []));
 
-        var enabled = kind == BaseItemKind.Series ? config.EnableSeries : config.EnableMovies;
+        timings.Mark("score");
 
-        // What More Like This would show if this plugin weren't installed: Jellyfin's own
-        // manager, with your library's providers and order, while this plugin stands aside.
+        var enabled = kind == BaseItemKind.Series ? config.EnableSeries : config.EnableMovies;
         var jellyfinTitles = new HashSet<Guid>();
         IReadOnlyList<PreviewItem> leftOut = [];
         string? jellyfinError = null;
@@ -183,23 +203,20 @@ public partial class MatchmakerController : ControllerBase
         Guid TitleOf(Guid id) => index.TitleId(id, config.MergeDuplicates);
         try
         {
-            var builtIn = await ProviderSuppression.WithoutThisPluginAsync(() => _similarItemsManager.GetSimilarItemsAsync(
-                    item,
-                    [],
-                    user,
-                    new DtoOptions(false) { EnableImages = false },
-                    limit,
-                    _libraryManager.GetLibraryOptions(item),
-                    cancellationToken))
-                .ConfigureAwait(false);
-            leftOut = await ScoreLeftOutAsync(item, kind, user, config, builtIn, all, scored, TitleOf, cancellationToken).ConfigureAwait(false);
+            var builtIn = await jellyfinList.ConfigureAwait(false);
+            timings.Mark("wait");
+            leftOut = await ScoreLeftOutAsync(item, kind, user, config, builtIn, all, scored, TitleOf, lookups, cancellationToken).ConfigureAwait(false);
             jellyfinTitles.UnionWith(builtIn.Select(i => TitleOf(i.Id)));
+            timings.Mark("leftout");
         }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             // The comparison is a bonus: never let it break the preview.
             jellyfinError = e.Message;
         }
+
+        // Browsers show these in the Timing tab of their network tools.
+        Response.Headers["Server-Timing"] = timings.ToString();
 
         return new PreviewResult
         {
@@ -236,6 +253,31 @@ public partial class MatchmakerController : ControllerBase
         };
     }
 
+    /// <summary>Adds the breakdowns to some of a full ranking's titles, keeping their order.</summary>
+    private async Task<List<ScoredItem>> ExplainAsync(
+        BaseItem item,
+        BaseItemKind kind,
+        Jellyfin.Database.Implementations.Entities.User? user,
+        PluginConfiguration config,
+        IEnumerable<ScoredItem> ranked,
+        SimilarityLookups lookups,
+        CancellationToken cancellationToken)
+    {
+        var titles = ranked.ToList();
+        if (titles.Count == 0)
+        {
+            return titles;
+        }
+
+        // Ranking everything again, rather than just these titles, keeps the notes about the TMDb
+        // collection limit. An index rebuilt since the ranking can lack a title; it then has no breakdown.
+        var ids = titles.Select(s => s.Id).ToHashSet();
+        var explained = (await _similarity.ScoreAsync(item, kind, user, [], int.MaxValue, config, true, cancellationToken, lookups: lookups, explainOnly: ids).ConfigureAwait(false))
+            .Where(s => ids.Contains(s.Id))
+            .ToDictionary(s => s.Id);
+        return titles.ConvertAll(s => explained.GetValueOrDefault(s.Id) ?? s);
+    }
+
     /// <summary>
     /// Loads the titles a preview lists: their years, and the plot and tags
     /// behind a strong Meilisearch match.
@@ -264,6 +306,7 @@ public partial class MatchmakerController : ControllerBase
         IReadOnlyList<ScoredItem> all,
         List<ScoredItem> shown,
         Func<Guid, Guid> titleOf,
+        SimilarityLookups lookups,
         CancellationToken cancellationToken)
     {
         var missing = PreviewDiff.LeftOut(jellyfin.Select(i => i.Id).ToList(), shown.Select(s => s.Id), titleOf);
@@ -278,8 +321,17 @@ public partial class MatchmakerController : ControllerBase
         var unranked = missing.Select(m => m.Id).Where(id => titleOf(id) != self && !ranked.ContainsKey(titleOf(id))).ToHashSet();
         var removed = unranked.Count == 0
             ? []
-            : (await _similarity.ScoreAsync(item, kind, user, [], unranked.Count, config, true, cancellationToken, unranked).ConfigureAwait(false))
+            : (await _similarity.ScoreAsync(item, kind, user, [], unranked.Count, config, true, cancellationToken, unranked, lookups).ConfigureAwait(false))
                 .ToDictionary(s => s.Id);
+        var explained = (await ExplainAsync(
+                item,
+                kind,
+                user,
+                config,
+                missing.Select(m => titleOf(m.Id)).Where(ranked.ContainsKey).Select(title => ranked[title].Score),
+                lookups,
+                cancellationToken).ConfigureAwait(false))
+            .ToDictionary(s => s.Id);
         var found = LoadForPreview(missing.Select(m => m.Id));
         var listed = jellyfin.DistinctBy(i => i.Id).ToDictionary(i => i.Id);
 
@@ -288,7 +340,7 @@ public partial class MatchmakerController : ControllerBase
             var candidate = found.GetValueOrDefault(m.Id) ?? listed[m.Id];
             var title = titleOf(m.Id);
             var isRanked = ranked.TryGetValue(title, out var place);
-            var score = isRanked ? place.Score : removed.GetValueOrDefault(m.Id);
+            var score = isRanked ? explained[place.Score.Id] : removed.GetValueOrDefault(m.Id);
 
             // The ranked copy of a title can have another name than the copy Jellyfin lists.
             var preview = ToPreviewItem(score is null ? new ScoredItem(m.Id, candidate.Name, 0, false, null) : score with { Name = candidate.Name }, item, candidate, config);
@@ -361,8 +413,9 @@ public partial class MatchmakerController : ControllerBase
         }
 
         var only = new HashSet<Guid> { other.Id };
-        var current = _similarity.ScoreAsync(item, kind, user, [], 1, config, true, cancellationToken, only);
-        var before = saved is null ? null : _similarity.ScoreAsync(item, kind, user, [], 1, saved, false, cancellationToken, only);
+        var lookups = new SimilarityLookups();
+        var current = _similarity.ScoreAsync(item, kind, user, [], 1, config, true, cancellationToken, only, lookups);
+        var before = saved is null ? null : _similarity.ScoreAsync(item, kind, user, [], 1, saved, false, cancellationToken, only, lookups);
         var scored = await current.ConfigureAwait(false);
         double? savedScore = before is null ? null : (await before.ConfigureAwait(false)).FirstOrDefault()?.Score ?? 0;
         result.ComparedWithSaved = savedScore is not null;

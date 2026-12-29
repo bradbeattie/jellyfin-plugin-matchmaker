@@ -276,6 +276,11 @@ public sealed class FeatureIndex
             }
         }
         var acc = new Accumulator(_items.Length, request.Explain);
+        if (request.Explain && request.ExplainOnly is { } explainOnly)
+        {
+            acc.ExplainOnly(explainOnly.Where(_byId.ContainsKey).Select(id => _byId[id]));
+        }
+
 
         // Hand-made sets, resolved through external ids. Members earn the set bonus and show
         // whatever they score.
@@ -365,7 +370,7 @@ public sealed class FeatureIndex
 
             if (IsSet(dimension))
             {
-                ScoreSet(dimension, perMatch, source, weights, self, acc, request.Explain);
+                ScoreSet(dimension, perMatch, source, weights, self, acc);
                 continue;
             }
 
@@ -392,7 +397,7 @@ public sealed class FeatureIndex
                     acc.Add(
                         posting.Item,
                         perMatch * factor,
-                        request.Explain ? Describe(dimension, display, rank, posting.Rank) : null,
+                        acc.Explains(posting.Item) ? Describe(dimension, display, rank, posting.Rank) : null,
                         KindOf(dimension));
                 }
             }
@@ -698,14 +703,14 @@ public sealed class FeatureIndex
     /// lengthen its side of the cosine. The square root lifts partial matches, which raw cosine
     /// scores harshly (one shared rare value among eight would earn about a quarter).
     /// </summary>
-    private void ScoreSet(Dimension dimension, double weight, ItemFeatures source, SimilarityWeights weights, HashSet<int> self, Accumulator acc, bool explain)
+    private void ScoreSet(Dimension dimension, double weight, ItemFeatures source, SimilarityWeights weights, HashSet<int> self, Accumulator acc)
     {
         var postings = _postings[(int)dimension];
         var importance = dimension == Dimension.Tag && !weights.TagImportance.IsEmpty ? weights.TagImportance : null;
         var supporting = IsSupporting(dimension);
         double sourceNorm = 0;
         var shared = new Dictionary<int, double>();
-        var names = explain ? new Dictionary<int, List<(double Weight, string Display)>>() : null;
+        var names = acc.Explaining ? new Dictionary<int, List<(double Weight, string Display)>>() : null;
 
         // A title added since the last index build isn't counted in its own values' frequencies.
         // Count it here, and give back to a candidate the weight of a value only the two of them
@@ -740,15 +745,15 @@ public sealed class FeatureIndex
                 }
 
                 shared[posting.Item] = shared.GetValueOrDefault(posting.Item) + (w * w);
-                if (names is not null)
+                if (names is not null && acc.Explains(posting.Item))
                 {
-                    if (!names.TryGetValue(posting.Item, out var mine))
+                    if (!names.TryGetValue(posting.Item, out var displays))
                     {
-                        mine = [];
-                        names[posting.Item] = mine;
+                        displays = [];
+                        names[posting.Item] = displays;
                     }
 
-                    mine.Add((w, display));
+                    displays.Add((w, display));
                 }
             }
         }
@@ -789,7 +794,7 @@ public sealed class FeatureIndex
             }
 
             var share = Math.Sqrt(Math.Min(1, overlap / Math.Sqrt(sourceNorm * candidateNorm)));
-            acc.Add(item, weight * share, names is null ? null : DescribeSet(dimension, share, names[item]), KindOf(dimension));
+            acc.Add(item, weight * share, names is not null && names.TryGetValue(item, out var mine) ? DescribeSet(dimension, share, mine) : null, KindOf(dimension));
         }
     }
 
@@ -1075,6 +1080,7 @@ public sealed class FeatureIndex
     {
         private readonly bool[] _seen;
         private readonly Dictionary<int, List<ScoreReason>>? _reasons;
+        private HashSet<int>? _explainOnly;
 
         public Accumulator(int size, bool explain)
         {
@@ -1086,6 +1092,14 @@ public sealed class FeatureIndex
         public double[] Scores { get; }
 
         public List<int> Touched { get; } = [];
+
+        /// <summary>Gets a value indicating whether any title gets a breakdown.</summary>
+        public bool Explaining => _reasons is not null;
+
+        /// <summary>Records breakdowns for just these titles.</summary>
+        public void ExplainOnly(IEnumerable<int> items) => _explainOnly = [.. items];
+
+        public bool Explains(int item) => _reasons is not null && _explainOnly?.Contains(item) != false;
 
         public bool IsTouched(int item) => _seen[item];
 
@@ -1112,9 +1126,9 @@ public sealed class FeatureIndex
             }
 
             Scores[item] += points;
-            if (_reasons is not null)
+            if (Explains(item))
             {
-                if (!_reasons.TryGetValue(item, out var list))
+                if (!_reasons!.TryGetValue(item, out var list))
                 {
                     list = [];
                     _reasons[item] = list;
@@ -1126,12 +1140,12 @@ public sealed class FeatureIndex
 
         public List<ScoreReason>? ReasonsFor(int item)
         {
-            if (_reasons is null)
+            if (!Explains(item))
             {
                 return null;
             }
 
-            return _reasons.TryGetValue(item, out var list) ? list : [];
+            return _reasons!.TryGetValue(item, out var list) ? list : [];
         }
     }
 }
@@ -1165,6 +1179,13 @@ public sealed class ScoreRequest
 
     /// <summary>Gets or sets a value indicating whether to record why each title scored.</summary>
     public bool Explain { get; set; }
+
+    /// <summary>
+    /// Gets or sets the titles that <see cref="Explain"/> covers; null covers every title. The
+    /// others are still scored and ranked, but writing out thousands of breakdowns takes far
+    /// longer than the scoring does.
+    /// </summary>
+    public IReadOnlySet<Guid>? ExplainOnly { get; set; }
 
     /// <summary>
     /// Gets or sets the titles hand-made sets relate to the source, in the sets' order: each as an
