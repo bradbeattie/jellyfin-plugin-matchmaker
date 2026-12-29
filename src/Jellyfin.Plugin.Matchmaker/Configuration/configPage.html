@@ -60,6 +60,7 @@
                     #MatchmakerConfigPage .ws-name { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.6em; font-size: 1.1em; font-weight: 600; }
                     #MatchmakerConfigPage .ws-rank, #MatchmakerConfigPage .ws-year { font-weight: normal; opacity: 0.6; }
                     #MatchmakerConfigPage .ws-name .ws-move { margin-left: auto; font-size: 0.82em; }
+                    #MatchmakerConfigPage .ws-name .ws-move ~ .ws-move { margin-left: 0; }
                     #MatchmakerConfigPage .ws-meta > span { font-size: 0.9em; opacity: 0.7; }
                     #MatchmakerConfigPage .ws-result ul { margin: 0.6em 0 0; padding: 0; list-style: none; }
                     #MatchmakerConfigPage .ws-result li.ws-row > span, #MatchmakerConfigPage .ws-result summary > span { font-size: 0.95em; }
@@ -842,6 +843,14 @@
                         : { text: '▼' + (rank - r.SavedRank) + ' (was #' + r.SavedRank + score + ')', className: 'ws-down' };
                 }
 
+                // How Matchmaker's list differs from Jellyfin's own: "added", "kept" or "dropped".
+                function listChange(r, leftOut) {
+                    if (leftOut) return { text: 'dropped', className: 'ws-down' };
+                    return r.InJellyfinList
+                        ? { text: 'kept', className: 'ws-minor' }
+                        : { text: 'added', className: 'ws-up' };
+                }
+
                 // Keep in step with PreviewDiff.Window: how far down the server looks for a title's rank.
                 var diffWindow = 200;
 
@@ -920,6 +929,9 @@
                     if (!comparing && result.Results.some(function (r) { return r.Sets && r.Sets.length; })) {
                         out.appendChild(hint('Titles with a blue edge share a set with this one.'));
                     }
+                    if (!comparing && result.HasJellyfinList) {
+                        out.appendChild(hint('Compared with the list that Jellyfin would show without this plugin, each title is marked as added, kept or dropped.'));
+                    }
                     // One title's breakdown. A left-out title comes from Jellyfin's own list.
                     function resultBox(r, i, leftOut) {
                         var box = el('div');
@@ -931,20 +943,20 @@
                             var name = el('div');
                             name.className = 'ws-name';
                             named(name, r.Name, r.Year);
-                            if (leftOut || result.ComparedWithSaved) {
-                                var move = leftOut ? { text: 'not included', className: 'ws-down' } : movement(i + 1, r);
-                                var badge = el('span', move.text);
-                                badge.className = 'ws-move ' + move.className;
+                            var badges = [];
+                            if (!leftOut && result.ComparedWithSaved) badges.push(movement(i + 1, r));
+                            if (result.HasJellyfinList) badges.push(listChange(r, leftOut));
+                            badges.forEach(function (b) {
+                                var badge = el('span', b.text);
+                                badge.className = 'ws-move ' + b.className;
                                 name.appendChild(badge);
-                            }
+                            });
                             head.appendChild(row('div', '', rankTag(leftOut ? r.JellyfinRank : i + 1), name));
                         }
                         var notes = [];
                         if (leftOut) {
                             if (r.Rank) notes.push('Matchmaker ranks it #' + r.Rank);
                             else if (r.LeftOutBecause) notes.push(r.LeftOutBecause.charAt(0).toUpperCase() + r.LeftOutBecause.slice(1));
-                        } else if (!comparing && result.HasJellyfinList && !r.InJellyfinList) {
-                            notes.push('Not in Jellyfin\'s own list');
                         }
                         if (r.Watched) notes.push('Watched');
                         if (notes.length) {
