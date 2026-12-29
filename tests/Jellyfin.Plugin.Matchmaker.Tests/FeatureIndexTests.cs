@@ -51,6 +51,29 @@ public class FeatureIndexTests
     }
 
     [Fact]
+    public void ExplainingSomeTitlesChangesNothingElse()
+    {
+        var source = Film("Source").With(Dimension.Director, "D").With(Dimension.Genre, "Drama", "Crime").With(Dimension.Collection, "1").Also(f => f.Year = 2000);
+        var sequel = Film("Sequel").With(Dimension.Director, "D").With(Dimension.Collection, "1").Also(f => f.Year = 2002);
+        var drama = Film("Drama").With(Dimension.Genre, "Drama", "Crime").Also(f => f.Year = 2001);
+        var other = Film("Other").With(Dimension.Director, "D").With(Dimension.Genre, "Drama");
+        var weights = Weights((Dimension.Director, 30), (Dimension.Genre, 8), (Dimension.Collection, 40)).Also(w => w.CollectionLimit = 1);
+        IReadOnlyList<ScoredItem> Run(IReadOnlySet<Guid>? only) => Score(source, [sequel, drama, other], weights, new ScoreRequest { Explain = true, ExplainOnly = only });
+
+        var all = Run(null);
+        var some = Run(new HashSet<Guid> { sequel.Id, drama.Id });
+
+        Assert.Equal(all.Select(r => (r.Id, r.Score)), some.Select(r => (r.Id, r.Score)));
+        foreach (var id in new[] { sequel.Id, drama.Id })
+        {
+            Assert.Equal(all.Single(r => r.Id == id).Reasons, some.Single(r => r.Id == id).Reasons);
+        }
+
+        Assert.Contains(some.Single(r => r.Id == sequel.Id).Reasons!, r => r.Kind == ReasonKind.CollectionOrder);
+        Assert.Null(some.Single(r => r.Id == other.Id).Reasons);
+    }
+
+    [Fact]
     public void SharedDirectorOutranksSharedGenre()
     {
         var source = Film("Quiet Hotel").With(Dimension.Director, "Dana Reyes").With(Dimension.Genre, "Drama");
