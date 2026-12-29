@@ -491,6 +491,7 @@
                 // providers in its saved order and stops once it has enough titles.
                 var providerName = 'Matchmaker';
                 var libraryCheck = null; // { folders, available }, or { failed: true }
+                var movedLibraries = []; // the ones that "Move to top" fixed since the page was opened
                 var manualFix = 'In each library\'s settings, move Matchmaker to the top of the similar item providers, and then save.';
 
                 function same(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
@@ -580,9 +581,12 @@
                         return;
                     }
                     var behind = coveredLibraries(libraryCheck).filter(function (c) { return !c.first; });
-                    // Nothing to fix, so nothing to say.
-                    out.hidden = !behind.length;
-                    if (out.hidden) return;
+                    if (!behind.length) {
+                        // Confirm a fix, but say nothing when the order was already right.
+                        out.hidden = !movedLibraries.length;
+                        out.textContent = out.hidden ? '' : 'Done. Matchmaker now runs first in these libraries: ' + movedLibraries.join(', ') + '.';
+                        return;
+                    }
                     out.style.borderLeftColor = '#ef7a6e';
                     out.appendChild(document.createTextNode('Another provider runs before Matchmaker in these libraries: '));
                     behind.forEach(function (c, i) {
@@ -613,12 +617,13 @@
                 function moveToTop() {
                     // Saving replaces all of a library's options, so start from the current ones.
                     fetchLibraries().then(function (check) {
-                        var changed = [];
+                        var changed = [], labels = [];
                         coveredLibraries(check).forEach(function (c) {
                             if (c.first || !canMove(c)) return;
                             var order = c.options.SimilarItemProviderOrder || [];
                             c.options.SimilarItemProviderOrder = [providerName].concat((order.length ? order : c.running)
                                 .filter(function (n) { return !same(n, providerName); }));
+                            labels.push(c.label);
                             if (changed.indexOf(c.folder) < 0) changed.push(c.folder);
                         });
                         return changed.reduce(function (before, folder) {
@@ -630,7 +635,7 @@
                                     contentType: 'application/json'
                                 });
                             });
-                        }, Promise.resolve());
+                        }, Promise.resolve()).then(function () { movedLibraries = movedLibraries.concat(labels); });
                     }).then(null, function () {
                         Dashboard.alert('Couldn\'t change every library. Check the server log.');
                     }).then(checkLibraries);
@@ -1077,6 +1082,7 @@
                         savedConfig = config;
                         fill(config);
                         validateSets();
+                        movedLibraries = [];
                         checkLibraries();
                         Dashboard.hideLoadingMsg();
                     });
