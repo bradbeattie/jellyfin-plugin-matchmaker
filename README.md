@@ -104,7 +104,7 @@ When you view a title from a long franchise, the rest of that franchise can fill
 2. The first title in the collection.
 3. The title just before the one you're viewing.
 
-If you're viewing the last title, there's no next one, so the first title comes first. A title that fills two of these roles appears once. The chosen titles take the places that the collection's own scores earned, so they only appear if some of the collection would have appeared anyway. The limit only applies to titles in the same TMDb collection as the one you're viewing. Titles from other collections are never limited, however many of them appear. Titles in your sets are left alone and don't count towards the limit. Titles without a release date or year are never picked.
+If you're viewing the last title, there's no next one, so the first title comes first. A title that fills two of these roles appears once. The chosen titles take the places that the collection's own scores earned, so they only appear if some of the collection would have appeared anyway. The limit only applies to titles in the same TMDb collection as the one you're viewing. The next setting limits the other collections. Titles in your sets are left alone and don't count towards the limit. Titles without a release date or year are never picked.
 
 A franchise that you aren't viewing can also fill the list. For example, a heist film might match every film in a heist franchise. The **Limit titles from each other TMDb collection** setting keeps only the highest-scoring titles from each other collection. It's on by default with a limit of 1. Titles in your sets don't count towards this limit either.
 
@@ -156,15 +156,19 @@ A preview's version is the newest release with a build number added, such as `2.
 
 Your settings are stored in `Jellyfin.Plugin.Matchmaker.xml` in the plugin configuration directory, so they survive upgrades.
 
-## Library setup (required)
+## Library setup
 
-Each library runs its providers in a saved order. Once enough results are found, the remaining providers don't run.
+Each library runs its similar item providers in order. Once enough results are found, the remaining providers don't run, so Matchmaker needs to run first.
+
+The **Scoring** tab of the settings page checks this under **Use for**. If another provider runs before Matchmaker in any movie or TV library, the page names those libraries. Press **Move to top** to fix them all at once. This changes only the provider order, and it takes effect without pressing **Save**.
+
+To change the order yourself:
 
 1. In **Dashboard → Libraries**, open a library's **⋯ → Manage library**.
 2. Move **Matchmaker** to the top of the similar item providers.
-3. Repeat this for every movie library, and for the Series section of every TV library.
+3. Save the library, even if Matchmaker was already at the top. Jellyfin shows a newly installed provider at the top of a saved order but runs it last until you save.
 
-The tick box next to Matchmaker has no effect. To turn Matchmaker off for movies or series, use its settings page instead. If Matchmaker finds too few matches, the next provider fills the empty slots.
+To turn Matchmaker off for movies or series, use its settings page. If Matchmaker finds too few matches, the next provider fills the empty slots.
 
 ## Suggestions tab
 

@@ -8,7 +8,7 @@ framework: "net10.0"
 overview: "Better More Like This results for movies and series"
 description: >
   Finds similar movies and series by comparing their cast, crew, characters, plot, tags,
-  genres and more. Titles that you group into sets appear first. Titles that you have
+  genres and more. Titles that you group into sets usually appear first. Titles that you have
   watched appear lower in the list instead of disappearing.
 category: "Metadata"
 owner: "Brad Beattie"

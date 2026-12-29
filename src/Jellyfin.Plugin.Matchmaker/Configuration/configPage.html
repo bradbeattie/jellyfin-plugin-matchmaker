@@ -44,7 +44,7 @@
                     #MatchmakerConfigPage #wsPreviewTitle { flex: 1 1 18em; }
                     #MatchmakerConfigPage #wsPreviewCompare { flex: 1 1 18em; }
                     #MatchmakerConfigPage #wsPreviewLimit { width: 4.5em; }
-                    #MatchmakerConfigPage #wsTransferHint { flex: 1 1 100%; margin: 0; }
+                    #MatchmakerConfigPage #wsTransferHint, #MatchmakerConfigPage #wsPreviewHint { flex: 1 1 100%; margin: 0; }
                     #MatchmakerConfigPage .ws-tabs { display: flex; gap: 0.25em; flex-wrap: wrap; border-bottom: 1px solid rgba(128,128,128,0.35); margin: 1.5em 0 0.5em; }
                     #MatchmakerConfigPage .ws-tab { background: none; border: none; border-bottom: 3px solid transparent; color: inherit; font: inherit; font-size: 1.05em; padding: 0.6em 1.1em; margin-bottom: -1px; cursor: pointer; opacity: 0.7; }
                     #MatchmakerConfigPage .ws-tab:hover { opacity: 1; background: rgba(128,128,128,0.12); }
@@ -111,23 +111,19 @@
                 <div class="verticalSection">
                     <h2 class="sectionTitle">Matchmaker</h2>
                     <p>
-                        Matchmaker fills <em>More Like This</em> with titles that share cast, crew, characters, plot, tags, genres and more. Titles that you put in the same set appear first.
-                    </p>
-                    <p>
-                        To set it up, go to <strong>Dashboard → Libraries</strong>. In each movie and TV library, move <strong>Matchmaker</strong> to the top of the similar item providers.
-                        Only the order matters. The tick box next to Matchmaker has no effect.
+                        Matchmaker fills <em>More Like This</em> with titles that share cast, crew, characters, plot, tags, genres and more. Titles that you put in the same set usually appear first.
                     </p>
                 </div>
 
                 <div class="ws-tabs" role="tablist" aria-label="Settings sections">
                     <button type="button" class="ws-tab" role="tab" id="wsTab-scoring" aria-controls="wsPanel-scoring" data-tab="scoring">Scoring</button>
-                    <button type="button" class="ws-tab" role="tab" id="wsTab-meilisearch" aria-controls="wsPanel-meilisearch" data-tab="meilisearch">Meilisearch</button>
                     <button type="button" class="ws-tab" role="tab" id="wsTab-sets" aria-controls="wsPanel-sets" data-tab="sets">Manual matches</button>
+                    <button type="button" class="ws-tab" role="tab" id="wsTab-meilisearch" aria-controls="wsPanel-meilisearch" data-tab="meilisearch">Meilisearch</button>
                     <button type="button" class="ws-tab" role="tab" id="wsTab-preview" aria-controls="wsPanel-preview" data-tab="preview">Preview</button>
                 </div>
                 <form id="MatchmakerConfigForm">
                     <div class="ws-panel" role="tabpanel" id="wsPanel-sets" aria-labelledby="wsTab-sets" hidden>
-                        <p class="ws-hint">Titles in the same set get a bonus in each other's results, so they usually appear first. They appear even if their score is below the minimum. The bonus is on the <a href="#" data-goto-tab="scoring">Scoring</a> tab.</p>
+                        <p class="ws-hint">A set is a group of titles that you match by hand. Titles in the same set get a bonus in each other's results, so they usually appear first. They appear even if their score is below the minimum. The bonus is on the <a href="#" data-goto-tab="scoring">Scoring</a> tab.</p>
                         <textarea id="wsSets" rows="24" spellcheck="false" aria-label="Sets (YAML)"></textarea>
                         <div id="wsSetsSummary" class="ws-status ws-hint"></div>
                         <h3>How to write a set</h3>
@@ -144,7 +140,7 @@
 
                     <div class="ws-panel" role="tabpanel" id="wsPanel-scoring" aria-labelledby="wsTab-scoring" hidden>
                         <h3>Use for</h3>
-                        <p class="ws-hint">If you untick Movies or Series, the next provider in the library's list handles that type.</p>
+                        <p class="ws-hint">Jellyfin's other providers handle any type that you untick.</p>
                         <div class="ws-card">
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsEnableMovies"> Movies</label>
@@ -157,6 +153,7 @@
                                 <span class="ws-hint">Matchmaker fills the "Because you watched" and "Because you like" rows. This needs Movies to be ticked.</span>
                             </div>
                         </div>
+                        <div id="wsLibraryStatus" class="ws-status" role="status" hidden></div>
 
                         <h3>Sets</h3>
                         <div class="ws-card">
@@ -219,57 +216,55 @@
                         </div>
 
                         <h3>Metadata</h3>
-                        <p class="ws-hint">Genres, tags, studios, your collections, language and country compare the two titles' whole lists. An exact match earns the full points. A partial match earns a share: rare values count most, and a title with many values gains nothing from having more chances to match. Values that only one title has don't count. For example, in a library of 200 films, one shared tag that 3 films have earns about 70% of the tag points, and one that 100 films have earns under 5%. The TMDb collection earns its points outright.</p>
+                        <p class="ws-hint">Except for TMDb collections, these compare the two titles' whole lists. An exact match earns full points, and a partial match earns a share. Rare values count most.</p>
                         <div class="ws-card">
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsUseGenres"> Genre</label>
                                 <input type="number" step="any" min="0" id="wsGenreWeight">
-                                <span class="ws-hint">Points for an exact match.</span>
                             </div>
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsUseTags"> Tag</label>
                                 <input type="number" step="any" min="0" id="wsTagWeight">
-                                <span class="ws-hint">Points for an exact match. Tags are TMDb keywords, plus your own tags.</span>
+                                <span class="ws-hint">Tags are TMDb keywords, plus your own tags.</span>
                             </div>
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsUseStudios"> Studio or network</label>
                                 <input type="number" step="any" min="0" id="wsStudioWeight">
-                                <span class="ws-hint">Points for an exact match.</span>
                             </div>
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsUseCollection"> Same TMDb collection</label>
                                 <input type="number" step="any" min="0" id="wsCollectionWeight">
-                                <span class="ws-hint">This is the franchise that TMDb assigns.</span>
+                                <span class="ws-hint">This is the franchise that TMDb assigns. Two titles in it earn full points.</span>
                             </div>
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsUseCollectionLimit"> Limit titles from the same TMDb collection</label>
                                 <input type="number" step="1" min="0" max="3" id="wsCollectionLimit">
-                                <span class="ws-hint">This is the most titles from the viewed title's own TMDb collection that can appear, up to 3. Titles from other collections aren't limited. By release date, Matchmaker picks the next title first, then the first title, then the previous one. They take the places that the collection's titles scored. Titles in your sets don't count towards the limit.</span>
+                                <span class="ws-hint">This is the most titles from the viewed title's own collection that can appear, up to 3. Matchmaker prefers the next title by release date, then the first, then the previous one. This limit never removes titles that share a set with the viewed title.</span>
                             </div>
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsUseOtherCollectionLimit"> Limit titles from each other TMDb collection</label>
                                 <input type="number" step="1" min="0" id="wsOtherCollectionLimit">
-                                <span class="ws-hint">This is the most titles that any other franchise can add to the results. Matchmaker keeps the ones that score highest. Titles in your sets don't count towards the limit.</span>
+                                <span class="ws-hint">This is the most titles that any other franchise can add to the results. Matchmaker keeps the ones that score highest. This limit never removes titles that share a set with the viewed title.</span>
                             </div>
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsUseMyCollections"> Same collection of yours</label>
                                 <input type="number" step="any" min="0" id="wsMyCollectionWeight">
-                                <span class="ws-hint">Points for an exact match. These are collections that you made, such as "Christmas". The setting above handles TMDb collections.</span>
+                                <span class="ws-hint">These are collections that you made, such as "Christmas". "Same TMDb collection" handles the ones that TMDb assigns.</span>
                             </div>
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsUseLanguage"> Original language</label>
                                 <input type="number" step="any" min="0" id="wsLanguageWeight">
-                                <span class="ws-hint">Points for an exact match. These points only go to titles that already share something else.</span>
+                                <span class="ws-hint">These points only go to titles that already share something else.</span>
                             </div>
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsUseCountry"> Production country</label>
                                 <input type="number" step="any" min="0" id="wsCountryWeight">
-                                <span class="ws-hint">Points for an exact match. These points only go to titles that already share something else. TMDb supplies countries for movies but not for series.</span>
+                                <span class="ws-hint">These points only go to titles that already share something else. TMDb supplies countries for movies but not for series.</span>
                             </div>
                         </div>
 
                         <h3>Tag importance</h3>
-                        <p class="ws-hint">This sets how much a tag counts. At 0, Matchmaker ignores the tag entirely. At 0.3, the tag counts 30% of its usual weight, and at 2 it counts double. Unlisted tags count 1. A "*" in a tag stands for any text, so "* director" covers "woman director" and "*stinger" covers "aftercreditsstinger". A tag written out in full beats a pattern, and a longer pattern beats a shorter one. The default list ignores TMDb keywords that describe how a film was made rather than what it's about.</p>
+                        <p class="ws-hint">This sets how much a tag counts. At 0, Matchmaker ignores the tag entirely. At 0.3, the tag counts 30% of its usual weight, and at 2 it counts double. Unlisted tags count 1, except for mood keywords. A "*" in a tag stands for any text, so "* director" covers "woman director" and "*stinger" covers "aftercreditsstinger". A tag written out in full beats a pattern, and a longer pattern beats a shorter one. The default list ignores TMDb keywords that describe how a film was made rather than what it's about.</p>
                         <div class="ws-card">
                             <div class="ws-setting">
                                 <label for="wsMoodImportance">Mood keywords</label>
@@ -321,7 +316,7 @@
                                 <span class="ws-hint">Ratings are compared as ages: PG-13 is 13 and R is 17.</span>
                             </div>
                             <div class="ws-setting">
-                                <label for="wsRatingRange">Rating years until zero</label>
+                                <label for="wsRatingRange">Age gap until zero</label>
                                 <input type="number" step="1" min="1" id="wsRatingRange">
                             </div>
                             <div class="ws-setting">
@@ -345,12 +340,12 @@
                             </div>
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsMergeDuplicates"> Treat copies as one title</label>
-                                <span class="ws-hint">Items that have the same IMDb, TMDb or TVDb id are treated as one title.</span>
+                                <span class="ws-hint">Copies with the same IMDb, TMDb or TVDb id appear once, and never as matches for each other.</span>
                             </div>
                             <div class="ws-setting">
                                 <label for="wsMinimumScore">Minimum score</label>
                                 <input type="number" step="any" min="0" id="wsMinimumScore">
-                                <span class="ws-hint">Titles that score below this are left to the next provider. Use the <a href="#" data-goto-tab="preview">preview</a> to choose a value.</span>
+                                <span class="ws-hint">Titles that score below this are left to Jellyfin's other providers. Use the <a href="#" data-goto-tab="preview">preview</a> to choose a value.</span>
                             </div>
                         </div>
 
@@ -420,12 +415,13 @@
                 </form>
 
                 <div class="ws-panel" role="tabpanel" id="wsPanel-preview" aria-labelledby="wsTab-preview" hidden>
-                    <p class="ws-hint">The preview uses the settings on the other tabs, including unsaved changes, along with your own library access and watch history. Titles from a set are shown in blue. You can enter a title, a details-page link, an IMDb or TMDb link, or an id such as <code>tt0133093</code> or <code>tmdb:603</code>. A <code>tmdb:</code> id means a movie; for a series, use its TMDb link or a <code>tvdb:</code> id. To score a single pair, enter a second title. The web client's details page shows 12 titles.</p>
+                    <p class="ws-hint">The preview uses the settings on the other tabs, including unsaved changes, along with your own library access and watch history.</p>
                     <form id="wsPreviewForm" class="ws-actions">
                         <input type="text" id="wsPreviewTitle" placeholder="Title, link, or IMDb or TMDb id">
                         <input type="text" id="wsPreviewCompare" placeholder="Compare with… (optional second title)">
                         <label>Show <input type="number" id="wsPreviewLimit" min="1" max="100" step="1" value="15"></label>
                         <button is="emby-button" type="submit" class="raised emby-button"><span>Preview</span></button>
+                        <p id="wsPreviewHint" class="ws-hint">You can enter a title, a details-page link, an IMDb or TMDb link, or an id such as <code>tt0133093</code>, <code>tmdb:603</code> or <code>tvdb:121361</code>. A <code>tmdb:</code> id always means a movie. To score a single pair, enter a second title.</p>
                     </form>
                     <div id="wsPreviewOutput"></div>
                 </div>
@@ -488,6 +484,161 @@
                     var own = !field('PlotUseMeilisearchPlugin').checked;
                     setEnabled(field('PlotMeilisearchUrl'), own);
                     setEnabled(field('PlotMeilisearchApiKey'), own);
+                    showLibraryStatus();
+                }
+
+                // Whether Matchmaker runs first in each library. Jellyfin works through a library's
+                // providers in its saved order and stops once it has enough titles.
+                var providerName = 'Matchmaker';
+                var libraryCheck = null; // { folders, available }, or { failed: true }
+                var manualFix = 'In each library\'s settings, move Matchmaker to the top of the similar item providers, and then save.';
+
+                function same(a, b) { return String(a).toLowerCase() === String(b).toLowerCase(); }
+
+                function ofType(list, type) {
+                    return (list || []).filter(function (o) { return same(o.Type, type); })[0];
+                }
+
+                // The providers that run for a type, in order. Keep in step with Jellyfin's
+                // SimilarItemsManager: local providers always run, the others only when ticked, and
+                // any that the saved order leaves out go last.
+                function runningProviders(available, options) {
+                    var ticked = (options && options.SimilarItemProviders) || [];
+                    var order = (options && options.SimilarItemProviderOrder) || [];
+                    if (!order.length) order = ticked;
+                    function place(name) {
+                        var at = order.findIndex(function (n) { return same(n, name); });
+                        return at < 0 ? order.length : at;
+                    }
+                    // DefaultEnabled marks the local providers.
+                    var local = available.filter(function (p) { return p.DefaultEnabled; });
+                    var remote = available.filter(function (p) {
+                        return !p.DefaultEnabled && ticked.some(function (n) { return same(n, p.Name); });
+                    });
+                    return local.concat(remote).map(function (p) { return p.Name; })
+                        .sort(function (a, b) { return place(a) - place(b); });
+                }
+
+                function libraryTypes(folder) {
+                    var kind = String(folder.CollectionType || 'mixed').toLowerCase();
+                    return kind === 'movies' ? ['Movie'] : kind === 'tvshows' ? ['Series'] : kind === 'mixed' ? ['Movie', 'Series'] : [];
+                }
+
+                // Every library and ticked type that Matchmaker covers.
+                function coveredLibraries(check) {
+                    var covered = [];
+                    check.folders.forEach(function (folder) {
+                        var types = libraryTypes(folder);
+                        types.forEach(function (type) {
+                            if (!field(type === 'Movie' ? 'EnableMovies' : 'EnableSeries').checked) return;
+                            var options = ofType(folder.LibraryOptions && folder.LibraryOptions.TypeOptions, type);
+                            var running = runningProviders(ofType(check.available, type).SimilarItemProviders, options);
+                            covered.push({
+                                folder: folder,
+                                type: type,
+                                label: folder.Name + (types.length > 1 ? (type === 'Movie' ? ' (Movies)' : ' (TV Shows)') : ''),
+                                options: options,
+                                running: running,
+                                first: same(running[0], providerName)
+                            });
+                        });
+                    });
+                    return covered;
+                }
+
+                function fetchLibraries() {
+                    // With no content type, Jellyfin describes both movies and series.
+                    return Promise.all([
+                        ApiClient.getJSON(ApiClient.getUrl('Library/VirtualFolders')),
+                        ApiClient.getJSON(ApiClient.getUrl('Libraries/AvailableOptions'))
+                    ]).then(function (found) {
+                        var check = { folders: found[0], available: found[1].TypeOptions };
+                        ['Movie', 'Series'].forEach(function (type) {
+                            var known = ofType(check.available, type);
+                            if (!known || !known.SimilarItemProviders.some(function (p) { return same(p.Name, providerName); })) {
+                                throw new Error('Matchmaker is not among the providers for ' + type);
+                            }
+                        });
+                        return check;
+                    });
+                }
+
+                function checkLibraries() {
+                    return fetchLibraries().then(function (check) { libraryCheck = check; }, function () {
+                        libraryCheck = { failed: true };
+                    }).then(showLibraryStatus);
+                }
+
+                function showLibraryStatus() {
+                    var out = page.querySelector('#wsLibraryStatus');
+                    out.textContent = '';
+                    out.style.borderLeftColor = '';
+                    var movies = field('EnableMovies').checked, series = field('EnableSeries').checked;
+                    out.hidden = !libraryCheck || (!movies && !series);
+                    if (out.hidden) return;
+                    if (libraryCheck.failed) {
+                        out.textContent = 'Couldn\'t check your libraries. ' + manualFix;
+                        return;
+                    }
+                    var covered = coveredLibraries(libraryCheck);
+                    var behind = covered.filter(function (c) { return !c.first; });
+                    out.hidden = !covered.length;
+                    if (!behind.length) {
+                        out.textContent = 'Matchmaker runs first in all your '
+                            + (movies && series ? 'movie and TV' : movies ? 'movie' : 'TV') + ' libraries.';
+                        return;
+                    }
+                    out.style.borderLeftColor = '#ef7a6e';
+                    out.appendChild(document.createTextNode('Another provider runs before Matchmaker in these libraries: '));
+                    behind.forEach(function (c, i) {
+                        if (i) out.appendChild(document.createTextNode(', '));
+                        out.appendChild(el('strong', c.label));
+                    });
+                    out.appendChild(document.createTextNode('.'));
+                    if (!behind.every(canMove)) out.appendChild(document.createTextNode(' ' + manualFix));
+                    if (behind.some(canMove)) {
+                        var actions = el('div');
+                        actions.className = 'ws-actions';
+                        var button = el('button', 'Move to top');
+                        button.type = 'button';
+                        button.className = 'raised emby-button';
+                        button.addEventListener('click', function () {
+                            button.disabled = true;
+                            moveToTop();
+                        });
+                        actions.appendChild(button);
+                        out.appendChild(actions);
+                    }
+                }
+
+                // A library with no saved options for a type uses Jellyfin's defaults. Adding options
+                // just for the order would switch off that type's metadata and image fetchers.
+                function canMove(c) { return !!(c.options && c.folder.ItemId); }
+
+                function moveToTop() {
+                    // Saving replaces all of a library's options, so start from the current ones.
+                    fetchLibraries().then(function (check) {
+                        var changed = [];
+                        coveredLibraries(check).forEach(function (c) {
+                            if (c.first || !canMove(c)) return;
+                            var order = c.options.SimilarItemProviderOrder || [];
+                            c.options.SimilarItemProviderOrder = [providerName].concat((order.length ? order : c.running)
+                                .filter(function (n) { return !same(n, providerName); }));
+                            if (changed.indexOf(c.folder) < 0) changed.push(c.folder);
+                        });
+                        return changed.reduce(function (before, folder) {
+                            return before.then(function () {
+                                return ApiClient.ajax({
+                                    type: 'POST',
+                                    url: ApiClient.getUrl('Library/VirtualFolders/LibraryOptions'),
+                                    data: JSON.stringify({ Id: folder.ItemId, LibraryOptions: folder.LibraryOptions }),
+                                    contentType: 'application/json'
+                                });
+                            });
+                        }, Promise.resolve());
+                    }).then(null, function () {
+                        Dashboard.alert('Couldn\'t change every library. Check the server log.');
+                    }).then(checkLibraries);
                 }
 
                 var savedConfig = null;
@@ -766,6 +917,9 @@
                     if (result.Title && !comparing && !result.Message && !result.Results.length) {
                         out.appendChild(el('p', 'No matches above the minimum score.'));
                     }
+                    if (!comparing && result.Results.some(function (r) { return r.Sets && r.Sets.length; })) {
+                        out.appendChild(hint('Titles with a blue edge share a set with this one.'));
+                    }
                     // One title's breakdown. A left-out title comes from Jellyfin's own list.
                     function resultBox(r, i, leftOut) {
                         var box = el('div');
@@ -928,6 +1082,7 @@
                         savedConfig = config;
                         fill(config);
                         validateSets();
+                        checkLibraries();
                         Dashboard.hideLoadingMsg();
                     });
                 });
@@ -1004,6 +1159,10 @@
 
                 Object.keys(toggles).concat(['PlotUseMeilisearchPlugin']).forEach(function (key) {
                     field(key).addEventListener('change', syncToggles);
+                });
+
+                ['EnableMovies', 'EnableSeries'].forEach(function (key) {
+                    field(key).addEventListener('change', showLibraryStatus);
                 });
 
                 // Sync now and automatic syncs use the saved settings, so unsaved Meilisearch
