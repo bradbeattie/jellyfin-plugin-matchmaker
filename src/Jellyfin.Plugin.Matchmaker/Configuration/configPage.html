@@ -573,21 +573,16 @@
                     var out = page.querySelector('#wsLibraryStatus');
                     out.textContent = '';
                     out.style.borderLeftColor = '';
-                    var movies = field('EnableMovies').checked, series = field('EnableSeries').checked;
-                    out.hidden = !libraryCheck || (!movies && !series);
+                    out.hidden = !libraryCheck || (!field('EnableMovies').checked && !field('EnableSeries').checked);
                     if (out.hidden) return;
                     if (libraryCheck.failed) {
                         out.textContent = 'Couldn\'t check your libraries. ' + manualFix;
                         return;
                     }
-                    var covered = coveredLibraries(libraryCheck);
-                    var behind = covered.filter(function (c) { return !c.first; });
-                    out.hidden = !covered.length;
-                    if (!behind.length) {
-                        out.textContent = 'Matchmaker runs first in all your '
-                            + (movies && series ? 'movie and TV' : movies ? 'movie' : 'TV') + ' libraries.';
-                        return;
-                    }
+                    var behind = coveredLibraries(libraryCheck).filter(function (c) { return !c.first; });
+                    // Nothing to fix, so nothing to say.
+                    out.hidden = !behind.length;
+                    if (out.hidden) return;
                     out.style.borderLeftColor = '#ef7a6e';
                     out.appendChild(document.createTextNode('Another provider runs before Matchmaker in these libraries: '));
                     behind.forEach(function (c, i) {
