@@ -25,10 +25,10 @@ public static class Curiosities
 {
     private const int Parallelism = 8;
 
-    // A film in one of the closest pairs overall has fewer than that many closer neighbours. The
-    // spare ones make up for neighbours that don't count: copies of the film, and the rest of its
-    // collection. If a long franchise takes every place, the other film's own search still finds the pair.
-    private const int SpareNeighbours = 10;
+    // How many neighbours to ask for per film. Some don't count, such as copies of the film and the
+    // rest of its series. If those take every place, the other film's own search usually still finds
+    // the pair.
+    private const int Neighbours = 20;
 
     private static readonly TimeSpan _reportEvery = TimeSpan.FromMilliseconds(500);
 
@@ -67,7 +67,7 @@ public static class Curiosities
         var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = stop.Token };
         var search = Parallel.ForEachAsync(wanted, options, async (film, token) =>
         {
-            var hits = await NeighboursAsync(client, film, count + SpareNeighbours, token).ConfigureAwait(false);
+            var hits = await NeighboursAsync(client, film, Neighbours, token).ConfigureAwait(false);
             lock (pairs)
             {
                 done++;

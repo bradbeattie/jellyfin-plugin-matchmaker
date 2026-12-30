@@ -38,7 +38,7 @@ namespace Jellyfin.Plugin.Matchmaker.Api;
 [Authorize(Policy = Policies.RequiresElevation)]
 public partial class MatchmakerController : ControllerBase
 {
-    private const int SimilarPlotPairs = 10;
+    private const int SimilarPlotPairs = 25;
 
     private readonly ILibraryManager _libraryManager;
     private readonly IUserManager _userManager;
