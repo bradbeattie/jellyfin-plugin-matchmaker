@@ -153,6 +153,10 @@
                                 <label class="ws-check"><input type="checkbox" id="wsEnableSuggestions"> Suggestions tab</label>
                                 <span class="ws-hint">Matchmaker fills the "Because you watched" and "Because you like" rows. This needs Movies to be ticked.</span>
                             </div>
+                            <div class="ws-setting">
+                                <label class="ws-check"><input type="checkbox" id="wsShowReasons"> Show reasons in More Like This</label>
+                                <span class="ws-hint">Each title gets a short caption that says why it's listed. Pointing at the title shows the full list. This works in Jellyfin's web client, and in apps that load the web client from this server. Reload the page after you change this setting.</span>
+                            </div>
                         </div>
                         <div id="wsLibraryStatus" class="ws-status" role="status" hidden></div>
 
@@ -435,7 +439,7 @@
 
                 // Keep in step with PluginConfiguration.cs.
                 var defaults = {
-                    EnableMovies: true, EnableSeries: true, EnableSuggestions: true,
+                    EnableMovies: true, EnableSeries: true, EnableSuggestions: true, ShowReasons: true,
                     UseDirectors: true, DirectorWeight: 1, UseWriters: true, WriterWeight: 1, UseCreators: true, CreatorWeight: 1,
                     UseProducers: true, ProducerWeight: 1, UseComposers: true, ComposerWeight: 1, UseOtherCrew: true, OtherCrewWeight: 1,
                     UseActors: true, ActorWeight: 1,

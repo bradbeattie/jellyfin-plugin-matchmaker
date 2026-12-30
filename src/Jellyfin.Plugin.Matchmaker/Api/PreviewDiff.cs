@@ -28,6 +28,11 @@ public static class PreviewDiff
         ArgumentNullException.ThrowIfNull(b);
         foreach (var property in typeof(PluginConfiguration).GetProperties())
         {
+            if (property.Name == nameof(PluginConfiguration.ShowReasons))
+            {
+                continue; // only changes what the web client displays
+            }
+
             if (property.Name == nameof(PluginConfiguration.IgnoredTags))
             {
                 // The same tags at the same importance, however the list is written.

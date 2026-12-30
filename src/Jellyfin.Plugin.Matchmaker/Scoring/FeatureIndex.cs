@@ -398,7 +398,8 @@ public sealed class FeatureIndex
                         posting.Item,
                         perMatch * factor,
                         acc.Explains(posting.Item) ? Describe(dimension, display, rank, posting.Rank) : null,
-                        KindOf(dimension));
+                        KindOf(dimension),
+                        dimension == Dimension.Collection ? null : display);
                 }
             }
         }
@@ -430,7 +431,8 @@ public sealed class FeatureIndex
                     reasons.Add(new ScoreReason(
                         string.Create(CultureInfo.InvariantCulture, $"Characters: {listed} ({characterShare * 100:F0}% of the character set)"),
                         points,
-                        ReasonKind.Characters));
+                        ReasonKind.Characters,
+                        listed));
                 }
             }
 
@@ -463,7 +465,8 @@ public sealed class FeatureIndex
                     reasons?.Add(new ScoreReason(
                         string.Create(CultureInfo.InvariantCulture, $"Shared people: {count}, {overlap * 100:F0}% of the smaller credit list by importance"),
                         points,
-                        ReasonKind.SharedPeople));
+                        ReasonKind.SharedPeople,
+                        string.Create(CultureInfo.InvariantCulture, $"{count} people")));
                 }
             }
 
@@ -794,7 +797,8 @@ public sealed class FeatureIndex
             }
 
             var share = Math.Sqrt(Math.Min(1, overlap / Math.Sqrt(sourceNorm * candidateNorm)));
-            acc.Add(item, weight * share, names is not null && names.TryGetValue(item, out var mine) ? DescribeSet(dimension, share, mine) : null, KindOf(dimension));
+            var listed = names is not null && names.TryGetValue(item, out var mine) ? ListShared(dimension, mine) : null;
+            acc.Add(item, weight * share, listed is null ? null : DescribeSet(dimension, share, listed), KindOf(dimension), listed);
         }
     }
 
@@ -1042,10 +1046,9 @@ public sealed class FeatureIndex
         _ => string.Create(CultureInfo.InvariantCulture, $"{dimension}: {display}")
     };
 
-    /// <summary>One line for a set-scored dimension: how alike the lists are, and what they share, rarest first.</summary>
-    private static string DescribeSet(Dimension dimension, double share, List<(double Weight, string Display)> shared)
+    /// <summary>One line for a set-scored dimension: how alike the lists are, and what they share.</summary>
+    private static string DescribeSet(Dimension dimension, double share, string shared)
     {
-        const int Shown = 5;
         var label = dimension switch
         {
             Dimension.Genre => "Genres",
@@ -1056,20 +1059,23 @@ public sealed class FeatureIndex
             Dimension.Country => "Countries",
             _ => dimension.ToString()
         };
-        string List(IEnumerable<(double Weight, string Display)> values)
-        {
-            var names = values
-                .OrderByDescending(s => s.Weight)
-                .ThenBy(s => s.Display, StringComparer.OrdinalIgnoreCase)
-                .Select(s => dimension == Dimension.Language ? Languages.DisplayName(s.Display) : s.Display)
-                .ToList();
-            return string.Join(", ", names.Take(Shown))
-                + (names.Count > Shown ? string.Create(CultureInfo.InvariantCulture, $" and {names.Count - Shown} more") : string.Empty);
-        }
+        return string.Create(CultureInfo.InvariantCulture, $"{label}: {share * 100:F0}% alike (shared: {shared})");
+    }
 
-        // Heaviest first: rarer values, and tags the "Tag importance" list or the mood setting
-        // makes count more.
-        return string.Create(CultureInfo.InvariantCulture, $"{label}: {share * 100:F0}% alike (shared: {List(shared)})");
+    /// <summary>
+    /// The first few shared values. Heaviest first: rarer values, and tags the "Tag importance"
+    /// list or the mood setting makes count more.
+    /// </summary>
+    private static string ListShared(Dimension dimension, List<(double Weight, string Display)> values)
+    {
+        const int Shown = 5;
+        var names = values
+            .OrderByDescending(s => s.Weight)
+            .ThenBy(s => s.Display, StringComparer.OrdinalIgnoreCase)
+            .Select(s => dimension == Dimension.Language ? Languages.DisplayName(s.Display) : s.Display)
+            .ToList();
+        return string.Join(", ", names.Take(Shown))
+            + (names.Count > Shown ? string.Create(CultureInfo.InvariantCulture, $" and {names.Count - Shown} more") : string.Empty);
     }
 
     private readonly record struct Posting(int Item, int Rank);
@@ -1112,7 +1118,7 @@ public sealed class FeatureIndex
             }
         }
 
-        public void Add(int item, double points, string? reason, ReasonKind kind = ReasonKind.Other)
+        public void Add(int item, double points, string? reason, ReasonKind kind = ReasonKind.Other, string? shared = null)
         {
             if (points <= 0)
             {
@@ -1134,7 +1140,7 @@ public sealed class FeatureIndex
                     _reasons[item] = list;
                 }
 
-                list.Add(new ScoreReason(reason ?? string.Empty, points, kind));
+                list.Add(new ScoreReason(reason ?? string.Empty, points, kind, shared));
             }
         }
 
@@ -1209,7 +1215,8 @@ public sealed record ScoredItem(Guid Id, string Name, double Score, bool Watched
 /// <param name="Reason">What matched.</param>
 /// <param name="Points">The points it added (negative for the penalties).</param>
 /// <param name="Kind">Which factor it belongs to.</param>
-public sealed record ScoreReason(string Reason, double Points, ReasonKind Kind = ReasonKind.Other);
+/// <param name="Shared">Just the names of what matched, without the scoring detail; null when there are none.</param>
+public sealed record ScoreReason(string Reason, double Points, ReasonKind Kind = ReasonKind.Other, string? Shared = null);
 
 /// <summary>
 /// The factors behind a score, in the order the settings page lists them. Explanations are

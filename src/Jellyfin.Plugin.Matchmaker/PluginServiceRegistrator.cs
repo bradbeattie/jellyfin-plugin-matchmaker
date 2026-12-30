@@ -1,5 +1,6 @@
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Jellyfin.Plugin.Matchmaker;
@@ -16,5 +17,6 @@ public class PluginServiceRegistrator : IPluginServiceRegistrator
         serviceCollection.AddSingleton<Plot.PlotService>();
         serviceCollection.AddSingleton<LibraryFeatureIndex>();
         serviceCollection.AddSingleton<SimilarityService>();
+        serviceCollection.AddTransient<IStartupFilter, Web.ReasonsScriptFilter>();
     }
 }

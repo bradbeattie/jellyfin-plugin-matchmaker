@@ -170,6 +170,18 @@ To change the order yourself:
 
 To turn Matchmaker off for movies or series, use its settings page. If Matchmaker finds too few matches, the next provider fills the empty slots.
 
+## Reasons in More Like This
+
+On a title's details page, each title in More Like This has a short caption that says why it's there, such as "Shared tags · Same director". Point at a title, or move to it with the keyboard, to see every factor that added or removed at least 1 point. Shared actors and other people in the same role are added together first. If no factor reaches 1 point, the largest one is shown.
+
+- This works in Jellyfin's web client, and in apps that load the web client from your server. Apps with their own interface, such as the one for Android TV, don't show it.
+- Touchscreens show the captions but not the full list.
+- A title that another provider added has no caption, unless Matchmaker would list it too.
+- Only administrators see the names of your sets and of the collections that you made. Everyone else sees "Manual match" or "Same collection".
+- Jellyfin has no official way for a plugin to add to this page, so Matchmaker adds a small script to the web client as the server sends it. It doesn't change any files. A future Jellyfin version could stop the captions from appearing, but More Like This would still work.
+
+To turn this off, untick **Show reasons in More Like This** on the **Scoring** tab.
+
 ## Suggestions tab
 
 A movie library's Suggestions tab has "Because you watched…" and "Because you like…" rows. Matchmaker fills these rows using the same scoring and sets. The library's provider order doesn't apply to them. If Matchmaker can't answer a request, such as one for trailers, Jellyfin's own provider answers it instead. To hand these rows back to Jellyfin, untick **Suggestions tab** on the settings page.
