@@ -155,7 +155,12 @@
                             </div>
                             <div class="ws-setting">
                                 <label class="ws-check"><input type="checkbox" id="wsShowReasons"> Show reasons in More Like This</label>
-                                <span class="ws-hint">Each title gets a short caption that says why it's listed. Pointing at the title shows the full list. This works in Jellyfin's web client, and in apps that load the web client from this server. Reload the page after you change this setting.</span>
+                                <span class="ws-hint">Each title gets a short caption that says why it's listed. Pointing at the title lists its main reasons. This works in Jellyfin's web client, and in apps that load the web client from this server. Reload the page after you change this setting.</span>
+                            </div>
+                            <div class="ws-setting">
+                                <label for="wsReasonThreshold">Hide reasons worth less than</label>
+                                <input type="number" step="any" min="0" id="wsReasonThreshold">
+                                <span class="ws-hint">Reasons that add or take away fewer points than this aren't listed when you point at a title, and the <a href="#" data-goto-tab="preview">preview</a> fades them. This doesn't change any score.</span>
                             </div>
                         </div>
                         <div id="wsLibraryStatus" class="ws-status" role="status" hidden></div>
@@ -439,7 +444,7 @@
 
                 // Keep in step with PluginConfiguration.cs.
                 var defaults = {
-                    EnableMovies: true, EnableSeries: true, EnableSuggestions: true, ShowReasons: true,
+                    EnableMovies: true, EnableSeries: true, EnableSuggestions: true, ShowReasons: true, ReasonThreshold: 2.01,
                     UseDirectors: true, DirectorWeight: 1, UseWriters: true, WriterWeight: 1, UseCreators: true, CreatorWeight: 1,
                     UseProducers: true, ProducerWeight: 1, UseComposers: true, ComposerWeight: 1, UseOtherCrew: true, OtherCrewWeight: 1,
                     UseActors: true, ActorWeight: 1,
@@ -970,13 +975,13 @@
                         var list = el('ul');
                         r.Reasons.forEach(function (reason) {
                             if (reason.IsSet) {
-                                list.appendChild(row('li', 'ws-set', reason.Points > 0 ? pointsTag(reason.Points) : el('span'), el('span', reason.Reason)));
+                                list.appendChild(row('li', reason.IsMinor ? 'ws-minor' : 'ws-set', reason.Points > 0 ? pointsTag(reason.Points) : el('span'), el('span', reason.Reason)));
                                 return;
                             }
                             var why = el('span', reason.Reason);
                             why.className = 'ws-why';
-                            // Penalties in red, contributions under 2 points (0.1 to 1.9) faded.
-                            var tone = reason.Points < 0 ? 'ws-negative' : reason.Points < 2 ? 'ws-minor' : '';
+                            // Lines under the reason threshold are faded, and other penalties are red.
+                            var tone = reason.IsMinor ? 'ws-minor' : reason.Points < 0 ? 'ws-negative' : '';
                             // A strong Meilisearch match carries the plot or tags of both titles to
                             // compare. They start collapsed; clicking the line shows them.
                             if (reason.Here || reason.There) {

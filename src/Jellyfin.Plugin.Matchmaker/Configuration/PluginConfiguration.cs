@@ -27,6 +27,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool ShowReasons { get; set; } = true;
 
+    /// <summary>
+    /// Gets or sets the points, added or taken away, that a reason needs to be listed when pointing
+    /// at a title in More Like This. The settings page's preview fades the lines worth less.
+    /// </summary>
+    public double ReasonThreshold { get; set; } = 2.01;
+
     /// <summary>The sets a fresh install starts with.</summary>
     public const string DefaultSets =
         "# Each group: a unique name, then a list of ids that all relate to each other.\n"

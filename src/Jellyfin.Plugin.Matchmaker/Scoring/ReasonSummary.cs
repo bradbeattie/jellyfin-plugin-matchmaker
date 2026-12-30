@@ -10,12 +10,10 @@ namespace Jellyfin.Plugin.Matchmaker.Scoring;
 /// factor, and a caption made of the strongest ones.
 /// </summary>
 /// <param name="Caption">The strongest factors, strongest first.</param>
-/// <param name="Lines">Every factor worth showing.</param>
-public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<ReasonLine> Lines)
+/// <param name="Lines">Every factor that reaches the threshold; empty when none does.</param>
+/// <param name="Total">The title's score, which includes the factors that aren't listed.</param>
+public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<ReasonLine> Lines, double Total)
 {
-    /// <summary>The points, either way, that a factor needs before it's shown.</summary>
-    public const double Threshold = 1;
-
     private const int CaptionLength = 2;
     private const int NamesShown = 3;
 
@@ -25,8 +23,9 @@ public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<
     /// Whether to name the sets and hand-made collections. Only administrators can otherwise see
     /// the sets, and a user may lack access to a collection that holds two titles they can see.
     /// </param>
+    /// <param name="threshold">The points, added or taken away, that a factor needs to be listed.</param>
     /// <returns>The summary; empty when nothing matched.</returns>
-    public static ReasonSummary From(IReadOnlyList<ScoreReason> reasons, bool showPrivateNames)
+    public static ReasonSummary From(IReadOnlyList<ScoreReason> reasons, bool showPrivateNames, double threshold)
     {
         ArgumentNullException.ThrowIfNull(reasons);
 
@@ -39,23 +38,26 @@ public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<
             .ThenByDescending(f => f.Points)
             .ToList();
 
-        // A set and the collection limit explain why a title is listed even at zero points.
-        var shown = factors
-            .Where(f => Math.Abs(f.Points) >= Threshold || f.Kind is ReasonKind.Set or ReasonKind.CollectionOrder)
-            .ToList();
-        if (!shown.Any(f => IsMatch(f.Kind)))
-        {
-            // Every title gets a reason, so a weak match shows the largest factor that can be one.
-            shown.InsertRange(0, factors.Where(f => IsMatch(f.Kind) && f.Points > 0).Take(1));
-        }
+        // The caption always has something to say: a set explains the match even at zero points, and
+        // a weak match shows the largest factor that can be a reason.
+        var matches = factors.Where(f => IsMatch(f.Kind)).ToList();
+        var strong = matches.Where(f => f.Kind == ReasonKind.Set || !IsMinor(f.Points, threshold)).ToList();
+        var caption = strong.Count > 0 ? strong.Take(CaptionLength) : matches.Take(1);
 
         return new ReasonSummary(
-            [.. shown.Where(f => IsMatch(f.Kind)).Take(CaptionLength).Select(f => Label(f.Kind, f.Reasons.Count))],
-            [.. shown.Select(f => new ReasonLine(
+            [.. caption.Select(f => Label(f.Kind, f.Reasons.Count))],
+            [.. factors.Where(f => !IsMinor(f.Points, threshold)).Select(f => new ReasonLine(
                 Label(f.Kind, f.Reasons.Count),
                 f.Kind is ReasonKind.Set or ReasonKind.MyCollection && !showPrivateNames ? null : Detail(f.Kind, f.Reasons),
-                Math.Round(f.Points, 1)))]);
+                Math.Round(f.Points, 1)))],
+            Math.Round(reasons.Sum(r => r.Points), 1));
     }
+
+    /// <summary>Whether points, added or taken away, are too few to stand out.</summary>
+    /// <param name="points">The points, before rounding.</param>
+    /// <param name="threshold">The points needed.</param>
+    /// <returns>True below the threshold.</returns>
+    public static bool IsMinor(double points, double threshold) => Math.Abs(points) < threshold;
 
     /// <summary>
     /// Whether a factor can be why a title matched. The others only adjust titles that already
