@@ -76,6 +76,14 @@ public sealed class FeatureIndex
         }
     }
 
+    /// <summary>Gets every indexed item.</summary>
+    public IReadOnlyList<ItemFeatures> Items => _items;
+
+    /// <summary>Finds an indexed item.</summary>
+    /// <param name="id">The item's id.</param>
+    /// <returns>The item, or null when it isn't indexed.</returns>
+    public ItemFeatures? Find(Guid id) => _byId.TryGetValue(id, out var i) ? _items[i] : null;
+
     /// <summary>Gets the ids of every item with an external id, such as "imdb:tt0133093".</summary>
     /// <param name="externalId">The provider and id, separated by a colon. Case doesn't matter.</param>
     /// <returns>The matching items' ids, or none.</returns>

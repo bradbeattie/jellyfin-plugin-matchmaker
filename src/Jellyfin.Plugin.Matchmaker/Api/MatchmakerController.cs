@@ -33,6 +33,8 @@ namespace Jellyfin.Plugin.Matchmaker.Api;
 [Authorize(Policy = Policies.RequiresElevation)]
 public partial class MatchmakerController : ControllerBase
 {
+    private const int SimilarPlotPairs = 10;
+
     private readonly ILibraryManager _libraryManager;
     private readonly IUserManager _userManager;
     private readonly SimilarityService _similarity;
@@ -101,6 +103,39 @@ public partial class MatchmakerController : ControllerBase
             return new PlotSyncResult { Message = "Sync failed: " + e.Message };
         }
     }
+
+    /// <summary>Finds curiosities in the library: for now, the films with the most similar descriptions.</summary>
+    /// <param name="request">Optional unsaved settings to connect with.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The curiosities, or the problem.</returns>
+    [HttpPost("Curiosities")]
+    [Consumes(MediaTypeNames.Application.Json)]
+    [ProducesResponseType(StatusCodes.Status200OK)]
+    public async Task<ActionResult<CuriositiesResult>> ShowCuriosities([FromBody] PlotRequest request, CancellationToken cancellationToken)
+    {
+        var config = request?.Configuration ?? Plugin.Instance?.Configuration ?? new PluginConfiguration();
+        try
+        {
+            var films = await _index.GetAsync(BaseItemKind.Movie, cancellationToken).ConfigureAwait(false);
+            var pairs = await _plot.SimilarPlotsAsync(films, SimilarPlotPairs, config, cancellationToken).ConfigureAwait(false);
+            return new CuriositiesResult
+            {
+                SimilarPlots = [.. pairs.Select(p => new CuriousPair { First = ToCuriousFilm(p.First), Second = ToCuriousFilm(p.Second), Score = p.Score })]
+            };
+        }
+        catch (MeiliException e) when (e.Code == "index_not_found")
+        {
+            return new CuriositiesResult { Problem = "The plot index doesn't exist yet. Tick Similar plot on the Scoring tab, save, and then press Sync now." };
+        }
+        catch (Exception e) when (e is InvalidOperationException or MeiliException or System.Net.Http.HttpRequestException
+            || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        {
+            return new CuriositiesResult { Problem = e.Message };
+        }
+    }
+
+    private CuriousFilm ToCuriousFilm(ItemFeatures film)
+        => new() { Id = film.Id, Name = film.Name, Year = film.Year, Overview = _libraryManager.GetItemById(film.Id)?.Overview?.Trim() };
 
     /// <summary>
     /// Parses set definitions without saving them, so the settings page can show problems as you type.
@@ -611,6 +646,45 @@ public class PlotSyncResult
 
     /// <summary>Gets or sets what happened.</summary>
     public string Message { get; set; } = string.Empty;
+}
+
+/// <summary>What "Show curiosities" found.</summary>
+public class CuriositiesResult
+{
+    /// <summary>Gets or sets why there are no results, if something went wrong.</summary>
+    public string? Problem { get; set; }
+
+    /// <summary>Gets or sets the pairs of films with the most similar descriptions, closest first.</summary>
+    public IReadOnlyList<CuriousPair> SimilarPlots { get; set; } = [];
+}
+
+/// <summary>Two films that resemble each other.</summary>
+public class CuriousPair
+{
+    /// <summary>Gets or sets one film.</summary>
+    public CuriousFilm First { get; set; } = new();
+
+    /// <summary>Gets or sets the other film.</summary>
+    public CuriousFilm Second { get; set; } = new();
+
+    /// <summary>Gets or sets Meilisearch's similarity score, 0 to 1.</summary>
+    public double Score { get; set; }
+}
+
+/// <summary>One film of a pair.</summary>
+public class CuriousFilm
+{
+    /// <summary>Gets or sets the item id.</summary>
+    public Guid Id { get; set; }
+
+    /// <summary>Gets or sets the name.</summary>
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>Gets or sets the year.</summary>
+    public int? Year { get; set; }
+
+    /// <summary>Gets or sets the description.</summary>
+    public string? Overview { get; set; }
 }
 
 /// <summary>Body for <see cref="MatchmakerController.Preview"/>.</summary>

@@ -68,7 +68,11 @@ internal sealed class FakeMeilisearch : HttpMessageHandler
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
         var path = request.RequestUri!.AbsolutePath.Trim('/');
-        Requests.Add(request.Method + " " + path);
+        lock (Requests)
+        {
+            Requests.Add(request.Method + " " + path);
+        }
+
         if (_key is not null && request.Headers.Authorization?.ToString() != "Bearer " + _key)
         {
             return Error(HttpStatusCode.Forbidden, "invalid_api_key", "The provided API key is invalid.");

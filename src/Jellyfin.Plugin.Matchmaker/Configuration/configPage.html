@@ -79,6 +79,10 @@
                     #MatchmakerConfigPage .ws-compare dt { font-size: 0.9em; font-weight: 600; }
                     #MatchmakerConfigPage .ws-compare dd { margin: 0 0 0.7em; font-size: 0.9em; white-space: pre-wrap; opacity: 0.8; }
                     #MatchmakerConfigPage .ws-compare dd:last-child { margin-bottom: 0; }
+                    #MatchmakerConfigPage .ws-pair dt { font-size: 1.1em; font-weight: 600; }
+                    #MatchmakerConfigPage .ws-pair dt a { color: inherit; }
+                    #MatchmakerConfigPage .ws-pair dd { margin: 0.1em 0 0.7em; font-size: 0.9em; white-space: pre-wrap; opacity: 0.8; }
+                    #MatchmakerConfigPage .ws-pair dd:last-child { margin-bottom: 0; }
                     #MatchmakerConfigPage .ws-set-id { font-family: monospace; font-size: 0.8rem; font-weight: normal; padding: 0.1em 0.4em; border-radius: 3px; background: rgba(128,128,128,0.2); opacity: 0.8; user-select: all; cursor: text; }
                     #MatchmakerConfigPage .ws-move { font-weight: 600; }
                     #MatchmakerConfigPage .ws-total .ws-move { margin-left: 0.6em; }
@@ -420,6 +424,12 @@
                         </div>
                         <div id="wsPlotStatus" class="ws-status ws-hint">To start, press Save and then Sync now. The first sync downloads the model and embeds the whole library, which can take a while. After that, library changes and saved settings sync on their own.</div>
 
+                        <h3>Curiosities</h3>
+                        <p class="ws-hint">Look for oddities in your library with the plot index. This asks Meilisearch about every film, so it can take a minute or more in a large library.</p>
+                        <div class="ws-actions">
+                            <button is="emby-button" type="button" id="wsCuriosities" class="raised emby-button"><span>Show curiosities</span></button>
+                        </div>
+                        <div id="wsCuriositiesOutput" aria-live="polite"></div>
                     </div>
 
                     <div id="wsSaveRow" class="ws-actions">
@@ -1315,6 +1325,62 @@
                         }
                     }, function () {
                         showPlotStatus('The sync request failed. Check the server log.');
+                    });
+                });
+
+                function showCuriosities(result) {
+                    var out = page.querySelector('#wsCuriositiesOutput');
+                    out.innerHTML = '';
+                    if (result.Problem) {
+                        out.appendChild(hint('Problem: ' + result.Problem));
+                        return;
+                    }
+                    out.appendChild(el('h3', 'Films with the most similar descriptions'));
+                    if (!result.SimilarPlots.length) {
+                        out.appendChild(hint('None found. Press Check connection to see whether Meilisearch has embedded your films.'));
+                        return;
+                    }
+                    out.appendChild(hint('The numbers are Meilisearch\'s similarity scores, where 100 means identical. Films from the same TMDb collection aren\'t paired.'));
+                    result.SimilarPlots.forEach(function (pair) {
+                        var box = el('div');
+                        box.className = 'ws-result';
+                        var score = el('span', (pair.Score * 100).toFixed(1));
+                        score.className = 'ws-pts';
+                        var texts = el('dl', undefined, 'margin: 0;');
+                        texts.className = 'ws-pair';
+                        [pair.First, pair.Second].forEach(function (film) {
+                            var name = el('dt');
+                            var link = el('a');
+                            link.href = '#/details?id=' + film.Id;
+                            link.target = '_blank'; // keeps unsaved settings on this page
+                            named(link, film.Name, film.Year);
+                            name.appendChild(link);
+                            texts.appendChild(name);
+                            texts.appendChild(el('dd', film.Overview || '(none)'));
+                        });
+                        box.appendChild(row('div', '', score, texts));
+                        out.appendChild(box);
+                    });
+                }
+
+                page.querySelector('#wsCuriosities').addEventListener('click', function () {
+                    var button = this;
+                    var out = page.querySelector('#wsCuriositiesOutput');
+                    button.disabled = true;
+                    out.innerHTML = '';
+                    out.appendChild(hint('Comparing every film…'));
+                    ApiClient.ajax({
+                        type: 'POST',
+                        url: ApiClient.getUrl('Matchmaker/Curiosities'),
+                        data: JSON.stringify({ Configuration: read(Object.assign({}, savedConfig || {})) }),
+                        contentType: 'application/json',
+                        dataType: 'json'
+                    }).then(function (result) {
+                        button.disabled = false;
+                        showCuriosities(result);
+                    }, function () {
+                        button.disabled = false;
+                        showCuriosities({ Problem: 'The request failed. Check the server log.' });
                     });
                 });
 

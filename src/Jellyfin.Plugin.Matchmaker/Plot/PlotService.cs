@@ -8,6 +8,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Data.Enums;
 using Jellyfin.Plugin.Matchmaker.Configuration;
+using Jellyfin.Plugin.Matchmaker.Scoring;
 using MediaBrowser.Common.Net;
 using MediaBrowser.Common.Plugins;
 using Microsoft.Extensions.Logging;
@@ -311,6 +312,19 @@ public sealed class PlotService : IDisposable
             Pause(e.Message);
             return null;
         }
+    }
+
+    /// <summary>Finds the pairs of films with the closest descriptions, across the whole library.</summary>
+    /// <param name="films">The index of every film.</param>
+    /// <param name="count">How many pairs to return.</param>
+    /// <param name="config">The settings to use.</param>
+    /// <param name="cancellationToken">The cancellation token.</param>
+    /// <returns>The pairs, closest first.</returns>
+    /// <exception cref="InvalidOperationException">There's no Meilisearch connection.</exception>
+    public Task<IReadOnlyList<PlotPair>> SimilarPlotsAsync(FeatureIndex films, int count, PluginConfiguration config, CancellationToken cancellationToken)
+    {
+        var connection = ResolveConnection(config, out var problem) ?? throw new InvalidOperationException(problem);
+        return Curiosities.SimilarPlotsAsync(Client(connection, EmbeddingChannel.Plot), films, count, cancellationToken);
     }
 
     /// <summary>Starts a background sync of one type's titles, for each channel that's on.</summary>
