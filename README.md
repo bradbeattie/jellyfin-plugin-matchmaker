@@ -94,7 +94,7 @@ Matchmaker then applies one penalty:
 
 You can switch off any feature and change any number on the settings page. The **Preview** tab shows the top results for any title, with a line-by-line breakdown of each score. The preview uses your unsaved settings. Below the results, it lists the titles that Jellyfin would show without this plugin and that Matchmaker leaves out, with the same breakdowns. Each card says how the title compares with Jellyfin's own list: "added", "kept" or "dropped". It can also score a single pair of titles. You can look a title up by its name, its details-page link, an IMDb or TMDb link, or an id such as `tt0133093`, `tmdb:603` or `tvdb:121361`. A `tmdb:` id means a movie, as it does in sets. For a series, use its TMDb link or its TVDb id.
 
-The **Scoring** tab has **Export** and **Import** buttons for sharing your weights. Export saves that tab's settings to a JSON file, including any unsaved changes. It includes the set bonus but leaves out the sets themselves and your Meilisearch connection. Import fills in the Scoring tab from such a file. A setting that the file leaves out keeps its current value. Nothing is stored until you press **Save**.
+The **Scoring** tab has **Export** and **Import** buttons for sharing your weights. Export saves that tab's settings to a JSON file, including any unsaved changes. It includes the set bonus but leaves out the sets themselves, your Meilisearch connection and the **General** tab. Import fills in the Scoring tab from such a file. A setting that the file leaves out keeps its current value. Nothing is stored until you press **Save**.
 
 ### Limiting a TMDb collection
 
@@ -160,7 +160,7 @@ Your settings are stored in `Jellyfin.Plugin.Matchmaker.xml` in the plugin confi
 
 Each library runs its similar item providers in order. Once enough results are found, the remaining providers don't run, so Matchmaker needs to run first.
 
-The **Scoring** tab of the settings page checks this under **Use for**. If another provider runs before Matchmaker in any movie or TV library, the page names those libraries. Press **Move to top** to fix them all at once. This changes only the provider order, and it takes effect without pressing **Save**.
+The **General** tab of the settings page checks this under **Use for**. If another provider runs before Matchmaker in any movie or TV library, the page names those libraries. Press **Move to top** to fix them all at once. This changes only the provider order, and it takes effect without pressing **Save**.
 
 To change the order yourself:
 
@@ -168,26 +168,26 @@ To change the order yourself:
 2. Move **Matchmaker** to the top of the similar item providers.
 3. Save the library, even if Matchmaker was already at the top. Jellyfin shows a newly installed provider at the top of a saved order but runs it last until you save.
 
-To turn Matchmaker off for movies or series, use its settings page. If Matchmaker finds too few matches, the next provider fills the empty slots.
+To turn Matchmaker off for movies or series, use the **General** tab of its settings page. If Matchmaker finds too few matches, the next provider fills the empty slots.
 
 ## Reasons in More Like This
 
 On a title's details page, each title in More Like This has a short caption that says why it's there, such as "Shared tags · Shared genres". Point at a title, or move to it with the keyboard, to list its main reasons with their points and its total score. Penalties are in red.
 
-The **Show reasons worth more than** setting on the **Scoring** tab controls which reasons are listed. The default is 2, which hides any reason that adds or takes away 2 points or less. Shared actors, and other people in the same role, are added together first. The total still counts the hidden reasons, so it can differ from the sum of the listed ones. If every reason is hidden, the title still has a caption with its strongest reason. The **Preview** tab always shows every line, but fades the ones that aren't worth more than this setting.
+The **Show reasons worth more than** setting on the **General** tab controls which reasons are listed. The default is 2, which hides any reason that adds or takes away 2 points or less. Shared actors, and other people in the same role, are added together first. The total still counts the hidden reasons, so it can differ from the sum of the listed ones. If every reason is hidden, the title still has a caption with its strongest reason. The **Preview** tab always shows every line, but fades the ones that aren't worth more than this setting.
 
 - This works in Jellyfin's web client, and in apps that load the web client from your server. Apps with their own interface, such as the one for Android TV, don't show it.
 - Touchscreens show the captions but not the list.
 - A title that another provider added has no caption, unless Matchmaker would list it too.
-- A title from one of your sets has a blue side and a blue "Manual match" line, as in the **Preview** tab. The set's name is hidden unless you tick **Show set names** on the **Scoring** tab. Every user can then see it.
+- A title from one of your sets has a blue side and a blue "Manual match" line, as in the **Preview** tab. The set's name is hidden unless you tick **Show set names** on the **General** tab. Every user can then see it.
 - Only administrators see the names of the collections that you made. Everyone else sees "Same collection".
 - Jellyfin has no official way for a plugin to add to this page, so Matchmaker adds a small script to the web client as the server sends it. It doesn't change any files. A future Jellyfin version could stop the captions from appearing, but More Like This would still work.
 
-To turn this off, untick **Show reasons in More Like This** on the **Scoring** tab.
+To turn this off, untick **Show reasons** on the **General** tab.
 
 ## Suggestions tab
 
-A movie library's Suggestions tab has "Because you watched…" and "Because you like…" rows. Matchmaker fills these rows using the same scoring and sets. The library's provider order doesn't apply to them. If Matchmaker can't answer a request, such as one for trailers, Jellyfin's own provider answers it instead. To hand these rows back to Jellyfin, untick **Suggestions tab** on the settings page.
+A movie library's Suggestions tab has "Because you watched…" and "Because you like…" rows. Matchmaker fills these rows using the same scoring and sets. The library's provider order doesn't apply to them. If Matchmaker can't answer a request, such as one for trailers, Jellyfin's own provider answers it instead. To hand these rows back to Jellyfin, untick **Suggestions tab** on the **General** tab of the settings page.
 
 ## Limits
 
