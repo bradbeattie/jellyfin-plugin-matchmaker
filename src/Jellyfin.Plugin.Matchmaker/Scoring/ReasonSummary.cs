@@ -10,7 +10,7 @@ namespace Jellyfin.Plugin.Matchmaker.Scoring;
 /// factor, and a caption made of the strongest ones.
 /// </summary>
 /// <param name="Caption">The strongest factors, strongest first.</param>
-/// <param name="Lines">Every factor that reaches the threshold; empty when none does.</param>
+/// <param name="Lines">Every factor that exceeds the threshold; empty when none does.</param>
 /// <param name="Total">The title's score, which includes the factors that aren't listed.</param>
 public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<ReasonLine> Lines, double Total)
 {
@@ -23,7 +23,7 @@ public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<
     /// Whether to name the sets and hand-made collections. Only administrators can otherwise see
     /// the sets, and a user may lack access to a collection that holds two titles they can see.
     /// </param>
-    /// <param name="threshold">The points, added or taken away, that a factor needs to be listed.</param>
+    /// <param name="threshold">The points, added or taken away, that a factor must exceed to be listed.</param>
     /// <returns>The summary; empty when nothing matched.</returns>
     public static ReasonSummary From(IReadOnlyList<ScoreReason> reasons, bool showPrivateNames, double threshold)
     {
@@ -55,9 +55,9 @@ public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<
 
     /// <summary>Whether points, added or taken away, are too few to stand out.</summary>
     /// <param name="points">The points, before rounding.</param>
-    /// <param name="threshold">The points needed.</param>
-    /// <returns>True below the threshold.</returns>
-    public static bool IsMinor(double points, double threshold) => Math.Abs(points) < threshold;
+    /// <param name="threshold">The points to exceed.</param>
+    /// <returns>True up to and including the threshold.</returns>
+    public static bool IsMinor(double points, double threshold) => Math.Abs(points) <= threshold;
 
     /// <summary>
     /// Whether a factor can be why a title matched. The others only adjust titles that already
@@ -68,7 +68,7 @@ public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<
 
     private static string? Detail(ReasonKind kind, List<ScoreReason> reasons)
     {
-        if (kind is ReasonKind.Set or ReasonKind.Year or ReasonKind.Rating or ReasonKind.CollectionOrder)
+        if (kind is ReasonKind.Set or ReasonKind.Year or ReasonKind.Rating)
         {
             // These read "Label: detail".
             var text = reasons[0].Reason;
@@ -102,7 +102,6 @@ public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<
         ReasonKind.Studio => "Shared studio",
         ReasonKind.Collection => "Same film series",
         ReasonKind.MyCollection => "Same collection",
-        ReasonKind.CollectionOrder => "Place in the film series",
         ReasonKind.Language => "Same language",
         ReasonKind.Country => "Shared country",
         ReasonKind.Year => "Release year",

@@ -758,7 +758,7 @@ public class PreviewReason
     /// <summary>Gets or sets a value indicating whether this line is a set membership rather than points.</summary>
     public bool IsSet { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether the unrounded points are under the reason threshold.</summary>
+    /// <summary>Gets or sets a value indicating whether the unrounded points don't exceed the reason threshold.</summary>
     public bool IsMinor { get; set; }
 
     /// <summary>Gets or sets the previewed title's plot or tags, for a strong Meilisearch match; otherwise null.</summary>
