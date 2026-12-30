@@ -71,6 +71,7 @@ public class CuriositiesTests
     [InlineData("Ocean's 11", "OCEANS 11", false)]
     [InlineData("Nosferatu", "Nosferatu the Vampyre", false)]
     [InlineData("Godzilla vs. Hedorah", "Godzilla vs. Gigan", false)]
+    [InlineData("Mothra vs. Godzilla", "The Return of Godzilla", false)]
     [InlineData("The Lost City", "The Lost Boys", true)]
     [InlineData("???", "!!!", true)]
     public async Task LeavesOutFilmsWithTheSameTitle(string first, string second, bool paired)

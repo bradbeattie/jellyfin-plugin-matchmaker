@@ -10,6 +10,10 @@ internal sealed class TitleWords
     // A shorter single word starts too many unrelated titles: "It" and "It Happened One Night".
     private const int MinLetters = 4;
 
+    // One shared word of this length is enough, wherever it is in the titles. This also parts some
+    // unrelated films ("Night"), which is better than listing films of one series.
+    private const int LongWord = 5;
+
     private static readonly string[] _subtitleMarks = [":", " - ", " – ", " — "];
 
     private static readonly HashSet<string> _versus = new(StringComparer.Ordinal) { "vs", "versus", "v" };
@@ -23,6 +27,7 @@ internal sealed class TitleWords
     private readonly string _name;
     private readonly string[] _all;
     private readonly string[] _opening;
+    private readonly HashSet<string> _long;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TitleWords"/> class.
@@ -33,6 +38,9 @@ internal sealed class TitleWords
         _name = name;
         _all = Split(name);
         _opening = [.. _all.Where(w => !_smallWords.Contains(w)).Take(2)];
+
+        // Without a final s, so "Godzilla's" and "Aliens" match "Godzilla" and "Alien".
+        _long = [.. _all.Select(w => w.EndsWith('s') ? w[..^1] : w).Where(w => w.Length >= LongWord)];
 
         // The title up to its subtitle or its "vs."
         var main = Split(name.Split(_subtitleMarks, 2, StringSplitOptions.None)[0]);
@@ -49,12 +57,13 @@ internal sealed class TitleWords
 
     /// <summary>
     /// Whether two titles look like versions of one story or parts of one series: they're the
-    /// same, they start with the same series name, or their first two main words are the same.
+    /// same, they share a long word, they start with the same series name, or their first two main
+    /// words are the same.
     /// Case, accents, punctuation and a leading article don't count.
     /// </summary>
     /// <param name="other">The other title.</param>
     /// <param name="seriesNames">Every <see cref="SeriesName"/> in the library. One film called
-    /// "Godzilla" is enough to tell that all titles starting with that word belong together.</param>
+    /// "Jaws" is enough to tell that all titles starting with that word belong together.</param>
     /// <returns>True if so.</returns>
     public bool Matches(TitleWords other, IReadOnlySet<string> seriesNames)
     {
@@ -65,6 +74,7 @@ internal sealed class TitleWords
 
         // Joined up, so "Spider-Man" and "Spiderman" are the same.
         if (string.Concat(_all) == string.Concat(other._all)
+            || _long.Overlaps(other._long)
             || (_opening.Length == 2 && _opening.AsSpan().SequenceEqual(other._opening)))
         {
             return true;

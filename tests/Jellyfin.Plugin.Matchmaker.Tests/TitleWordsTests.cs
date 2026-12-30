@@ -19,7 +19,12 @@ public class TitleWordsTests
     [InlineData("Godzilla vs. Hedorah", "Godzilla Raids Again", true)]
     [InlineData("Batman v Superman: Dawn of Justice", "Batman Returns", true)]
     [InlineData("Harry Potter and the Goblet of Fire", "Harry Potter and the Half-Blood Prince", true)]
-    [InlineData("Night of the Living Dead", "Night of the Comet", false)]
+    [InlineData("Mothra vs. Godzilla", "The Return of Godzilla", true)]
+    [InlineData("Shin Godzilla", "Godzilla's Revenge", true)]
+    [InlineData("Aliens", "Alien Resurrection", true)]
+    [InlineData("Night of the Living Dead", "Night of the Comet", true)]
+    [InlineData("Man of the Year", "Year of the Dog", false)]
+    [InlineData("Heat", "In the Heat of the Night", false)]
     [InlineData("The Girl with the Dragon Tattoo", "Girl with a Pearl Earring", false)]
     [InlineData("V for Vendetta", "V for Victory", false)]
     [InlineData("Alien", "Alienated", false)]
@@ -38,10 +43,10 @@ public class TitleWordsTests
     [Fact]
     public void AnotherFilmCanGiveTheSeriesItsName()
     {
-        Assert.False(Matches("Godzilla Raids Again", "Godzilla 1985"));
-        Assert.True(Matches("Godzilla Raids Again", "Godzilla 1985", "Godzilla"));
-        Assert.True(Matches("Godzilla Raids Again", "Godzilla 1985", "Godzilla vs. Hedorah"));
-        Assert.False(Matches("Godzilla Raids Again", "Godzilla 1985", "Gamera"));
+        Assert.False(Matches("Jaws Returns", "Jaws 1985"));
+        Assert.True(Matches("Jaws Returns", "Jaws 1985", "Jaws"));
+        Assert.True(Matches("Jaws Returns", "Jaws 1985", "Jaws vs. Kong"));
+        Assert.False(Matches("Jaws Returns", "Jaws 1985", "Kong"));
     }
 
     private static bool Matches(string a, string b, params string[] others)

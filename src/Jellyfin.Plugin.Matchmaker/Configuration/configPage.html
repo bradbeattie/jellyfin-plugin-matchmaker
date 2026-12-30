@@ -1340,7 +1340,7 @@
                     curiositiesOut.innerHTML = '';
                     if (!pairs.length) return;
                     curiositiesOut.appendChild(el('h3', 'Films with the most similar descriptions'));
-                    curiositiesOut.appendChild(hint('The numbers are Meilisearch\'s similarity scores, where 100 means identical. Films with the same title or start of a title, the same TMDb collection or a lead character in common aren\'t paired, and neither are films where one names the other\'s lead character in its title or description. Films whose leads play themselves, such as stand-up specials, are left out.'));
+                    curiositiesOut.appendChild(hint('The numbers are Meilisearch\'s similarity scores, where 100 means identical. Films with the same title, the same start of a title, a word of five or more letters in both titles, the same TMDb collection or a lead character in common aren\'t paired, and neither are films where one names the other\'s lead character in its title or description. Films whose leads play themselves, such as stand-up specials, are left out.'));
                     pairs.forEach(function (pair) {
                         var box = el('div');
                         box.className = 'ws-result';
