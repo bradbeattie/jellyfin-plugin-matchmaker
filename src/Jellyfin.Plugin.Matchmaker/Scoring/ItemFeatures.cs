@@ -60,6 +60,12 @@ public sealed class ItemFeatures
     /// <summary>Gets or sets the named characters, with the billing of the actor playing each.</summary>
     public IReadOnlyList<CharacterCredit> Characters { get; set; } = Array.Empty<CharacterCredit>();
 
+    /// <summary>
+    /// Gets or sets the characters that the top-billed actors play, as credited. Kept even when
+    /// <see cref="Characters"/> isn't.
+    /// </summary>
+    public IReadOnlyList<string> Leads { get; set; } = _none;
+
     /// <summary>Gets the shared-value dimensions. Actor values are in billing order.</summary>
     public Dictionary<Dimension, IReadOnlyList<string>> Values { get; } = [];
 

@@ -119,7 +119,7 @@ Plot and tag similarity need a [Meilisearch](https://www.meilisearch.com) server
 - If Meilisearch can't be reached, scoring carries on without it. Matchmaker tries again after a minute.
 - The API key needs permission to create indexes, change their settings, add and delete documents, and search. A key that is limited to `jellyfin*` covers both indexes.
 
-The **Meilisearch** tab also has a **Show curiosities** button. It lists the 10 pairs of films with the most similar descriptions in your library. Films with the same title or in the same TMDb collection aren't paired. It leaves out libraries where Matchmaker is unticked in the similar item providers. The best pairs so far appear while it works through the library.
+The **Meilisearch** tab also has a **Show curiosities** button. It lists the 10 pairs of films with the most similar descriptions in your library. Films with the same title, the same TMDb collection or a lead character in common aren't paired. Leads are the characters of the first three billed actors. It leaves out libraries where Matchmaker is unticked in the similar item providers. The best pairs so far appear while it works through the library.
 
 ## Install
 
@@ -193,7 +193,7 @@ A movie library's Suggestions tab has "Because you watched…" and "Because you 
 
 ## Limits
 
-- **Memory:** Matchmaker keeps its index in RAM. It uses roughly 120 MB per 10,000 movies and series when each title has TMDb's default of 15 actors, or about 210 MB with 40 actors. Character names take up 30–45% of that, and unticking **Characters** removes them. Memory use briefly doubles while the index rebuilds after library changes.
+- **Memory:** Matchmaker keeps its index in RAM. It uses roughly 120 MB per 10,000 movies and series when each title has TMDb's default of 15 actors, or about 210 MB with 40 actors. Character names take up 30–45% of that, and unticking **Characters** removes all but the leads. Memory use briefly doubles while the index rebuilds after library changes.
 - Matchmaker only covers movies and series.
 - People are matched by name, so two different people with the same name count as one person.
 - If a set member doesn't appear, check its ids under **Edit metadata → External IDs**.

@@ -79,6 +79,18 @@ public class CuriositiesTests
     }
 
     [Fact]
+    public async Task LeavesOutFilmsWithALeadInCommon()
+    {
+        var (_, client) = await Synced((1, Heist), (2, Heist), (3, Heist));
+        ItemFeatures original = Film(1), remake = Film(2), other = Film(3);
+        original.Leads = ["Nora Vance"];
+        remake.Leads = ["Eli Stone", "Nora Vance"];
+        other.Leads = ["Nora Lind"];
+
+        Assert.Equal(["Film 1 + Film 3", "Film 2 + Film 3"], await Pairs(client, 10, original, remake, other));
+    }
+
+    [Fact]
     public async Task ALongFranchiseDoesNotHideOtherMatches()
     {
         // Film 31 is further from each franchise film than the other 29 are.

@@ -355,6 +355,7 @@ public sealed class LibraryFeatureIndex : IDisposable
     {
         var byRole = new Dictionary<Dimension, List<string>>();
         var characters = new List<CharacterCredit>();
+        var leads = new List<string>();
         var actorBilling = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var person in people)
@@ -383,9 +384,19 @@ public sealed class LibraryFeatureIndex : IDisposable
                     actorBilling[name] = billing;
                 }
 
-                if (withCharacters && !string.IsNullOrWhiteSpace(person.Role))
+                if (string.IsNullOrWhiteSpace(person.Role))
+                {
+                    continue;
+                }
+
+                if (withCharacters)
                 {
                     characters.Add(new CharacterCredit(person.Role, billing));
+                }
+
+                if (billing < LeadCharacters.Count)
+                {
+                    leads.Add(person.Role);
                 }
             }
         }
@@ -396,6 +407,7 @@ public sealed class LibraryFeatureIndex : IDisposable
         }
 
         features.Characters = characters;
+        features.Leads = leads;
     }
 
     private static Dimension RoleOf(PersonKind kind) => kind switch
