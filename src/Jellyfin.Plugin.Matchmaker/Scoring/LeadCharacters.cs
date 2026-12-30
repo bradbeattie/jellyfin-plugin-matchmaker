@@ -18,7 +18,10 @@ internal static partial class LeadCharacters
         "mother", "father", "mom", "mum", "dad", "brother", "sister", "son", "daughter", "husband", "wife",
         "grandmother", "grandfather", "grandma", "grandpa", "uncle", "aunt", "friend", "stranger",
         "king", "queen", "prince", "princess", "doctor", "nurse", "teacher", "captain", "detective", "inspector",
-        "officer", "policeman", "cop", "sheriff", "soldier", "priest", "killer", "driver"
+        "officer", "policeman", "cop", "sheriff", "soldier", "priest", "killer", "driver",
+
+        // Notes about the credit. In brackets they're already gone; these are for credits without them.
+        "voice", "uncredited", "archive", "footage"
     };
 
     /// <summary>
