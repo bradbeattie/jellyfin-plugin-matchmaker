@@ -656,6 +656,9 @@
                             var order = c.options.SimilarItemProviderOrder || [];
                             c.options.SimilarItemProviderOrder = [providerName].concat((order.length ? order : c.running)
                                 .filter(function (n) { return !same(n, providerName); }));
+                            // Jellyfin runs Matchmaker even when it's unticked, but the curiosities go by the tick.
+                            var ticked = c.options.SimilarItemProviders;
+                            if (ticked && !ticked.some(function (n) { return same(n, providerName); })) ticked.push(providerName);
                             labels.push(c.label);
                             if (changed.indexOf(c.folder) < 0) changed.push(c.folder);
                         });
