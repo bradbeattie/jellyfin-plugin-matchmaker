@@ -21,6 +21,18 @@ public class LeadCharactersTests
     public void MatchesNamesAsCreditsVary(string a, string b, bool shared)
         => Assert.Equal(shared, LeadCharacters.Shared(LeadCharacters.Names([a]), LeadCharacters.Names([b])));
 
+    [Theory]
+    [InlineData("Self", true)]
+    [InlineData("Himself (archive footage)", true)]
+    [InlineData("self - Host|Announcer", true)]
+    [InlineData("Narrator|Self|Self|Herself|Self", true)]
+    [InlineData("Nora Vance|Eli Stone|Himself|Kit|Mother", false)]
+    [InlineData("Self-Defence Instructor", false)]
+    [InlineData("Selfish Man", false)]
+    [InlineData("", false)]
+    public void RecognisesPeoplePlayingThemselves(string credits, bool themselves)
+        => Assert.Equal(themselves, LeadCharacters.AreThemselves(credits.Split('|', System.StringSplitOptions.RemoveEmptyEntries)));
+
     [Fact]
     public void AnySharedLeadIsEnough()
         => Assert.True(LeadCharacters.Shared(LeadCharacters.Names(["Mary Bell", "Tom Reed"]), LeadCharacters.Names(["Tom Reed", "Sue Park"])));

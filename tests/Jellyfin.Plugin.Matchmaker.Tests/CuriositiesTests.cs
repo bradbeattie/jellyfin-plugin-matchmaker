@@ -69,7 +69,8 @@ public class CuriositiesTests
     [Theory]
     [InlineData("The Thing", "The Thing", false)]
     [InlineData("Ocean's 11", "OCEANS 11", false)]
-    [InlineData("The Thing", "The Thing 2", true)]
+    [InlineData("Nosferatu", "Nosferatu the Vampyre", false)]
+    [InlineData("The Lost City", "The Lost Boys", true)]
     [InlineData("???", "!!!", true)]
     public async Task LeavesOutFilmsWithTheSameTitle(string first, string second, bool paired)
     {
@@ -88,6 +89,16 @@ public class CuriositiesTests
         other.Leads = ["Nora Lind"];
 
         Assert.Equal(["Film 1 + Film 3", "Film 2 + Film 3"], await Pairs(client, 10, original, remake, other));
+    }
+
+    [Fact]
+    public async Task LeavesOutFilmsWhoseLeadsPlayThemselves()
+    {
+        var (_, client) = await Synced((1, Heist), (2, Heist), (3, Heist));
+        var special = Film(1);
+        special.Leads = ["Self"];
+
+        Assert.Equal(["Film 2 + Film 3"], await Pairs(client, 10, special, Film(2), Film(3)));
     }
 
     [Fact]

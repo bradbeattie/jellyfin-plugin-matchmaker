@@ -289,7 +289,10 @@ internal sealed class CharacterIndex
         return sb.ToString();
     }
 
-    private static List<string> Words(string text)
+    /// <summary>Splits text into lowercase words, without accents or the punctuation inside names.</summary>
+    /// <param name="text">The text.</param>
+    /// <returns>The words.</returns>
+    internal static List<string> Words(string text)
     {
         var decomposed = text.Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(decomposed.Length);

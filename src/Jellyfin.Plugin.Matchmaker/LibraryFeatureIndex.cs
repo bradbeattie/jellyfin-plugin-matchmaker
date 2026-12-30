@@ -396,7 +396,8 @@ public sealed class LibraryFeatureIndex : IDisposable
 
                 if (billing < LeadCharacters.Count)
                 {
-                    leads.Add(person.Role);
+                    // Some credits repeat the actor's own name instead of saying "Self".
+                    leads.Add(string.Equals(person.Role.Trim(), name, StringComparison.OrdinalIgnoreCase) ? "Self" : person.Role);
                 }
             }
         }

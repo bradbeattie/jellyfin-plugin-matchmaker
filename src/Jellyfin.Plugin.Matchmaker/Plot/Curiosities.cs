@@ -36,8 +36,9 @@ public static class Curiosities
     /// Finds the pairs of films with the closest descriptions. It asks Meilisearch for each film's
     /// nearest neighbours, so the work grows with the number of films and not the number of pairs.
     /// Copies of one film count as that film, so they're never paired with each other. Films in the
-    /// same TMDb collection aren't paired either, and nor are films with the same title, which are
-    /// mostly remakes, or with a lead character in common: it's no surprise that they're alike.
+    /// same TMDb collection aren't paired either, and nor are films with the same title or the
+    /// same start of a title, which are mostly remakes, or with a lead character in common: it's no surprise that they're alike.
+    /// Films whose leads play themselves, such as stand-up specials, aren't looked at.
     /// </summary>
     /// <param name="client">The client for the plot index.</param>
     /// <param name="films">The index of every film.</param>
@@ -59,8 +60,8 @@ public static class Curiosities
         // titles is kept once, at its best score.
         var pairs = new Dictionary<(Guid, Guid), PlotPair>();
         var done = 0;
-        var wanted = only is null ? films.Items : [.. films.Items.Where(f => only.Contains(f.Id))];
-        var leads = wanted.ToDictionary(f => f.Id, f => LeadCharacters.Names(f.Leads));
+        var wanted = films.Items.Where(f => (only is null || only.Contains(f.Id)) && !LeadCharacters.AreThemselves(f.Leads)).ToList();
+        var details = wanted.ToDictionary(f => f.Id, f => new Details(new TitleWords(f.Name), LeadCharacters.Names(f.Leads)));
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = stop.Token };
         var search = Parallel.ForEachAsync(wanted, options, async (film, token) =>
@@ -69,9 +70,9 @@ public static class Curiosities
             lock (pairs)
             {
                 done++;
-                foreach (var hit in hits.Where(h => only is null || (Guid.TryParse(h.Id, out var id) && only.Contains(id))))
+                foreach (var hit in hits.Where(h => Guid.TryParse(h.Id, out var id) && details.ContainsKey(id)))
                 {
-                    Add(pairs, films, leads, film, hit);
+                    Add(pairs, films, details, film, hit);
                 }
             }
         });
@@ -129,7 +130,7 @@ public static class Curiosities
         }
     }
 
-    private static void Add(Dictionary<(Guid, Guid), PlotPair> pairs, FeatureIndex films, Dictionary<Guid, IReadOnlyList<string[]>> leads, ItemFeatures film, SimilarHit hit)
+    private static void Add(Dictionary<(Guid, Guid), PlotPair> pairs, FeatureIndex films, Dictionary<Guid, Details> details, ItemFeatures film, SimilarHit hit)
     {
         if (!Guid.TryParse(hit.Id, out var id) || films.Find(id) is not { } other)
         {
@@ -139,8 +140,8 @@ public static class Curiosities
         var (a, b) = (films.TitleId(film.Id, true), films.TitleId(id, true));
         if (a == b
             || film.Get(Dimension.Collection).Intersect(other.Get(Dimension.Collection), StringComparer.OrdinalIgnoreCase).Any()
-            || PlainName(film) == PlainName(other)
-            || LeadCharacters.Shared(leads[film.Id], leads[other.Id]))
+            || details[film.Id].Title.Matches(details[other.Id].Title)
+            || LeadCharacters.Shared(details[film.Id].Leads, details[other.Id].Leads))
         {
             return;
         }
@@ -153,10 +154,6 @@ public static class Curiosities
         }
     }
 
-    // The title without case, spaces or punctuation, so "Ocean's 11" and "Oceans 11" are the same.
-    private static string PlainName(ItemFeatures film)
-    {
-        var plain = string.Concat(film.Name.Where(char.IsLetterOrDigit)).ToUpperInvariant();
-        return plain.Length > 0 ? plain : film.Name;
-    }
+    // What decides whether two films are versions of one story, worked out once per film.
+    private sealed record Details(TitleWords Title, IReadOnlyList<string[]> Leads);
 }

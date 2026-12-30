@@ -1,14 +1,15 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Jellyfin.Plugin.Matchmaker.Scoring;
 
 /// <summary>Tells whether two titles have a lead character in common, as remakes and adaptations do.</summary>
-internal static class LeadCharacters
+internal static partial class LeadCharacters
 {
     /// <summary>How many of the top-billed actors play leads.</summary>
-    public const int Count = 3;
+    public const int Count = 5;
 
     // Unnamed characters. Two films that each have a "Mother" or a "Young Man" don't share a character.
     private static readonly HashSet<string> _notNames = new(StringComparer.Ordinal)
@@ -19,6 +20,15 @@ internal static class LeadCharacters
         "king", "queen", "prince", "princess", "doctor", "nurse", "teacher", "captain", "detective", "inspector",
         "officer", "policeman", "cop", "sheriff", "soldier", "priest", "killer", "driver"
     };
+
+    /// <summary>
+    /// Whether at least half of the leads play themselves, as in stand-up specials, concerts and
+    /// documentaries. One celebrity cameo in a drama isn't enough.
+    /// </summary>
+    /// <param name="credits">The credited lead characters.</param>
+    /// <returns>True if so.</returns>
+    public static bool AreThemselves(IReadOnlyList<string> credits)
+        => credits.Count > 0 && credits.Count(c => SelfPattern().IsMatch(c)) * 2 >= credits.Count;
 
     /// <summary>The names among some credits, ready to compare.</summary>
     /// <param name="credits">The credited characters.</param>
@@ -44,4 +54,8 @@ internal static class LeadCharacters
         => a.Length == 1 || b.Length == 1
             ? a.Intersect(b, StringComparer.Ordinal).Any()
             : a[^1] == b[^1] || !a.Except(b, StringComparer.Ordinal).Any() || !b.Except(a, StringComparer.Ordinal).Any();
+
+    // "Self", "Himself (archive footage)" and "Self - Host", but not "Self-Defence Instructor".
+    [GeneratedRegex(@"^\s*(self|himself|herself|themself|themselves)\b(?!-\w)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SelfPattern();
 }

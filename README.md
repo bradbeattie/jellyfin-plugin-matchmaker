@@ -119,7 +119,7 @@ Plot and tag similarity need a [Meilisearch](https://www.meilisearch.com) server
 - If Meilisearch can't be reached, scoring carries on without it. Matchmaker tries again after a minute.
 - The API key needs permission to create indexes, change their settings, add and delete documents, and search. A key that is limited to `jellyfin*` covers both indexes.
 
-The **Meilisearch** tab also has a **Show curiosities** button. It lists the 10 pairs of films with the most similar descriptions in your library. Films with the same title, the same TMDb collection or a lead character in common aren't paired. Leads are the characters of the first three billed actors. It leaves out libraries where Matchmaker is unticked in the similar item providers. The best pairs so far appear while it works through the library.
+The **Meilisearch** tab also has a **Show curiosities** button. It lists the 10 pairs of films with the most similar descriptions in your library. Films with the same title, the same TMDb collection or a lead character in common aren't paired. A title that starts with the other film's whole title counts as the same. Leads are the characters of the first five billed actors. Films whose leads play themselves, such as stand-up specials and many documentaries, are left out. It leaves out libraries where Matchmaker is unticked in the similar item providers. The best pairs so far appear while it works through the library.
 
 ## Install
 
