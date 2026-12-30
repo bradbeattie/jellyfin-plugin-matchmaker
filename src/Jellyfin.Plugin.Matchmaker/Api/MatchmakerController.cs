@@ -483,7 +483,7 @@ public partial class MatchmakerController : ControllerBase
             // Set lines stay even at zero points, because they name the shared set.
             Reasons = (s.Reasons ?? []).Where(r => r.Kind == ReasonKind.Set || Math.Round(r.Points, 1) != 0).Select(r =>
             {
-                var reason = new PreviewReason { Reason = r.Reason, Points = Math.Round(r.Points, 1), IsSet = r.Kind == ReasonKind.Set };
+                var reason = new PreviewReason { Reason = r.Reason, Points = Math.Round(r.Points, 1), IsSet = r.Kind == ReasonKind.Set, IsMinor = ReasonSummary.IsMinor(r.Points, config.ReasonThreshold) };
 
                 // A strong Meilisearch match shows the text on both sides, so you can judge it yourself.
                 if (r.Points > ComparedTextThreshold && candidate is not null)
@@ -757,6 +757,9 @@ public class PreviewReason
 
     /// <summary>Gets or sets a value indicating whether this line is a set membership rather than points.</summary>
     public bool IsSet { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the unrounded points are under the reason threshold.</summary>
+    public bool IsMinor { get; set; }
 
     /// <summary>Gets or sets the previewed title's plot or tags, for a strong Meilisearch match; otherwise null.</summary>
     public string? Here { get; set; }

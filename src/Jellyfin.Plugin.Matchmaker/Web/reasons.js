@@ -19,7 +19,11 @@
             + 'border-radius:.4em;background:#202020;color:#fff;box-shadow:0 .2em 1em rgba(0,0,0,.6);font-size:.9em;line-height:1.35;pointer-events:none}'
             + '#' + tooltipId + ' div{display:flex;justify-content:space-between;gap:1em;padding:.15em 0}'
             + '#' + tooltipId + ' small{display:block;opacity:.7}'
-            + '#' + tooltipId + ' b{font-weight:normal;font-variant-numeric:tabular-nums;white-space:nowrap}';
+            + '#' + tooltipId + ' b{font-weight:normal;font-variant-numeric:tabular-nums;white-space:nowrap}'
+            + '#' + tooltipId + ' .matchmaker-negative{color:#ef7a6e}'
+            + '#' + tooltipId + ' .matchmaker-total{font-weight:600;margin-top:.3em;padding-top:.45em;border-top:1px solid rgba(255,255,255,.2)}'
+            + '#' + tooltipId + ' .matchmaker-total:first-child{margin-top:0;padding-top:.15em;border-top:0}'
+            + '#' + tooltipId + ' .matchmaker-total b{font-weight:inherit}';
         document.head.appendChild(style);
     }
 
@@ -49,6 +53,7 @@
         tooltip.setAttribute('role', 'tooltip');
         summary.Lines.forEach(function (line) {
             var row = document.createElement('div');
+            if (line.Points < 0) row.className = 'matchmaker-negative';
             var label = document.createElement('span');
             label.textContent = line.Label;
             if (line.Detail) {
@@ -57,7 +62,7 @@
                 label.appendChild(detail);
             }
             row.appendChild(label);
-            // A line such as the place in a film series explains the list without adding points.
+            // With a threshold of 0, lines that add no points are listed too, such as the place in a film series.
             if (line.Points) {
                 var points = document.createElement('b');
                 points.textContent = formatPoints(line.Points);
@@ -65,6 +70,17 @@
             }
             tooltip.appendChild(row);
         });
+
+        // The score, which counts the reasons that are too small to list.
+        var total = document.createElement('div');
+        total.className = 'matchmaker-total';
+        var totalLabel = document.createElement('span');
+        totalLabel.textContent = 'Total';
+        var score = document.createElement('b');
+        score.textContent = summary.Total.toFixed(1);
+        total.appendChild(totalLabel);
+        total.appendChild(score);
+        tooltip.appendChild(total);
         document.body.appendChild(tooltip);
         tooltipCard = card;
         card.setAttribute('aria-describedby', tooltipId);
@@ -79,7 +95,7 @@
     }
 
     function decorate(card, summary) {
-        if (!summary || !summary.Lines.length) return;
+        if (!summary) return;
         summaries.set(card, summary);
 
         // Jellyfin puts the title and year straight into the card's box, or into a footer in some layouts.

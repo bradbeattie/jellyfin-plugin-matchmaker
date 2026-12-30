@@ -110,6 +110,6 @@ public class ReasonsController : ControllerBase
         var isAdministrator = User.IsInRole("Administrator");
         return scored
             .Where(s => wanted.Contains(s.Id))
-            .ToDictionary(s => s.Id.ToString("N"), s => ReasonSummary.From(s.Reasons ?? [], isAdministrator));
+            .ToDictionary(s => s.Id.ToString("N"), s => ReasonSummary.From(s.Reasons ?? [], isAdministrator, config.ReasonThreshold));
     }
 }

@@ -110,8 +110,9 @@ public class PreviewDiffTests
         var b = new PluginConfiguration();
         Assert.False(PreviewDiff.Differs(a, b));
 
-        // This one changes what the web client displays, not any score.
+        // These change how reasons are displayed, not any score.
         b.ShowReasons = false;
+        b.ReasonThreshold = 5;
         Assert.False(PreviewDiff.Differs(a, b));
 
         b.GenreWeight = 5;
