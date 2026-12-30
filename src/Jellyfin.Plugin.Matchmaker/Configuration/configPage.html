@@ -425,11 +425,12 @@
                         <div id="wsPlotStatus" class="ws-status ws-hint">To start, press Save and then Sync now. The first sync downloads the model and embeds the whole library, which can take a while. After that, library changes and saved settings sync on their own.</div>
 
                         <h3>Curiosities</h3>
-                        <p class="ws-hint">Look for oddities in your library with the plot index. This asks Meilisearch about every film, so it can take a minute or more in a large library.</p>
+                        <p class="ws-hint">Look for oddities in your library with the plot index. This asks Meilisearch about every film, so it can take a minute or more in a large library. The best results so far appear while it works.</p>
                         <div class="ws-actions">
                             <button is="emby-button" type="button" id="wsCuriosities" class="raised emby-button"><span>Show curiosities</span></button>
                         </div>
-                        <div id="wsCuriositiesOutput" aria-live="polite"></div>
+                        <p id="wsCuriositiesStatus" class="ws-hint" role="status"></p>
+                        <div id="wsCuriositiesOutput"></div>
                     </div>
 
                     <div id="wsSaveRow" class="ws-actions">
@@ -1328,20 +1329,16 @@
                     });
                 });
 
-                function showCuriosities(result) {
-                    var out = page.querySelector('#wsCuriositiesOutput');
-                    out.innerHTML = '';
-                    if (result.Problem) {
-                        out.appendChild(hint('Problem: ' + result.Problem));
-                        return;
-                    }
-                    out.appendChild(el('h3', 'Films with the most similar descriptions'));
-                    if (!result.SimilarPlots.length) {
-                        out.appendChild(hint('None found. Press Check connection to see whether Meilisearch has embedded your films.'));
-                        return;
-                    }
-                    out.appendChild(hint('The numbers are Meilisearch\'s similarity scores, where 100 means identical. Films from the same TMDb collection aren\'t paired.'));
-                    result.SimilarPlots.forEach(function (pair) {
+                var curiositiesStatus = page.querySelector('#wsCuriositiesStatus');
+                var curiositiesOut = page.querySelector('#wsCuriositiesOutput');
+                var curiositiesRequest = null;
+
+                function showSimilarPlots(pairs) {
+                    curiositiesOut.innerHTML = '';
+                    if (!pairs.length) return;
+                    curiositiesOut.appendChild(el('h3', 'Films with the most similar descriptions'));
+                    curiositiesOut.appendChild(hint('The numbers are Meilisearch\'s similarity scores, where 100 means identical.'));
+                    pairs.forEach(function (pair) {
                         var box = el('div');
                         box.className = 'ws-result';
                         var score = el('span', (pair.Score * 100).toFixed(1));
@@ -1359,28 +1356,73 @@
                             texts.appendChild(el('dd', film.Overview || '(none)'));
                         });
                         box.appendChild(row('div', '', score, texts));
-                        out.appendChild(box);
+                        curiositiesOut.appendChild(box);
                     });
                 }
 
+                // Leaving the page ends the request, and the server then stops asking Meilisearch.
+                function stopCuriosities() {
+                    if (curiositiesRequest) curiositiesRequest.abort();
+                }
+
+                page.addEventListener('viewhide', stopCuriosities);
+                page.addEventListener('pagehide', stopCuriosities);
+
                 page.querySelector('#wsCuriosities').addEventListener('click', function () {
                     var button = this;
-                    var out = page.querySelector('#wsCuriositiesOutput');
+                    var request = curiositiesRequest = new AbortController();
+                    var last = null;
+                    var shown = '';
                     button.disabled = true;
-                    out.innerHTML = '';
-                    out.appendChild(hint('Comparing every film…'));
-                    ApiClient.ajax({
-                        type: 'POST',
-                        url: ApiClient.getUrl('Matchmaker/Curiosities'),
-                        data: JSON.stringify({ Configuration: read(Object.assign({}, savedConfig || {})) }),
-                        contentType: 'application/json',
-                        dataType: 'json'
-                    }).then(function (result) {
+                    showSimilarPlots([]);
+                    curiositiesStatus.textContent = 'Starting…';
+
+                    // Each line holds the best results so far. Redraw only when they change.
+                    function show(line) {
+                        if (!line.trim()) return;
+                        last = JSON.parse(line);
+                        if (last.Problem) return;
+                        curiositiesStatus.textContent = 'Checked ' + last.Checked + ' of ' + last.Total + ' films…';
+                        var pairs = JSON.stringify(last.SimilarPlots);
+                        if (pairs !== shown) {
+                            shown = pairs;
+                            showSimilarPlots(last.SimilarPlots);
+                        }
+                    }
+
+                    // ApiClient.ajax only answers once the whole response is in, so this uses fetch.
+                    fetch(ApiClient.getUrl('Matchmaker/Curiosities'), {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json', Authorization: 'MediaBrowser Token="' + ApiClient.accessToken() + '"' },
+                        body: JSON.stringify({ Configuration: read(Object.assign({}, savedConfig || {})) }),
+                        signal: request.signal
+                    }).then(function (response) {
+                        if (!response.ok) throw new Error('HTTP ' + response.status);
+                        var reader = response.body.getReader();
+                        var decoder = new TextDecoder();
+                        var rest = '';
+                        return reader.read().then(function next(chunk) {
+                            if (chunk.done) return show(rest);
+                            var lines = (rest + decoder.decode(chunk.value, { stream: true })).split('\n');
+                            rest = lines.pop();
+                            lines.forEach(show);
+                            return reader.read().then(next);
+                        });
+                    }).then(function () {
+                        if (last && last.Problem) {
+                            curiositiesStatus.textContent = 'Problem: ' + last.Problem;
+                        } else if (!last || last.Checked < last.Total) {
+                            curiositiesStatus.textContent = 'The search ended early. Check the server log.';
+                        } else if (!last.SimilarPlots.length) {
+                            curiositiesStatus.textContent = 'No pairs found. Press Check connection to see whether Meilisearch has embedded your films.';
+                        } else {
+                            curiositiesStatus.textContent = 'Checked all ' + last.Total + ' films.';
+                        }
+                    }).catch(function (error) {
+                        curiositiesStatus.textContent = request.signal.aborted ? 'Stopped.' : 'The request failed. Check the server log.';
+                        if (!request.signal.aborted) console.error('Matchmaker: curiosities failed', error);
+                    }).then(function () {
                         button.disabled = false;
-                        showCuriosities(result);
-                    }, function () {
-                        button.disabled = false;
-                        showCuriosities({ Problem: 'The request failed. Check the server log.' });
                     });
                 });
 

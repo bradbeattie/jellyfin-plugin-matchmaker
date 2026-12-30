@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Net.Mime;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
@@ -21,7 +22,10 @@ using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Querying;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 namespace Jellyfin.Plugin.Matchmaker.Api;
 
@@ -104,33 +108,56 @@ public partial class MatchmakerController : ControllerBase
         }
     }
 
-    /// <summary>Finds curiosities in the library: for now, the films with the most similar descriptions.</summary>
+    /// <summary>
+    /// Finds curiosities in the library: for now, the films with the most similar descriptions.
+    /// Streams one JSON <see cref="CuriositiesResult"/> per line, each replacing the one before,
+    /// so the settings page can show the best results so far.
+    /// </summary>
     /// <param name="request">Optional unsaved settings to connect with.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The curiosities, or the problem.</returns>
+    /// <returns>A task.</returns>
     [HttpPost("Curiosities")]
     [Consumes(MediaTypeNames.Application.Json)]
     [ProducesResponseType(StatusCodes.Status200OK)]
-    public async Task<ActionResult<CuriositiesResult>> ShowCuriosities([FromBody] PlotRequest request, CancellationToken cancellationToken)
+    public async Task ShowCuriosities([FromBody] PlotRequest request, CancellationToken cancellationToken)
     {
+        var json = HttpContext.RequestServices.GetRequiredService<IOptions<JsonOptions>>().Value.JsonSerializerOptions;
+        Response.ContentType = "application/x-ndjson";
+        Response.Headers.CacheControl = "no-store";
+        Response.Headers["X-Accel-Buffering"] = "no"; // nginx would otherwise hold the lines back
+        HttpContext.Features.Get<IHttpResponseBodyFeature>()?.DisableBuffering();
+
+        async Task Send(CuriositiesResult result)
+        {
+            await Response.WriteAsync(JsonSerializer.Serialize(result, json) + "\n", cancellationToken).ConfigureAwait(false);
+            await Response.Body.FlushAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         var config = request?.Configuration ?? Plugin.Instance?.Configuration ?? new PluginConfiguration();
         try
         {
             var films = await _index.GetAsync(BaseItemKind.Movie, cancellationToken).ConfigureAwait(false);
-            var pairs = await _plot.SimilarPlotsAsync(films, SimilarPlotPairs, config, cancellationToken).ConfigureAwait(false);
-            return new CuriositiesResult
+            await foreach (var progress in _plot.SimilarPlotsAsync(films, SimilarPlotPairs, config, cancellationToken).ConfigureAwait(false))
             {
-                SimilarPlots = [.. pairs.Select(p => new CuriousPair { First = ToCuriousFilm(p.First), Second = ToCuriousFilm(p.Second), Score = p.Score })]
-            };
+                await Send(new CuriositiesResult
+                {
+                    Checked = progress.Checked,
+                    Total = progress.Total,
+                    SimilarPlots = [.. progress.Pairs.Select(p => new CuriousPair { First = ToCuriousFilm(p.First), Second = ToCuriousFilm(p.Second), Score = p.Score })]
+                }).ConfigureAwait(false);
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The page was closed.
         }
         catch (MeiliException e) when (e.Code == "index_not_found")
         {
-            return new CuriositiesResult { Problem = "The plot index doesn't exist yet. Tick Similar plot on the Scoring tab, save, and then press Sync now." };
+            await Send(new CuriositiesResult { Problem = "The plot index doesn't exist yet. Tick Similar plot on the Scoring tab, save, and then press Sync now." }).ConfigureAwait(false);
         }
-        catch (Exception e) when (e is InvalidOperationException or MeiliException or System.Net.Http.HttpRequestException
-            || (e is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        catch (Exception e) when (e is InvalidOperationException or MeiliException or System.Net.Http.HttpRequestException or OperationCanceledException)
         {
-            return new CuriositiesResult { Problem = e.Message };
+            await Send(new CuriositiesResult { Problem = e.Message }).ConfigureAwait(false);
         }
     }
 
@@ -648,13 +675,19 @@ public class PlotSyncResult
     public string Message { get; set; } = string.Empty;
 }
 
-/// <summary>What "Show curiosities" found.</summary>
+/// <summary>What "Show curiosities" has found so far.</summary>
 public class CuriositiesResult
 {
     /// <summary>Gets or sets why there are no results, if something went wrong.</summary>
     public string? Problem { get; set; }
 
-    /// <summary>Gets or sets the pairs of films with the most similar descriptions, closest first.</summary>
+    /// <summary>Gets or sets how many films have been looked up so far.</summary>
+    public int Checked { get; set; }
+
+    /// <summary>Gets or sets how many films there are.</summary>
+    public int Total { get; set; }
+
+    /// <summary>Gets or sets the pairs of films with the most similar descriptions so far, closest first.</summary>
     public IReadOnlyList<CuriousPair> SimilarPlots { get; set; } = [];
 }
 

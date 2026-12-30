@@ -29,8 +29,8 @@ public class CuriositiesTests
     }
 
     private static async Task<List<string>> Pairs(MeiliClient client, int count, params ItemFeatures[] films)
-        => [.. (await Curiosities.SimilarPlotsAsync(client, FeatureIndex.Build(films), count, CancellationToken.None))
-            .Select(p => p.First.Name + " + " + p.Second.Name)];
+        => [.. (await Curiosities.SimilarPlotsAsync(client, FeatureIndex.Build(films), count, CancellationToken.None).LastAsync())
+            .Pairs.Select(p => p.First.Name + " + " + p.Second.Name)];
 
     [Fact]
     public async Task ListsEachPairOnceClosestFirst()
@@ -44,18 +44,52 @@ public class CuriositiesTests
     }
 
     [Fact]
-    public async Task LeavesOutCopiesAndFilmsOfTheSameCollection()
+    public async Task CopiesCountAsOneFilm()
     {
-        var (_, client) = await Synced((1, Heist), (2, Heist), (3, Heist), (4, Heist + " again"));
-        ItemFeatures original = Film(1).With(Dimension.Collection, "9"), copy = Film(2).With(Dimension.Collection, "9");
+        var (_, client) = await Synced((1, Heist), (2, Heist), (3, Heist + " again"));
+        ItemFeatures original = Film(1), copy = Film(2);
         original.ExternalIds = copy.ExternalIds = ["imdb:tt1"];
-        var sequel = Film(3).With(Dimension.Collection, "9");
 
-        var pairs = await Pairs(client, 10, original, copy, sequel, Film(4));
+        var pair = Assert.Single(await Pairs(client, 10, original, copy, Film(3)));
+        Assert.Contains("Film 3", pair, StringComparison.Ordinal);
+    }
 
-        // The two copies count as one film, so film 4 pairs with it once.
-        Assert.Equal(2, pairs.Count);
-        Assert.All(pairs, p => Assert.Contains("Film 4", p, StringComparison.Ordinal));
+    [Fact]
+    public async Task PairsFilmsOfTheSameCollection()
+    {
+        var (_, client) = await Synced((1, Heist), (2, Heist));
+
+        Assert.Single(await Pairs(client, 10, Film(1).With(Dimension.Collection, "9"), Film(2).With(Dimension.Collection, "9")));
+    }
+
+    [Fact]
+    public async Task ReportsTheBestSoFarWhileItWorks()
+    {
+        var (server, _) = await Synced([.. Enumerable.Range(1, 60).Select(n => (n, Heist + " number" + n))]);
+        var client = new MeiliClient(new HttpClient(new Slow(server)), new Uri("http://meili.test"), null, "plots");
+        var films = FeatureIndex.Build(Enumerable.Range(1, 60).Select(Film));
+
+        var reports = await Curiosities.SimilarPlotsAsync(client, films, 3, CancellationToken.None).ToListAsync();
+
+        Assert.True(reports.Count > 1);
+        Assert.InRange(reports[0].Checked, 1, 59);
+        Assert.All(reports, r => Assert.Equal((60, 3), (r.Total, r.Pairs.Count)));
+        Assert.Equal(60, reports[^1].Checked);
+    }
+
+    [Fact]
+    public async Task StopsAskingWhenNobodyIsReading()
+    {
+        var (server, _) = await Synced([.. Enumerable.Range(1, 60).Select(n => (n, Heist))]);
+        var client = new MeiliClient(new HttpClient(new Slow(server)), new Uri("http://meili.test"), null, "plots");
+        var films = FeatureIndex.Build(Enumerable.Range(1, 60).Select(Film));
+
+        await foreach (var _ in Curiosities.SimilarPlotsAsync(client, films, 3, CancellationToken.None))
+        {
+            break;
+        }
+
+        Assert.InRange(server.Requests.Count(r => r.EndsWith("/similar", StringComparison.Ordinal)), 1, 59);
     }
 
     [Fact]
@@ -74,5 +108,14 @@ public class CuriositiesTests
 
         var error = await Assert.ThrowsAsync<MeiliException>(() => Pairs(client, 10, Film(1), Film(2)));
         Assert.Equal("index_not_found", error.Code);
+    }
+
+    private sealed class Slow(HttpMessageHandler inner) : DelegatingHandler(inner)
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            await Task.Delay(150, cancellationToken);
+            return await base.SendAsync(request, cancellationToken);
+        }
     }
 }

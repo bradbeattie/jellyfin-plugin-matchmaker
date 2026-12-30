@@ -319,9 +319,9 @@ public sealed class PlotService : IDisposable
     /// <param name="count">How many pairs to return.</param>
     /// <param name="config">The settings to use.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The pairs, closest first.</returns>
+    /// <returns>The best pairs so far, as they're found.</returns>
     /// <exception cref="InvalidOperationException">There's no Meilisearch connection.</exception>
-    public Task<IReadOnlyList<PlotPair>> SimilarPlotsAsync(FeatureIndex films, int count, PluginConfiguration config, CancellationToken cancellationToken)
+    public IAsyncEnumerable<PlotPairProgress> SimilarPlotsAsync(FeatureIndex films, int count, PluginConfiguration config, CancellationToken cancellationToken)
     {
         var connection = ResolveConnection(config, out var problem) ?? throw new InvalidOperationException(problem);
         return Curiosities.SimilarPlotsAsync(Client(connection, EmbeddingChannel.Plot), films, count, cancellationToken);

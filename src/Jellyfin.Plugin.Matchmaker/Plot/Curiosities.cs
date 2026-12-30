@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
 using Jellyfin.Plugin.Matchmaker.Scoring;
@@ -13,28 +14,38 @@ namespace Jellyfin.Plugin.Matchmaker.Plot;
 /// <param name="Score">Meilisearch's similarity score, 0 to 1.</param>
 public sealed record PlotPair(ItemFeatures First, ItemFeatures Second, double Score);
 
+/// <summary>The closest pairs so far, while a search runs.</summary>
+/// <param name="Checked">How many films have been looked up.</param>
+/// <param name="Total">How many films there are.</param>
+/// <param name="Pairs">The closest pairs so far, closest first.</param>
+public sealed record PlotPairProgress(int Checked, int Total, IReadOnlyList<PlotPair> Pairs);
+
 /// <summary>Finds oddities in the whole library with the plot index.</summary>
 public static class Curiosities
 {
-    /// <summary>
-    /// How many neighbours to ask for per film. The closest pairs overall are near the top of both
-    /// films' own lists, so a few are enough. The spare ones make up for sequels and copies.
-    /// </summary>
-    public const int NeighboursPerFilm = 30;
-
     private const int Parallelism = 8;
+
+    // A film in one of the closest pairs overall has fewer than that many closer neighbours. The
+    // spare ones make up for copies of one film, which can take several places.
+    private const int SpareNeighbours = 10;
+
+    private static readonly TimeSpan _reportEvery = TimeSpan.FromMilliseconds(500);
 
     /// <summary>
     /// Finds the pairs of films with the closest descriptions. It asks Meilisearch for each film's
     /// nearest neighbours, so the work grows with the number of films and not the number of pairs.
-    /// Copies of one film and films in the same TMDb collection aren't paired.
+    /// Copies of one film count as that film, so they're never paired with each other.
     /// </summary>
     /// <param name="client">The client for the plot index.</param>
     /// <param name="films">The index of every film.</param>
     /// <param name="count">How many pairs to return.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <returns>The pairs, closest first.</returns>
-    public static async Task<IReadOnlyList<PlotPair>> SimilarPlotsAsync(MeiliClient client, FeatureIndex films, int count, CancellationToken cancellationToken)
+    /// <returns>The best pairs so far, about twice a second. The last report is the final answer.</returns>
+    public static async IAsyncEnumerable<PlotPairProgress> SimilarPlotsAsync(
+        MeiliClient client,
+        FeatureIndex films,
+        int count,
+        [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(films);
@@ -42,47 +53,93 @@ public static class Curiosities
         // Both films usually find each other, and copies find the same neighbours, so each pair of
         // titles is kept once, at its best score.
         var pairs = new Dictionary<(Guid, Guid), PlotPair>();
-        var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = cancellationToken };
-        await Parallel.ForEachAsync(films.Items, options, async (film, token) =>
+        var done = 0;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = stop.Token };
+        var search = Parallel.ForEachAsync(films.Items, options, async (film, token) =>
         {
-            IReadOnlyList<SimilarHit> hits;
-            try
+            var hits = await NeighboursAsync(client, film, count + SpareNeighbours, token).ConfigureAwait(false);
+            lock (pairs)
             {
-                hits = await client.SimilarAsync(film.Id.ToString("N"), "Movie", NeighboursPerFilm, token).ConfigureAwait(false);
-            }
-            catch (MeiliException e) when (e.IsDataProblem && e.Code != "index_not_found")
-            {
-                return; // No description, or not embedded yet.
-            }
-
-            foreach (var hit in hits)
-            {
-                if (!Guid.TryParse(hit.Id, out var id) || films.Find(id) is not { } other || !Pairable(films, film, other))
+                done++;
+                foreach (var hit in hits)
                 {
-                    continue;
-                }
-
-                var (a, b) = (films.TitleId(film.Id, true), films.TitleId(id, true));
-                var swap = a.CompareTo(b) > 0;
-                var key = swap ? (b, a) : (a, b);
-                lock (pairs)
-                {
-                    if (!pairs.TryGetValue(key, out var known) || known.Score < hit.Score)
-                    {
-                        pairs[key] = swap ? new PlotPair(other, film, hit.Score) : new PlotPair(film, other, hit.Score);
-                    }
+                    Add(pairs, films, film, hit);
                 }
             }
-        }).ConfigureAwait(false);
+        });
 
-        return [.. pairs
-            .OrderByDescending(p => p.Value.Score)
-            .ThenBy(p => p.Key) // the order requests finish in never shows
-            .Take(count)
-            .Select(p => p.Value)];
+        try
+        {
+            while (await Task.WhenAny(search, Task.Delay(_reportEvery, stop.Token)).ConfigureAwait(false) != search)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                yield return Report();
+            }
+
+            await search.ConfigureAwait(false);
+            yield return Report();
+        }
+        finally
+        {
+            // Whoever is reading may leave early; don't keep asking Meilisearch for nobody.
+            await stop.CancelAsync().ConfigureAwait(false);
+            await search.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+        }
+
+        PlotPairProgress Report()
+        {
+            lock (pairs)
+            {
+                var best = pairs
+                    .OrderByDescending(p => p.Value.Score)
+                    .ThenBy(p => p.Key) // the order requests finish in never shows
+                    .Take(count)
+                    .ToList();
+
+                // Scores only rise, so a pair outside the best can be forgotten: it comes back if
+                // a later film finds it with a better score.
+                pairs.Clear();
+                foreach (var (key, pair) in best)
+                {
+                    pairs[key] = pair;
+                }
+
+                return new PlotPairProgress(done, films.Count, [.. best.Select(p => p.Value)]);
+            }
+        }
     }
 
-    private static bool Pairable(FeatureIndex films, ItemFeatures a, ItemFeatures b)
-        => films.TitleId(a.Id, true) != films.TitleId(b.Id, true)
-            && !a.Get(Dimension.Collection).Intersect(b.Get(Dimension.Collection), StringComparer.OrdinalIgnoreCase).Any();
+    private static async Task<IReadOnlyList<SimilarHit>> NeighboursAsync(MeiliClient client, ItemFeatures film, int limit, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await client.SimilarAsync(film.Id.ToString("N"), "Movie", limit, cancellationToken).ConfigureAwait(false);
+        }
+        catch (MeiliException e) when (e.IsDataProblem && e.Code != "index_not_found")
+        {
+            return []; // No description, or not embedded yet.
+        }
+    }
+
+    private static void Add(Dictionary<(Guid, Guid), PlotPair> pairs, FeatureIndex films, ItemFeatures film, SimilarHit hit)
+    {
+        if (!Guid.TryParse(hit.Id, out var id) || films.Find(id) is not { } other)
+        {
+            return;
+        }
+
+        var (a, b) = (films.TitleId(film.Id, true), films.TitleId(id, true));
+        if (a == b)
+        {
+            return;
+        }
+
+        var swap = a.CompareTo(b) > 0;
+        var key = swap ? (b, a) : (a, b);
+        if (!pairs.TryGetValue(key, out var known) || known.Score < hit.Score)
+        {
+            pairs[key] = swap ? new PlotPair(other, film, hit.Score) : new PlotPair(film, other, hit.Score);
+        }
+    }
 }
