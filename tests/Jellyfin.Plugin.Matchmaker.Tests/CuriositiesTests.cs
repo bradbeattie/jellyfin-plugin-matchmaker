@@ -55,11 +55,23 @@ public class CuriositiesTests
     }
 
     [Fact]
-    public async Task PairsFilmsOfTheSameCollection()
+    public async Task LeavesOutPairsFromTheSameCollection()
     {
-        var (_, client) = await Synced((1, Heist), (2, Heist));
+        var (_, client) = await Synced((1, Heist), (2, Heist), (3, Heist + " again"));
 
-        Assert.Single(await Pairs(client, 10, Film(1).With(Dimension.Collection, "9"), Film(2).With(Dimension.Collection, "9")));
+        var pairs = await Pairs(client, 10, Film(1).With(Dimension.Collection, "9"), Film(2).With(Dimension.Collection, "9"), Film(3).With(Dimension.Collection, "8"));
+
+        Assert.Equal(["Film 1 + Film 3", "Film 2 + Film 3"], pairs);
+    }
+
+    [Fact]
+    public async Task ALongFranchiseDoesNotHideOtherMatches()
+    {
+        // Film 31 is further from each franchise film than the other 29 are.
+        var (_, client) = await Synced([.. Enumerable.Range(1, 30).Select(n => (n, Heist)), (31, Heist + " again")]);
+        var franchise = Enumerable.Range(1, 30).Select(n => Film(n).With(Dimension.Collection, "9"));
+
+        Assert.Equal(10, (await Pairs(client, 10, [.. franchise, Film(31)])).Count);
     }
 
     [Fact]

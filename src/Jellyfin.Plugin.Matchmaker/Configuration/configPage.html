@@ -1337,7 +1337,7 @@
                     curiositiesOut.innerHTML = '';
                     if (!pairs.length) return;
                     curiositiesOut.appendChild(el('h3', 'Films with the most similar descriptions'));
-                    curiositiesOut.appendChild(hint('The numbers are Meilisearch\'s similarity scores, where 100 means identical.'));
+                    curiositiesOut.appendChild(hint('The numbers are Meilisearch\'s similarity scores, where 100 means identical. Films in the same TMDb collection aren\'t paired.'));
                     pairs.forEach(function (pair) {
                         var box = el('div');
                         box.className = 'ws-result';

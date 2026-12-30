@@ -26,7 +26,8 @@ public static class Curiosities
     private const int Parallelism = 8;
 
     // A film in one of the closest pairs overall has fewer than that many closer neighbours. The
-    // spare ones make up for copies of one film, which can take several places.
+    // spare ones make up for neighbours that don't count: copies of the film, and the rest of its
+    // collection. If a long franchise takes every place, the other film's own search still finds the pair.
     private const int SpareNeighbours = 10;
 
     private static readonly TimeSpan _reportEvery = TimeSpan.FromMilliseconds(500);
@@ -34,7 +35,8 @@ public static class Curiosities
     /// <summary>
     /// Finds the pairs of films with the closest descriptions. It asks Meilisearch for each film's
     /// nearest neighbours, so the work grows with the number of films and not the number of pairs.
-    /// Copies of one film count as that film, so they're never paired with each other.
+    /// Copies of one film count as that film, so they're never paired with each other. Films in the
+    /// same TMDb collection aren't paired either: it's no surprise that they're alike.
     /// </summary>
     /// <param name="client">The client for the plot index.</param>
     /// <param name="films">The index of every film.</param>
@@ -130,7 +132,7 @@ public static class Curiosities
         }
 
         var (a, b) = (films.TitleId(film.Id, true), films.TitleId(id, true));
-        if (a == b)
+        if (a == b || film.Get(Dimension.Collection).Intersect(other.Get(Dimension.Collection), StringComparer.OrdinalIgnoreCase).Any())
         {
             return;
         }
