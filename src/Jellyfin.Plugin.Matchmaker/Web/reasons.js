@@ -91,11 +91,11 @@
         tooltipCard = card;
         card.setAttribute('aria-describedby', tooltipId);
 
-        // Below the card, or above it when there's no room.
+        // Always above the card, whatever the length. Near the top of the window it covers part of
+        // the card instead of moving below; clicks pass through it.
         var box = card.getBoundingClientRect();
         var left = box.left + (box.width - tooltip.offsetWidth) / 2;
-        var top = box.bottom + 4;
-        if (top + tooltip.offsetHeight > window.innerHeight - 8) top = box.top - tooltip.offsetHeight - 4;
+        var top = box.top - tooltip.offsetHeight - 4;
         tooltip.style.left = Math.max(8, Math.min(left, window.innerWidth - tooltip.offsetWidth - 8)) + 'px';
         tooltip.style.top = Math.max(8, top) + 'px';
     }
