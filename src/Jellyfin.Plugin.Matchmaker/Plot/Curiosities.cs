@@ -36,13 +36,15 @@ public static class Curiosities
     /// Finds the pairs of films with the closest descriptions. It asks Meilisearch for each film's
     /// nearest neighbours, so the work grows with the number of films and not the number of pairs.
     /// Copies of one film count as that film, so they're never paired with each other. Films in the
-    /// same TMDb collection aren't paired either, and nor are films with the same title or the
-    /// same start of a title, which are mostly remakes, or with a lead character in common: it's no surprise that they're alike.
+    /// same TMDb collection aren't paired either. Nor are films with the same title or the same
+    /// start of a title, with a lead character in common, or that mention the same series: those are
+    /// mostly remakes and sequels, so it's no surprise that they're alike.
     /// Films whose leads play themselves, such as stand-up specials, aren't looked at.
     /// </summary>
     /// <param name="client">The client for the plot index.</param>
     /// <param name="films">The index of every film.</param>
     /// <param name="only">The films to look at, or null for all of them.</param>
+    /// <param name="describe">Gets a film's description.</param>
     /// <param name="count">How many pairs to return.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The best pairs so far, about twice a second. The last report is the final answer.</returns>
@@ -50,19 +52,25 @@ public static class Curiosities
         MeiliClient client,
         FeatureIndex films,
         IReadOnlySet<Guid>? only,
+        Func<Guid, string?> describe,
         int count,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(client);
         ArgumentNullException.ThrowIfNull(films);
+        ArgumentNullException.ThrowIfNull(describe);
 
         // Both films usually find each other, and copies find the same neighbours, so each pair of
         // titles is kept once, at its best score.
         var pairs = new Dictionary<(Guid, Guid), PlotPair>();
         var done = 0;
         var wanted = films.Items.Where(f => (only is null || only.Contains(f.Id)) && !LeadCharacters.AreThemselves(f.Leads)).ToList();
-        var details = wanted.ToDictionary(f => f.Id, f => new Details(new TitleWords(f.Name), LeadCharacters.Names(f.Leads)));
-        var seriesNames = details.Values.Select(d => d.Title.SeriesName).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var titles = wanted.ToDictionary(f => f.Id, f => new TitleWords(f.Name));
+        var seriesNames = titles.Values.Select(t => t.SeriesName).OfType<string>().ToHashSet(StringComparer.Ordinal);
+        var details = wanted.ToDictionary(f => f.Id, f => new Details(
+            titles[f.Id],
+            LeadCharacters.Names(f.Leads),
+            new Lazy<SeriesMentions>(() => new SeriesMentions(f.Name, describe(f.Id), seriesNames))));
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = stop.Token };
         var search = Parallel.ForEachAsync(wanted, options, async (film, token) =>
@@ -142,7 +150,8 @@ public static class Curiosities
         if (a == b
             || film.Get(Dimension.Collection).Intersect(other.Get(Dimension.Collection), StringComparer.OrdinalIgnoreCase).Any()
             || details[film.Id].Title.Matches(details[other.Id].Title, seriesNames)
-            || LeadCharacters.Shared(details[film.Id].Leads, details[other.Id].Leads))
+            || LeadCharacters.Shared(details[film.Id].Leads, details[other.Id].Leads)
+            || details[film.Id].Mentions.Value.Shares(details[other.Id].Mentions.Value))
         {
             return;
         }
@@ -155,6 +164,7 @@ public static class Curiosities
         }
     }
 
-    // What decides whether two films are versions of one story, worked out once per film.
-    private sealed record Details(TitleWords Title, IReadOnlyList<string[]> Leads);
+    // What decides whether two films belong together, worked out once per film. Descriptions are
+    // only read when they're needed.
+    private sealed record Details(TitleWords Title, IReadOnlyList<string[]> Leads, Lazy<SeriesMentions> Mentions);
 }

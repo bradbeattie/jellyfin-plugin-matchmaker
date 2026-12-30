@@ -139,7 +139,7 @@ public partial class MatchmakerController : ControllerBase
         {
             var films = await _index.GetAsync(BaseItemKind.Movie, cancellationToken).ConfigureAwait(false);
             var (only, leftOut) = FilmsInTickedLibraries();
-            await foreach (var progress in _plot.SimilarPlotsAsync(films, only, SimilarPlotPairs, config, cancellationToken).ConfigureAwait(false))
+            await foreach (var progress in _plot.SimilarPlotsAsync(films, only, id => _libraryManager.GetItemById(id)?.Overview, SimilarPlotPairs, config, cancellationToken).ConfigureAwait(false))
             {
                 await Send(new CuriositiesResult
                 {
