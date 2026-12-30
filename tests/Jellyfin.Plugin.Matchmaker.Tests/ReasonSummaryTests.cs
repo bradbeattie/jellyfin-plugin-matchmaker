@@ -30,7 +30,7 @@ public class ReasonSummaryTests
                 new("Already watched", -3.8, ReasonKind.Watched)
             ],
             false,
-            1);
+            0.9);
 
         Assert.Equal(["Shared tags", "Shared genres"], summary.Caption);
         Assert.Equal(["Shared tags", "Shared genres", "Same director", "Already watched"], summary.Lines.Select(l => l.Label));
@@ -50,7 +50,7 @@ public class ReasonSummaryTests
     [Fact]
     public void ACaptionNeverNamesAFactorThatOnlyAdjustsAMatch()
     {
-        var summary = ReasonSummary.From([Actor("A", 0.2), new("Parental rating: same", 2, ReasonKind.Rating), new("Year released: same (1999)", 1, ReasonKind.Year)], false, 1);
+        var summary = ReasonSummary.From([Actor("A", 0.2), new("Parental rating: same", 2, ReasonKind.Rating), new("Year released: same (1999)", 1, ReasonKind.Year)], false, 0.9);
 
         Assert.Equal(["Shared actor"], summary.Caption);
         Assert.Equal(["Parental rating", "Release year"], summary.Lines.Select(l => l.Label));
@@ -72,7 +72,7 @@ public class ReasonSummaryTests
     [Fact]
     public void ASetShowsEvenWithoutABonus()
     {
-        var summary = ReasonSummary.From([new("Set: S", 0, ReasonKind.Set), new("Director: X", 1, ReasonKind.Director, "X")], false, 1);
+        var summary = ReasonSummary.From([new("Set: S", 0, ReasonKind.Set), new("Director: X", 1, ReasonKind.Director, "X")], false, 0.9);
 
         Assert.Equal(["Manual match", "Same director"], summary.Caption);
     }
@@ -83,8 +83,8 @@ public class ReasonSummaryTests
         var threshold = new PluginConfiguration().ReasonThreshold;
         var summary = ReasonSummary.From(
             [
-                new("Tags: 9% alike (shared: a)", 2.01, ReasonKind.Tag, "a"),
-                new("Genres: 60% alike (shared: Crime)", 2.009, ReasonKind.Genre, "Crime"),
+                new("Tags: 9% alike (shared: a)", 2.001, ReasonKind.Tag, "a"),
+                new("Genres: 60% alike (shared: Crime)", 2, ReasonKind.Genre, "Crime"),
                 new("Parental rating: same", 2, ReasonKind.Rating),
                 new("Already watched", -2, ReasonKind.Watched)
             ],
@@ -93,7 +93,7 @@ public class ReasonSummaryTests
 
         Assert.Equal(["Shared tags"], summary.Lines.Select(l => l.Label));
         Assert.Equal(["Shared tags"], summary.Caption);
-        Assert.False(ReasonSummary.IsMinor(-2.01, threshold));
+        Assert.False(ReasonSummary.IsMinor(-2.001, threshold));
 
         // The total still counts what's hidden.
         Assert.Equal(4, summary.Total);

@@ -174,7 +174,7 @@ To turn Matchmaker off for movies or series, use its settings page. If Matchmake
 
 On a title's details page, each title in More Like This has a short caption that says why it's there, such as "Shared tags · Shared genres". Point at a title, or move to it with the keyboard, to list its main reasons with their points and its total score. Penalties are in red.
 
-The **Hide reasons worth less than** setting on the **Scoring** tab controls which reasons are listed. The default is 2.01, which hides any reason that adds or takes away less than 2.01 points. Shared actors, and other people in the same role, are added together first. The total still counts the hidden reasons, so it can differ from the sum of the listed ones. If every reason is hidden, the title still has a caption with its strongest reason. The **Preview** tab always shows every line, but fades the ones worth less than this setting.
+The **Show reasons worth more than** setting on the **Scoring** tab controls which reasons are listed. The default is 2, which hides any reason that adds or takes away 2 points or less. Shared actors, and other people in the same role, are added together first. The total still counts the hidden reasons, so it can differ from the sum of the listed ones. If every reason is hidden, the title still has a caption with its strongest reason. The **Preview** tab always shows every line, but fades the ones that aren't worth more than this setting.
 
 - This works in Jellyfin's web client, and in apps that load the web client from your server. Apps with their own interface, such as the one for Android TV, don't show it.
 - Touchscreens show the captions but not the list.

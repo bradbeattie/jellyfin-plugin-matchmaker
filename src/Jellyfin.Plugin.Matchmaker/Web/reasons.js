@@ -62,7 +62,7 @@
                 label.appendChild(detail);
             }
             row.appendChild(label);
-            // With a threshold of 0, lines that add no points are listed too, such as the place in a film series.
+            // With a very low threshold, a listed reason's points can round to zero.
             if (line.Points) {
                 var points = document.createElement('b');
                 points.textContent = formatPoints(line.Points);

@@ -28,10 +28,10 @@ public class PluginConfiguration : BasePluginConfiguration
     public bool ShowReasons { get; set; } = true;
 
     /// <summary>
-    /// Gets or sets the points, added or taken away, that a reason needs to be listed when pointing
-    /// at a title in More Like This. The settings page's preview fades the lines worth less.
+    /// Gets or sets the points, added or taken away, that a reason must exceed to be listed when
+    /// pointing at a title in More Like This. The settings page's preview fades the other lines.
     /// </summary>
-    public double ReasonThreshold { get; set; } = 2.01;
+    public double ReasonThreshold { get; set; } = 2;
 
     /// <summary>The sets a fresh install starts with.</summary>
     public const string DefaultSets =
