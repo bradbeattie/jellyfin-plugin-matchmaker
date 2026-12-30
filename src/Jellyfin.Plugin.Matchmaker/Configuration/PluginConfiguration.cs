@@ -33,6 +33,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public double ReasonThreshold { get; set; } = 2;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether pointing at a manual match in More Like This names
+    /// the set. The name is then visible to every user.
+    /// </summary>
+    public bool ShowSetNames { get; set; }
+
     /// <summary>The sets a fresh install starts with.</summary>
     public const string DefaultSets =
         "# Each group: a unique name, then a list of ids that all relate to each other.\n"

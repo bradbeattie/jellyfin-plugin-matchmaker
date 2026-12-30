@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using Jellyfin.Plugin.Matchmaker.Configuration;
 using Jellyfin.Plugin.Matchmaker.Scoring;
@@ -12,7 +13,7 @@ public class ReasonSummaryTests
     [Fact]
     public void SmallFactorsAreAddedTogetherBeforeTheThreshold()
     {
-        var summary = ReasonSummary.From([Actor("A", 0.3), Actor("B", 0.4), Actor("C", 0.2), Actor("D", 0.3)], false, 1);
+        var summary = ReasonSummary.From([Actor("A", 0.3), Actor("B", 0.4), Actor("C", 0.2), Actor("D", 0.3)], false, false, 1);
 
         Assert.Equal(["4 shared actors"], summary.Caption);
         Assert.Equal(new ReasonLine("4 shared actors", "B, A, D and 1 more", 1.2), Assert.Single(summary.Lines));
@@ -30,6 +31,7 @@ public class ReasonSummaryTests
                 new("Already watched", -3.8, ReasonKind.Watched)
             ],
             false,
+            false,
             0.9);
 
         Assert.Equal(["Shared tags", "Shared genres"], summary.Caption);
@@ -40,24 +42,24 @@ public class ReasonSummaryTests
     [Fact]
     public void AWeakMatchStillGetsItsLargestFactor()
     {
-        var summary = ReasonSummary.From([Actor("A", 0.2), new("Genres: 10% alike (shared: Drama)", 0.4, ReasonKind.Genre, "Drama")], false, 1);
+        var summary = ReasonSummary.From([Actor("A", 0.2), new("Genres: 10% alike (shared: Drama)", 0.4, ReasonKind.Genre, "Drama")], false, false, 1);
 
         Assert.Equal(["Shared genres"], summary.Caption);
         Assert.Empty(summary.Lines);
-        Assert.Empty(ReasonSummary.From([], false, 1).Lines);
+        Assert.Empty(ReasonSummary.From([], false, false, 1).Lines);
     }
 
     [Fact]
     public void ACaptionNeverNamesAFactorThatOnlyAdjustsAMatch()
     {
-        var summary = ReasonSummary.From([Actor("A", 0.2), new("Parental rating: same", 2, ReasonKind.Rating), new("Year released: same (1999)", 1, ReasonKind.Year)], false, 0.9);
+        var summary = ReasonSummary.From([Actor("A", 0.2), new("Parental rating: same", 2, ReasonKind.Rating), new("Year released: same (1999)", 1, ReasonKind.Year)], false, false, 0.9);
 
         Assert.Equal(["Shared actor"], summary.Caption);
         Assert.Equal(["Parental rating", "Release year"], summary.Lines.Select(l => l.Label));
     }
 
     [Fact]
-    public void OnlyAdministratorsSeeSetAndCollectionNames()
+    public void SetAndCollectionNamesAreShownSeparately()
     {
         ScoreReason[] reasons =
         [
@@ -65,16 +67,20 @@ public class ReasonSummaryTests
             new("Your collections: 100% alike (shared: Private)", 2, ReasonKind.MyCollection, "Private")
         ];
 
-        Assert.All(ReasonSummary.From(reasons, false, 1).Lines, l => Assert.Null(l.Detail));
-        Assert.Equal(["Secret name", "Private"], ReasonSummary.From(reasons, true, 1).Lines.Select(l => l.Detail));
+        IEnumerable<string?> Details(bool sets, bool collections) => ReasonSummary.From(reasons, sets, collections, 1).Lines.Select(l => l.Detail);
+        Assert.Equal([null, null], Details(false, false));
+        Assert.Equal(["Secret name", null], Details(true, false));
+        Assert.Equal([null, "Private"], Details(false, true));
+        Assert.False(new PluginConfiguration().ShowSetNames);
     }
 
     [Fact]
     public void ASetShowsEvenWithoutABonus()
     {
-        var summary = ReasonSummary.From([new("Set: S", 0, ReasonKind.Set), new("Director: X", 1, ReasonKind.Director, "X")], false, 0.9);
+        var summary = ReasonSummary.From([new("Set: S", 0, ReasonKind.Set), new("Director: X", 1, ReasonKind.Director, "X")], false, false, 0.9);
 
         Assert.Equal(["Manual match", "Same director"], summary.Caption);
+        Assert.True(summary.InSet);
     }
 
     [Fact]
@@ -88,6 +94,7 @@ public class ReasonSummaryTests
                 new("Parental rating: same", 2, ReasonKind.Rating),
                 new("Already watched", -2, ReasonKind.Watched)
             ],
+            false,
             false,
             threshold);
 

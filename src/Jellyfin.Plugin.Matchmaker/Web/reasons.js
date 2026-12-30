@@ -20,6 +20,10 @@
             + '#' + tooltipId + ' div{display:flex;justify-content:space-between;gap:1em;padding:.15em 0}'
             + '#' + tooltipId + ' small{display:block;opacity:.7}'
             + '#' + tooltipId + ' b{font-weight:normal;font-variant-numeric:tabular-nums;white-space:nowrap}'
+            // Manual matches look as they do in the preview on the settings page.
+            + '#' + tooltipId + '.matchmaker-in-set{box-shadow:inset 3px 0 #00a4dc,0 .2em 1em rgba(0,0,0,.6)}'
+            + '#' + tooltipId + ' .matchmaker-set{color:#00a4dc;font-weight:600}'
+            + '#' + tooltipId + ' .matchmaker-set b{font-weight:inherit}'
             + '#' + tooltipId + ' .matchmaker-negative{color:#ef7a6e}'
             + '#' + tooltipId + ' .matchmaker-total{font-weight:600;margin-top:.3em;padding-top:.45em;border-top:1px solid rgba(255,255,255,.2)}'
             + '#' + tooltipId + ' .matchmaker-total:first-child{margin-top:0;padding-top:.15em;border-top:0}'
@@ -51,9 +55,11 @@
         tooltip = document.createElement('div');
         tooltip.id = tooltipId;
         tooltip.setAttribute('role', 'tooltip');
+        if (summary.InSet) tooltip.className = 'matchmaker-in-set';
         summary.Lines.forEach(function (line) {
             var row = document.createElement('div');
-            if (line.Points < 0) row.className = 'matchmaker-negative';
+            if (line.IsSet) row.className = 'matchmaker-set';
+            else if (line.Points < 0) row.className = 'matchmaker-negative';
             var label = document.createElement('span');
             label.textContent = line.Label;
             if (line.Detail) {
