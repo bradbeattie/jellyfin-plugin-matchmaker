@@ -37,8 +37,8 @@ public static class Curiosities
     /// nearest neighbours, so the work grows with the number of films and not the number of pairs.
     /// Copies of one film count as that film, so they're never paired with each other. Films in the
     /// same TMDb collection aren't paired either. Nor are films with the same title or the same
-    /// start of a title, with a lead character in common, or that mention the same series: those are
-    /// mostly remakes and sequels, so it's no surprise that they're alike.
+    /// start of a title, with a lead character in common, or where one names the other's lead in its
+    /// title or description: those are mostly remakes and sequels, so it's no surprise that they're alike.
     /// Films whose leads play themselves, such as stand-up specials, aren't looked at.
     /// </summary>
     /// <param name="client">The client for the plot index.</param>
@@ -70,7 +70,7 @@ public static class Curiosities
         var details = wanted.ToDictionary(f => f.Id, f => new Details(
             titles[f.Id],
             LeadCharacters.Names(f.Leads),
-            new Lazy<SeriesMentions>(() => new SeriesMentions(f.Name, describe(f.Id), seriesNames))));
+            new Lazy<FilmText>(() => new FilmText(f.Name, describe(f.Id)))));
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = stop.Token };
         var search = Parallel.ForEachAsync(wanted, options, async (film, token) =>
@@ -151,7 +151,8 @@ public static class Curiosities
             || film.Get(Dimension.Collection).Intersect(other.Get(Dimension.Collection), StringComparer.OrdinalIgnoreCase).Any()
             || details[film.Id].Title.Matches(details[other.Id].Title, seriesNames)
             || LeadCharacters.Shared(details[film.Id].Leads, details[other.Id].Leads)
-            || details[film.Id].Mentions.Value.Shares(details[other.Id].Mentions.Value))
+            || details[film.Id].Text.Value.MentionsAny(details[other.Id].Leads)
+            || details[other.Id].Text.Value.MentionsAny(details[film.Id].Leads))
         {
             return;
         }
@@ -166,5 +167,5 @@ public static class Curiosities
 
     // What decides whether two films belong together, worked out once per film. Descriptions are
     // only read when they're needed.
-    private sealed record Details(TitleWords Title, IReadOnlyList<string[]> Leads, Lazy<SeriesMentions> Mentions);
+    private sealed record Details(TitleWords Title, IReadOnlyList<string[]> Leads, Lazy<FilmText> Text);
 }

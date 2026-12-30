@@ -93,15 +93,18 @@ public class CuriositiesTests
     }
 
     [Fact]
-    public async Task LeavesOutFilmsThatMentionTheSameSeries()
+    public async Task LeavesOutFilmsThatNameTheOthersLead()
     {
         var (_, client) = await Synced((1, Heist), (2, Heist), (3, Heist));
-        ItemFeatures first = new(Id(1), "Night Falls"), second = new(Id(2), "Marrowman: The Long Way"), other = new(Id(3), "Harbour");
-        var plots = new Dictionary<Guid, string> { [Id(1)] = "The city blames Marrowman.", [Id(2)] = "A thief hunts Marrowman.", [Id(3)] = "A thief hunts." };
+        ItemFeatures first = new(Id(1), "Night Falls"), second = new(Id(2), "The Long Way"), other = new(Id(3), "Harbour");
+        first.Leads = ["Ed Pike"];
+        second.Leads = ["Marrowman (voice)"];
+        other.Leads = ["Ada Finch"];
+        var plots = new Dictionary<Guid, string> { [Id(1)] = "The city blames Marrowman.", [Id(2)] = "A detective hunts a thief.", [Id(3)] = "A thief hunts." };
 
         var last = await Curiosities.SimilarPlotsAsync(client, FeatureIndex.Build([first, second, other]), null, id => plots[id], 10, CancellationToken.None).LastAsync();
 
-        Assert.Equal(["Night Falls + Harbour", "Marrowman: The Long Way + Harbour"], last.Pairs.Select(p => p.First.Name + " + " + p.Second.Name));
+        Assert.Equal(["Night Falls + Harbour", "The Long Way + Harbour"], last.Pairs.Select(p => p.First.Name + " + " + p.Second.Name));
     }
 
     [Fact]
