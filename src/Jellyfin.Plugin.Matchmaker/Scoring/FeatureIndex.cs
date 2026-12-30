@@ -508,7 +508,7 @@ public sealed class FeatureIndex
             if (inSets is not null && weights.SetBonus > 0)
             {
                 score += weights.SetBonus;
-                reasons?.Add(new ScoreReason("Set: " + string.Join(", ", inSets), weights.SetBonus, ReasonKind.Set));
+                reasons?.Add(new ScoreReason("Manual match: " + string.Join(", ", inSets), weights.SetBonus, ReasonKind.Set));
             }
 
             // Watching any copy of a title counts as watching it.
@@ -528,7 +528,7 @@ public sealed class FeatureIndex
 
             if (inSets is not null && reasons is not null && weights.SetBonus <= 0)
             {
-                reasons.Add(new ScoreReason("Set: " + string.Join(", ", inSets), 0, ReasonKind.Set));
+                reasons.Add(new ScoreReason("Manual match: " + string.Join(", ", inSets), 0, ReasonKind.Set));
             }
 
             // The set line leads, as it explains why the title is listed at all. The watched

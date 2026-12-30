@@ -63,7 +63,7 @@ public class ReasonSummaryTests
     {
         ScoreReason[] reasons =
         [
-            new("Set: Secret name", 100, ReasonKind.Set),
+            new("Manual match: Secret name", 100, ReasonKind.Set),
             new("Your collections: 100% alike (shared: Private)", 2, ReasonKind.MyCollection, "Private")
         ];
 
@@ -77,7 +77,7 @@ public class ReasonSummaryTests
     [Fact]
     public void ASetShowsEvenWithoutABonus()
     {
-        var summary = ReasonSummary.From([new("Set: S", 0, ReasonKind.Set), new("Director: X", 1, ReasonKind.Director, "X")], false, false, 0.9);
+        var summary = ReasonSummary.From([new("Manual match: S", 0, ReasonKind.Set), new("Director: X", 1, ReasonKind.Director, "X")], false, false, 0.9);
 
         Assert.Equal(["Manual match", "Same director"], summary.Caption);
         Assert.True(summary.InSet);

@@ -17,7 +17,7 @@ Jellyfin 12 has a built-in provider called "Local Genre/Tag". It has these gaps:
 - It hides watched films entirely.
 - For series, it returns random shows that share a genre or tag.
 
-## Sets
+## Manual matches
 
 A set is a group of titles that you decide belong together. You enter sets on the **Manual matches** tab of the settings page:
 

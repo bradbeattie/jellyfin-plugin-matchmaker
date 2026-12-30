@@ -177,10 +177,10 @@
                     </div>
 
                     <div class="ws-panel" role="tabpanel" id="wsPanel-scoring" aria-labelledby="wsTab-scoring" hidden>
-                        <h3>Sets</h3>
+                        <h3>Manual matches</h3>
                         <div class="ws-card">
                             <div class="ws-setting">
-                                <label class="ws-check"><input type="checkbox" id="wsUseSets"> Set member bonus</label>
+                                <label class="ws-check"><input type="checkbox" id="wsUseSets"> Manual match bonus</label>
                                 <input type="number" step="any" min="0" id="wsSetBonus">
                                 <span class="ws-hint">Titles that share a <a href="#" data-goto-tab="sets">set</a> earn these points once, however many sets they share. The watched penalty also reduces the bonus. Unticking this ignores your sets.</span>
                             </div>
@@ -948,7 +948,7 @@
                         out.appendChild(el('p', 'No matches above the minimum score.'));
                     }
                     if (!comparing && result.Results.some(function (r) { return r.Sets && r.Sets.length; })) {
-                        out.appendChild(hint('Titles with a blue edge share a set with this one.'));
+                        out.appendChild(hint('Titles with a blue edge are manual matches: they share a set with this one.'));
                     }
                     if (!comparing && result.HasJellyfinList) {
                         out.appendChild(hint('Compared with the list that Jellyfin would show without this plugin, each title is marked as added, kept or dropped.'));
