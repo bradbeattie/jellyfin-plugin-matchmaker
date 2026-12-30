@@ -62,6 +62,7 @@ public static class Curiosities
         var done = 0;
         var wanted = films.Items.Where(f => (only is null || only.Contains(f.Id)) && !LeadCharacters.AreThemselves(f.Leads)).ToList();
         var details = wanted.ToDictionary(f => f.Id, f => new Details(new TitleWords(f.Name), LeadCharacters.Names(f.Leads)));
+        var seriesNames = details.Values.Select(d => d.Title.SeriesName).OfType<string>().ToHashSet(StringComparer.Ordinal);
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = stop.Token };
         var search = Parallel.ForEachAsync(wanted, options, async (film, token) =>
@@ -72,7 +73,7 @@ public static class Curiosities
                 done++;
                 foreach (var hit in hits.Where(h => Guid.TryParse(h.Id, out var id) && details.ContainsKey(id)))
                 {
-                    Add(pairs, films, details, film, hit);
+                    Add(pairs, films, details, seriesNames, film, hit);
                 }
             }
         });
@@ -130,7 +131,7 @@ public static class Curiosities
         }
     }
 
-    private static void Add(Dictionary<(Guid, Guid), PlotPair> pairs, FeatureIndex films, Dictionary<Guid, Details> details, ItemFeatures film, SimilarHit hit)
+    private static void Add(Dictionary<(Guid, Guid), PlotPair> pairs, FeatureIndex films, Dictionary<Guid, Details> details, IReadOnlySet<string> seriesNames, ItemFeatures film, SimilarHit hit)
     {
         if (!Guid.TryParse(hit.Id, out var id) || films.Find(id) is not { } other)
         {
@@ -140,7 +141,7 @@ public static class Curiosities
         var (a, b) = (films.TitleId(film.Id, true), films.TitleId(id, true));
         if (a == b
             || film.Get(Dimension.Collection).Intersect(other.Get(Dimension.Collection), StringComparer.OrdinalIgnoreCase).Any()
-            || details[film.Id].Title.Matches(details[other.Id].Title)
+            || details[film.Id].Title.Matches(details[other.Id].Title, seriesNames)
             || LeadCharacters.Shared(details[film.Id].Leads, details[other.Id].Leads))
         {
             return;

@@ -4,7 +4,7 @@ using System.Linq;
 
 namespace Jellyfin.Plugin.Matchmaker.Scoring;
 
-/// <summary>A title, ready to compare with others for versions of the same story.</summary>
+/// <summary>A title, ready to compare with others for versions of one story or parts of one series.</summary>
 internal sealed class TitleWords
 {
     // A shorter single word starts too many unrelated titles: "It" and "It Happened One Night".
@@ -12,9 +12,17 @@ internal sealed class TitleWords
 
     private static readonly string[] _subtitleMarks = [":", " - ", " – ", " — "];
 
+    private static readonly HashSet<string> _versus = new(StringComparer.Ordinal) { "vs", "versus", "v" };
+
+    // Skipped when comparing opening words, so "Night of the …" isn't an opening that means anything.
+    private static readonly HashSet<string> _smallWords = new(StringComparer.Ordinal)
+    {
+        "a", "an", "the", "of", "and", "or", "in", "on", "at", "to", "for", "from", "with", "by", "is", "vs", "versus", "v"
+    };
+
     private readonly string _name;
     private readonly string[] _all;
-    private readonly string[] _main;
+    private readonly string[] _opening;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="TitleWords"/> class.
@@ -24,16 +32,31 @@ internal sealed class TitleWords
     {
         _name = name;
         _all = Split(name);
-        _main = Split(name.Split(_subtitleMarks, 2, StringSplitOptions.None)[0]);
+        _opening = [.. _all.Where(w => !_smallWords.Contains(w)).Take(2)];
+
+        // The title up to its subtitle or its "vs."
+        var main = Split(name.Split(_subtitleMarks, 2, StringSplitOptions.None)[0]);
+        var versus = Array.FindIndex(main, _versus.Contains);
+        main = versus > 0 ? main[..versus] : main;
+        SeriesName = main.Length > 1 || (main.Length == 1 && main[0].Length >= MinLetters) ? string.Join(' ', main) : null;
     }
 
     /// <summary>
-    /// Whether two titles are the same, or one is the start of the other, as in "Nosferatu" and
-    /// "Nosferatu the Vampyre". Case, accents, punctuation, a leading article and a subtitle don't count.
+    /// Gets what the series would be called if this title belongs to one: the title without its
+    /// subtitle or "vs." part. Null when that's too short to tell anything.
+    /// </summary>
+    public string? SeriesName { get; }
+
+    /// <summary>
+    /// Whether two titles look like versions of one story or parts of one series: they're the
+    /// same, they start with the same series name, or their first two main words are the same.
+    /// Case, accents, punctuation and a leading article don't count.
     /// </summary>
     /// <param name="other">The other title.</param>
+    /// <param name="seriesNames">Every <see cref="SeriesName"/> in the library. One film called
+    /// "Godzilla" is enough to tell that all titles starting with that word belong together.</param>
     /// <returns>True if so.</returns>
-    public bool Matches(TitleWords other)
+    public bool Matches(TitleWords other, IReadOnlySet<string> seriesNames)
     {
         if (_all.Length == 0 || other._all.Length == 0)
         {
@@ -41,16 +64,16 @@ internal sealed class TitleWords
         }
 
         // Joined up, so "Spider-Man" and "Spiderman" are the same.
-        return string.Concat(_all) == string.Concat(other._all)
-            || Starts(_all, other._all) || Starts(other._all, _all)
-            || Starts(_main, other._all) || Starts(other._main, _all);
-    }
+        if (string.Concat(_all) == string.Concat(other._all)
+            || (_opening.Length == 2 && _opening.AsSpan().SequenceEqual(other._opening)))
+        {
+            return true;
+        }
 
-    // Whole words only, so "Alien" doesn't start "Alienated".
-    private static bool Starts(string[] start, string[] title)
-        => (start.Length > 1 || (start.Length == 1 && start[0].Length >= MinLetters))
-            && start.Length <= title.Length
-            && start.AsSpan().SequenceEqual(title.AsSpan(0, start.Length));
+        // Whole words only, so "Alien" doesn't start "Alienated".
+        var shared = _all.Zip(other._all).TakeWhile(w => w.First == w.Second).Count();
+        return Enumerable.Range(1, shared).Any(n => seriesNames.Contains(string.Join(' ', _all[..n])));
+    }
 
     private static string[] Split(string name)
     {
