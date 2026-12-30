@@ -162,6 +162,10 @@
                                 <input type="number" step="any" min="0" id="wsReasonThreshold">
                                 <span class="ws-hint">Pointing at a title lists only the reasons that add or take away more points than this. The <a href="#" data-goto-tab="preview">preview</a> fades the others. This doesn't change any score.</span>
                             </div>
+                            <div class="ws-setting">
+                                <label class="ws-check"><input type="checkbox" id="wsShowSetNames"> Show set names</label>
+                                <span class="ws-hint">Pointing at a manual match also shows the name of its <a href="#" data-goto-tab="sets">set</a>. Every user can then see the name.</span>
+                            </div>
                         </div>
                         <div id="wsLibraryStatus" class="ws-status" role="status" hidden></div>
 
@@ -444,7 +448,7 @@
 
                 // Keep in step with PluginConfiguration.cs.
                 var defaults = {
-                    EnableMovies: true, EnableSeries: true, EnableSuggestions: true, ShowReasons: true, ReasonThreshold: 2,
+                    EnableMovies: true, EnableSeries: true, EnableSuggestions: true, ShowReasons: true, ReasonThreshold: 2, ShowSetNames: false,
                     UseDirectors: true, DirectorWeight: 1, UseWriters: true, WriterWeight: 1, UseCreators: true, CreatorWeight: 1,
                     UseProducers: true, ProducerWeight: 1, UseComposers: true, ComposerWeight: 1, UseOtherCrew: true, OtherCrewWeight: 1,
                     UseActors: true, ActorWeight: 1,

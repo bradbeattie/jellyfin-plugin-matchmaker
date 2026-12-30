@@ -12,20 +12,22 @@ namespace Jellyfin.Plugin.Matchmaker.Scoring;
 /// <param name="Caption">The strongest factors, strongest first.</param>
 /// <param name="Lines">Every factor that exceeds the threshold; empty when none does.</param>
 /// <param name="Total">The title's score, which includes the factors that aren't listed.</param>
-public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<ReasonLine> Lines, double Total)
+/// <param name="InSet">Whether a set relates the two titles, even when that line isn't listed.</param>
+public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<ReasonLine> Lines, double Total, bool InSet)
 {
     private const int CaptionLength = 2;
     private const int NamesShown = 3;
 
     /// <summary>Summarizes one title's breakdown.</summary>
     /// <param name="reasons">The breakdown.</param>
-    /// <param name="showPrivateNames">
-    /// Whether to name the sets and hand-made collections. Only administrators can otherwise see
-    /// the sets, and a user may lack access to a collection that holds two titles they can see.
+    /// <param name="showSetNames">Whether to name the sets.</param>
+    /// <param name="showCollectionNames">
+    /// Whether to name the hand-made collections. A user may lack access to a collection that
+    /// holds two titles they can see.
     /// </param>
     /// <param name="threshold">The points, added or taken away, that a factor must exceed to be listed.</param>
     /// <returns>The summary; empty when nothing matched.</returns>
-    public static ReasonSummary From(IReadOnlyList<ScoreReason> reasons, bool showPrivateNames, double threshold)
+    public static ReasonSummary From(IReadOnlyList<ScoreReason> reasons, bool showSetNames, bool showCollectionNames, double threshold)
     {
         ArgumentNullException.ThrowIfNull(reasons);
 
@@ -48,9 +50,11 @@ public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<
             [.. caption.Select(f => Label(f.Kind, f.Reasons.Count))],
             [.. factors.Where(f => !IsMinor(f.Points, threshold)).Select(f => new ReasonLine(
                 Label(f.Kind, f.Reasons.Count),
-                f.Kind is ReasonKind.Set or ReasonKind.MyCollection && !showPrivateNames ? null : Detail(f.Kind, f.Reasons),
-                Math.Round(f.Points, 1)))],
-            Math.Round(reasons.Sum(r => r.Points), 1));
+                (f.Kind == ReasonKind.Set && !showSetNames) || (f.Kind == ReasonKind.MyCollection && !showCollectionNames) ? null : Detail(f.Kind, f.Reasons),
+                Math.Round(f.Points, 1),
+                f.Kind == ReasonKind.Set))],
+            Math.Round(reasons.Sum(r => r.Points), 1),
+            reasons.Any(r => r.Kind == ReasonKind.Set));
     }
 
     /// <summary>Whether points, added or taken away, are too few to stand out.</summary>
@@ -115,4 +119,5 @@ public sealed record ReasonSummary(IReadOnlyList<string> Caption, IReadOnlyList<
 /// <param name="Label">The factor, such as "Same director".</param>
 /// <param name="Detail">What matched, such as the director's name; null when there's nothing to add.</param>
 /// <param name="Points">The points it added, or took away when negative.</param>
-public sealed record ReasonLine(string Label, string? Detail, double Points);
+/// <param name="IsSet">Whether this is the line for a manual match.</param>
+public sealed record ReasonLine(string Label, string? Detail, double Points, bool IsSet = false);

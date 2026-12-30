@@ -179,7 +179,8 @@ The **Show reasons worth more than** setting on the **Scoring** tab controls whi
 - This works in Jellyfin's web client, and in apps that load the web client from your server. Apps with their own interface, such as the one for Android TV, don't show it.
 - Touchscreens show the captions but not the list.
 - A title that another provider added has no caption, unless Matchmaker would list it too.
-- Only administrators see the names of your sets and of the collections that you made. Everyone else sees "Manual match" or "Same collection".
+- A title from one of your sets has a blue side and a blue "Manual match" line, as in the **Preview** tab. The set's name is hidden unless you tick **Show set names** on the **Scoring** tab. Every user can then see it.
+- Only administrators see the names of the collections that you made. Everyone else sees "Same collection".
 - Jellyfin has no official way for a plugin to add to this page, so Matchmaker adds a small script to the web client as the server sends it. It doesn't change any files. A future Jellyfin version could stop the captions from appearing, but More Like This would still work.
 
 To turn this off, untick **Show reasons in More Like This** on the **Scoring** tab.

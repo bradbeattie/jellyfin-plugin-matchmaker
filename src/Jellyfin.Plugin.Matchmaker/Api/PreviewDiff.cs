@@ -28,7 +28,7 @@ public static class PreviewDiff
         ArgumentNullException.ThrowIfNull(b);
         foreach (var property in typeof(PluginConfiguration).GetProperties())
         {
-            if (property.Name is nameof(PluginConfiguration.ShowReasons) or nameof(PluginConfiguration.ReasonThreshold))
+            if (property.Name is nameof(PluginConfiguration.ShowReasons) or nameof(PluginConfiguration.ReasonThreshold) or nameof(PluginConfiguration.ShowSetNames))
             {
                 continue; // these only change how reasons are displayed
             }

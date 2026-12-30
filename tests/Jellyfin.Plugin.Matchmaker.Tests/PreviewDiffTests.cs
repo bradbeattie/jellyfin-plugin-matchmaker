@@ -113,6 +113,7 @@ public class PreviewDiffTests
         // These change how reasons are displayed, not any score.
         b.ShowReasons = false;
         b.ReasonThreshold = 5;
+        b.ShowSetNames = true;
         Assert.False(PreviewDiff.Differs(a, b));
 
         b.GenreWeight = 5;
