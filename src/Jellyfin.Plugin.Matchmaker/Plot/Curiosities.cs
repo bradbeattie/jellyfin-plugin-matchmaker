@@ -41,12 +41,14 @@ public static class Curiosities
     /// </summary>
     /// <param name="client">The client for the plot index.</param>
     /// <param name="films">The index of every film.</param>
+    /// <param name="only">The films to look at, or null for all of them.</param>
     /// <param name="count">How many pairs to return.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The best pairs so far, about twice a second. The last report is the final answer.</returns>
     public static async IAsyncEnumerable<PlotPairProgress> SimilarPlotsAsync(
         MeiliClient client,
         FeatureIndex films,
+        IReadOnlySet<Guid>? only,
         int count,
         [EnumeratorCancellation] CancellationToken cancellationToken)
     {
@@ -57,15 +59,16 @@ public static class Curiosities
         // titles is kept once, at its best score.
         var pairs = new Dictionary<(Guid, Guid), PlotPair>();
         var done = 0;
+        var wanted = only is null ? films.Items : [.. films.Items.Where(f => only.Contains(f.Id))];
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var options = new ParallelOptions { MaxDegreeOfParallelism = Parallelism, CancellationToken = stop.Token };
-        var search = Parallel.ForEachAsync(films.Items, options, async (film, token) =>
+        var search = Parallel.ForEachAsync(wanted, options, async (film, token) =>
         {
             var hits = await NeighboursAsync(client, film, count + SpareNeighbours, token).ConfigureAwait(false);
             lock (pairs)
             {
                 done++;
-                foreach (var hit in hits)
+                foreach (var hit in hits.Where(h => only is null || (Guid.TryParse(h.Id, out var id) && only.Contains(id))))
                 {
                     Add(pairs, films, film, hit);
                 }
@@ -108,7 +111,7 @@ public static class Curiosities
                     pairs[key] = pair;
                 }
 
-                return new PlotPairProgress(done, films.Count, [.. best.Select(p => p.Value)]);
+                return new PlotPairProgress(done, wanted.Count, [.. best.Select(p => p.Value)]);
             }
         }
     }

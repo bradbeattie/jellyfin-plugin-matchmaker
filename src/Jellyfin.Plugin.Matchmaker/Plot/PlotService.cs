@@ -316,15 +316,16 @@ public sealed class PlotService : IDisposable
 
     /// <summary>Finds the pairs of films with the closest descriptions, across the whole library.</summary>
     /// <param name="films">The index of every film.</param>
+    /// <param name="only">The films to look at, or null for all of them.</param>
     /// <param name="count">How many pairs to return.</param>
     /// <param name="config">The settings to use.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>The best pairs so far, as they're found.</returns>
     /// <exception cref="InvalidOperationException">There's no Meilisearch connection.</exception>
-    public IAsyncEnumerable<PlotPairProgress> SimilarPlotsAsync(FeatureIndex films, int count, PluginConfiguration config, CancellationToken cancellationToken)
+    public IAsyncEnumerable<PlotPairProgress> SimilarPlotsAsync(FeatureIndex films, IReadOnlySet<Guid>? only, int count, PluginConfiguration config, CancellationToken cancellationToken)
     {
         var connection = ResolveConnection(config, out var problem) ?? throw new InvalidOperationException(problem);
-        return Curiosities.SimilarPlotsAsync(Client(connection, EmbeddingChannel.Plot), films, count, cancellationToken);
+        return Curiosities.SimilarPlotsAsync(Client(connection, EmbeddingChannel.Plot), films, only, count, cancellationToken);
     }
 
     /// <summary>Starts a background sync of one type's titles, for each channel that's on.</summary>

@@ -18,6 +18,7 @@ using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.Movies;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Configuration;
 using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Querying;
 using Microsoft.AspNetCore.Authorization;
@@ -137,12 +138,14 @@ public partial class MatchmakerController : ControllerBase
         try
         {
             var films = await _index.GetAsync(BaseItemKind.Movie, cancellationToken).ConfigureAwait(false);
-            await foreach (var progress in _plot.SimilarPlotsAsync(films, SimilarPlotPairs, config, cancellationToken).ConfigureAwait(false))
+            var (only, leftOut) = FilmsInTickedLibraries();
+            await foreach (var progress in _plot.SimilarPlotsAsync(films, only, SimilarPlotPairs, config, cancellationToken).ConfigureAwait(false))
             {
                 await Send(new CuriositiesResult
                 {
                     Checked = progress.Checked,
                     Total = progress.Total,
+                    LeftOutLibraries = leftOut,
                     SimilarPlots = [.. progress.Pairs.Select(p => new CuriousPair { First = ToCuriousFilm(p.First), Second = ToCuriousFilm(p.Second), Score = p.Score })]
                 }).ConfigureAwait(false);
             }
@@ -160,6 +163,39 @@ public partial class MatchmakerController : ControllerBase
             await Send(new CuriositiesResult { Problem = e.Message }).ConfigureAwait(false);
         }
     }
+
+    /// <summary>
+    /// The films in libraries where Matchmaker is ticked, and the names of the other film
+    /// libraries. The films are null when no library is left out.
+    /// </summary>
+    private (IReadOnlySet<Guid>? Films, IReadOnlyList<string> LeftOut) FilmsInTickedLibraries()
+    {
+        var byTick = _libraryManager.GetUserRootFolder().Children
+            .OfType<CollectionFolder>()
+            .Where(f => f.CollectionType is null or CollectionType.movies)
+            .ToLookup(f => IsTicked(f.GetLibraryOptions().GetTypeOptions(nameof(Movie))));
+        if (!byTick[false].Any())
+        {
+            return (null, []);
+        }
+
+        // An empty list of ancestors would mean no filter at all.
+        var ancestors = byTick[true].Select(f => f.Id).ToArray();
+        IReadOnlySet<Guid> films = ancestors.Length == 0
+            ? new HashSet<Guid>()
+            : _libraryManager.GetItemIds(new InternalItemsQuery { IncludeItemTypes = [BaseItemKind.Movie], AncestorIds = ancestors, IsVirtualItem = false }).ToHashSet();
+        return (films, [.. byTick[false].Select(f => f.Name).Order(StringComparer.OrdinalIgnoreCase)]);
+    }
+
+    /// <summary>
+    /// Whether a library's settings show Matchmaker as ticked. A library without saved options
+    /// shows Jellyfin's defaults, which tick it. Jellyfin runs Matchmaker either way.
+    /// </summary>
+    /// <param name="options">The library's saved options for a type, if any.</param>
+    /// <returns>True if ticked.</returns>
+    internal static bool IsTicked(TypeOptions? options)
+        => options?.SimilarItemProviders is not { } ticked
+            || ticked.Contains(MatchmakerProvider<Movie>.ProviderName, StringComparer.OrdinalIgnoreCase);
 
     private CuriousFilm ToCuriousFilm(ItemFeatures film)
         => new() { Id = film.Id, Name = film.Name, Year = film.Year, Overview = _libraryManager.GetItemById(film.Id)?.Overview?.Trim() };
@@ -686,6 +722,9 @@ public class CuriositiesResult
 
     /// <summary>Gets or sets how many films there are.</summary>
     public int Total { get; set; }
+
+    /// <summary>Gets or sets the film libraries that were left out because Matchmaker is unticked there.</summary>
+    public IReadOnlyList<string> LeftOutLibraries { get; set; } = [];
 
     /// <summary>Gets or sets the pairs of films with the most similar descriptions so far, closest first.</summary>
     public IReadOnlyList<CuriousPair> SimilarPlots { get; set; } = [];

@@ -4,8 +4,10 @@ using System.Linq;
 using System.Net.Http;
 using System.Threading;
 using System.Threading.Tasks;
+using Jellyfin.Plugin.Matchmaker.Api;
 using Jellyfin.Plugin.Matchmaker.Plot;
 using Jellyfin.Plugin.Matchmaker.Scoring;
+using MediaBrowser.Model.Configuration;
 using Xunit;
 
 namespace Jellyfin.Plugin.Matchmaker.Tests;
@@ -29,7 +31,7 @@ public class CuriositiesTests
     }
 
     private static async Task<List<string>> Pairs(MeiliClient client, int count, params ItemFeatures[] films)
-        => [.. (await Curiosities.SimilarPlotsAsync(client, FeatureIndex.Build(films), count, CancellationToken.None).LastAsync())
+        => [.. (await Curiosities.SimilarPlotsAsync(client, FeatureIndex.Build(films), null, count, CancellationToken.None).LastAsync())
             .Pairs.Select(p => p.First.Name + " + " + p.Second.Name)];
 
     [Fact]
@@ -93,7 +95,7 @@ public class CuriositiesTests
         var client = new MeiliClient(new HttpClient(new Slow(server)), new Uri("http://meili.test"), null, "plots");
         var films = FeatureIndex.Build(Enumerable.Range(1, 60).Select(Film));
 
-        var reports = await Curiosities.SimilarPlotsAsync(client, films, 3, CancellationToken.None).ToListAsync();
+        var reports = await Curiosities.SimilarPlotsAsync(client, films, null, 3, CancellationToken.None).ToListAsync();
 
         Assert.True(reports.Count > 1);
         Assert.InRange(reports[0].Checked, 1, 59);
@@ -108,7 +110,7 @@ public class CuriositiesTests
         var client = new MeiliClient(new HttpClient(new Slow(server)), new Uri("http://meili.test"), null, "plots");
         var films = FeatureIndex.Build(Enumerable.Range(1, 60).Select(Film));
 
-        await foreach (var _ in Curiosities.SimilarPlotsAsync(client, films, 3, CancellationToken.None))
+        await foreach (var _ in Curiosities.SimilarPlotsAsync(client, films, null, 3, CancellationToken.None))
         {
             break;
         }
@@ -123,6 +125,28 @@ public class CuriositiesTests
         var (_, client) = await Synced((1, Heist), (2, Heist), (4, Heist));
 
         Assert.Equal(["Film 1 + Film 2"], await Pairs(client, 10, Film(1), Film(2), Film(3)));
+    }
+
+    [Fact]
+    public async Task OnlyLooksAtTheWantedFilms()
+    {
+        var (server, client) = await Synced((1, Heist), (2, Heist), (3, Heist));
+        var films = FeatureIndex.Build([Film(1), Film(2), Film(3)]);
+
+        var last = await Curiosities.SimilarPlotsAsync(client, films, new HashSet<Guid> { Id(1), Id(3) }, 10, CancellationToken.None).LastAsync();
+
+        var pair = Assert.Single(last.Pairs);
+        Assert.Equal(("Film 1", "Film 3", 2), (pair.First.Name, pair.Second.Name, last.Total));
+        Assert.Equal(2, server.Requests.Count(r => r.EndsWith("/similar", StringComparison.Ordinal)));
+    }
+
+    [Fact]
+    public void ReadsALibrarysTickAsItsSettingsShowIt()
+    {
+        Assert.True(MatchmakerController.IsTicked(null));
+        Assert.True(MatchmakerController.IsTicked(new TypeOptions { SimilarItemProviders = ["TMDb", "Matchmaker"] }));
+        Assert.False(MatchmakerController.IsTicked(new TypeOptions { SimilarItemProviders = ["TMDb"], SimilarItemProviderOrder = ["Matchmaker", "TMDb"] }));
+        Assert.False(MatchmakerController.IsTicked(new TypeOptions { SimilarItemProviders = [] }));
     }
 
     [Fact]

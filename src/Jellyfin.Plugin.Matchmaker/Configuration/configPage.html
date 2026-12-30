@@ -1409,14 +1409,18 @@
                             return reader.read().then(next);
                         });
                     }).then(function () {
+                        var leftOut = last && !last.Problem && last.LeftOutLibraries.length
+                            ? ' These libraries were left out because Matchmaker is unticked in their settings: ' + last.LeftOutLibraries.join(', ') + '.' : '';
                         if (last && last.Problem) {
                             curiositiesStatus.textContent = 'Problem: ' + last.Problem;
                         } else if (!last || last.Checked < last.Total) {
                             curiositiesStatus.textContent = 'The search ended early. Check the server log.';
+                        } else if (!last.Total && leftOut) {
+                            curiositiesStatus.textContent = 'No films to check.' + leftOut;
                         } else if (!last.SimilarPlots.length) {
-                            curiositiesStatus.textContent = 'No pairs found. Press Check connection to see whether Meilisearch has embedded your films.';
+                            curiositiesStatus.textContent = 'No pairs found. Press Check connection to see whether Meilisearch has embedded your films.' + leftOut;
                         } else {
-                            curiositiesStatus.textContent = 'Checked all ' + last.Total + ' films.';
+                            curiositiesStatus.textContent = 'Checked all ' + last.Total + ' films.' + leftOut;
                         }
                     }).catch(function (error) {
                         curiositiesStatus.textContent = request.signal.aborted ? 'Stopped.' : 'The request failed. Check the server log.';
