@@ -21,6 +21,12 @@ public class PluginConfiguration : BasePluginConfiguration
     /// </summary>
     public bool EnableSuggestions { get; set; } = true;
 
+    /// <summary>
+    /// Gets or sets a value indicating whether Jellyfin's web client shows why each title is in
+    /// More Like This.
+    /// </summary>
+    public bool ShowReasons { get; set; } = true;
+
     /// <summary>The sets a fresh install starts with.</summary>
     public const string DefaultSets =
         "# Each group: a unique name, then a list of ids that all relate to each other.\n"
