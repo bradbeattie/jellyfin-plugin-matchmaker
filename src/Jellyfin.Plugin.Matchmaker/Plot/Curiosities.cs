@@ -36,7 +36,8 @@ public static class Curiosities
     /// Finds the pairs of films with the closest descriptions. It asks Meilisearch for each film's
     /// nearest neighbours, so the work grows with the number of films and not the number of pairs.
     /// Copies of one film count as that film, so they're never paired with each other. Films in the
-    /// same TMDb collection aren't paired either: it's no surprise that they're alike.
+    /// same TMDb collection aren't paired either, and nor are films with the same title, which are
+    /// mostly remakes: it's no surprise that they're alike.
     /// </summary>
     /// <param name="client">The client for the plot index.</param>
     /// <param name="films">The index of every film.</param>
@@ -132,7 +133,9 @@ public static class Curiosities
         }
 
         var (a, b) = (films.TitleId(film.Id, true), films.TitleId(id, true));
-        if (a == b || film.Get(Dimension.Collection).Intersect(other.Get(Dimension.Collection), StringComparer.OrdinalIgnoreCase).Any())
+        if (a == b
+            || film.Get(Dimension.Collection).Intersect(other.Get(Dimension.Collection), StringComparer.OrdinalIgnoreCase).Any()
+            || PlainName(film) == PlainName(other))
         {
             return;
         }
@@ -143,5 +146,12 @@ public static class Curiosities
         {
             pairs[key] = swap ? new PlotPair(other, film, hit.Score) : new PlotPair(film, other, hit.Score);
         }
+    }
+
+    // The title without case, spaces or punctuation, so "Ocean's 11" and "Oceans 11" are the same.
+    private static string PlainName(ItemFeatures film)
+    {
+        var plain = string.Concat(film.Name.Where(char.IsLetterOrDigit)).ToUpperInvariant();
+        return plain.Length > 0 ? plain : film.Name;
     }
 }

@@ -64,6 +64,18 @@ public class CuriositiesTests
         Assert.Equal(["Film 1 + Film 3", "Film 2 + Film 3"], pairs);
     }
 
+    [Theory]
+    [InlineData("The Thing", "The Thing", false)]
+    [InlineData("Ocean's 11", "OCEANS 11", false)]
+    [InlineData("The Thing", "The Thing 2", true)]
+    [InlineData("???", "!!!", true)]
+    public async Task LeavesOutFilmsWithTheSameTitle(string first, string second, bool paired)
+    {
+        var (_, client) = await Synced((1, Heist), (2, Heist));
+
+        Assert.Equal(paired ? 1 : 0, (await Pairs(client, 10, new ItemFeatures(Id(1), first), new ItemFeatures(Id(2), second))).Count);
+    }
+
     [Fact]
     public async Task ALongFranchiseDoesNotHideOtherMatches()
     {
