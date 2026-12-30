@@ -45,7 +45,7 @@ public class SetsTests
         Assert.Null(results[2].Sets);
         Assert.Equal(100, results[0].Score, 6);
         var line = Assert.Single(results[0].Reasons!);
-        Assert.Equal("Set: My set", line.Reason);
+        Assert.Equal("Manual match: My set", line.Reason);
         Assert.Equal(100, line.Points, 6);
         Assert.Equal(ReasonKind.Set, line.Kind);
     }
@@ -76,7 +76,7 @@ public class SetsTests
 
         Assert.Equal(new[] { "Same director", "Member" }, results.Select(r => r.Name));
         Assert.Equal(0, results[1].Score, 6);
-        Assert.Equal("Set: pair", Assert.Single(results[1].Reasons!).Reason);
+        Assert.Equal("Manual match: pair", Assert.Single(results[1].Reasons!).Reason);
     }
 
     [Fact]

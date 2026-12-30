@@ -117,12 +117,49 @@
                 </div>
 
                 <div class="ws-tabs" role="tablist" aria-label="Settings sections">
+                    <button type="button" class="ws-tab" role="tab" id="wsTab-general" aria-controls="wsPanel-general" data-tab="general">General</button>
                     <button type="button" class="ws-tab" role="tab" id="wsTab-scoring" aria-controls="wsPanel-scoring" data-tab="scoring">Scoring</button>
                     <button type="button" class="ws-tab" role="tab" id="wsTab-sets" aria-controls="wsPanel-sets" data-tab="sets">Manual matches</button>
                     <button type="button" class="ws-tab" role="tab" id="wsTab-meilisearch" aria-controls="wsPanel-meilisearch" data-tab="meilisearch">Meilisearch</button>
                     <button type="button" class="ws-tab" role="tab" id="wsTab-preview" aria-controls="wsPanel-preview" data-tab="preview">Preview</button>
                 </div>
                 <form id="MatchmakerConfigForm">
+                    <div class="ws-panel" role="tabpanel" id="wsPanel-general" aria-labelledby="wsTab-general" hidden>
+                        <h3>Use for</h3>
+                        <p class="ws-hint">Jellyfin's other providers handle any type that you untick.</p>
+                        <div class="ws-card">
+                            <div class="ws-setting">
+                                <label class="ws-check"><input type="checkbox" id="wsEnableMovies"> Movies</label>
+                            </div>
+                            <div class="ws-setting">
+                                <label class="ws-check"><input type="checkbox" id="wsEnableSeries"> Series</label>
+                            </div>
+                            <div class="ws-setting">
+                                <label class="ws-check"><input type="checkbox" id="wsEnableSuggestions"> Suggestions tab</label>
+                                <span class="ws-hint">Matchmaker fills the "Because you watched" and "Because you like" rows. This needs Movies to be ticked.</span>
+                            </div>
+                        </div>
+                        <div id="wsLibraryStatus" class="ws-status" role="status" hidden></div>
+
+                        <h3>Reasons in More Like This</h3>
+                        <p class="ws-hint">These change what's shown on a title's details page. They don't change any score.</p>
+                        <div class="ws-card">
+                            <div class="ws-setting">
+                                <label class="ws-check"><input type="checkbox" id="wsShowReasons"> Show reasons</label>
+                                <span class="ws-hint">Each title gets a short caption that says why it's listed. Pointing at the title lists its main reasons. This works in Jellyfin's web client, and in apps that load the web client from this server. Reload the page after you change this setting.</span>
+                            </div>
+                            <div class="ws-setting">
+                                <label for="wsReasonThreshold">Show reasons worth more than</label>
+                                <input type="number" step="any" min="0" id="wsReasonThreshold">
+                                <span class="ws-hint">Pointing at a title lists only the reasons that add or take away more points than this. The <a href="#" data-goto-tab="preview">preview</a> fades the others.</span>
+                            </div>
+                            <div class="ws-setting">
+                                <label class="ws-check"><input type="checkbox" id="wsShowSetNames"> Show set names</label>
+                                <span class="ws-hint">Pointing at a manual match also shows the name of its <a href="#" data-goto-tab="sets">set</a>. Every user can then see the name.</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="ws-panel" role="tabpanel" id="wsPanel-sets" aria-labelledby="wsTab-sets" hidden>
                         <p class="ws-hint">A set is a group of titles that you match by hand. Titles in the same set get a bonus in each other's results, so they usually appear first. They appear even if their score is below the minimum. The bonus is on the <a href="#" data-goto-tab="scoring">Scoring</a> tab.</p>
                         <textarea id="wsSets" rows="24" spellcheck="false" aria-label="Sets (YAML)"></textarea>
@@ -140,39 +177,10 @@
                     </div>
 
                     <div class="ws-panel" role="tabpanel" id="wsPanel-scoring" aria-labelledby="wsTab-scoring" hidden>
-                        <h3>Use for</h3>
-                        <p class="ws-hint">Jellyfin's other providers handle any type that you untick.</p>
+                        <h3>Manual matches</h3>
                         <div class="ws-card">
                             <div class="ws-setting">
-                                <label class="ws-check"><input type="checkbox" id="wsEnableMovies"> Movies</label>
-                            </div>
-                            <div class="ws-setting">
-                                <label class="ws-check"><input type="checkbox" id="wsEnableSeries"> Series</label>
-                            </div>
-                            <div class="ws-setting">
-                                <label class="ws-check"><input type="checkbox" id="wsEnableSuggestions"> Suggestions tab</label>
-                                <span class="ws-hint">Matchmaker fills the "Because you watched" and "Because you like" rows. This needs Movies to be ticked.</span>
-                            </div>
-                            <div class="ws-setting">
-                                <label class="ws-check"><input type="checkbox" id="wsShowReasons"> Show reasons in More Like This</label>
-                                <span class="ws-hint">Each title gets a short caption that says why it's listed. Pointing at the title lists its main reasons. This works in Jellyfin's web client, and in apps that load the web client from this server. Reload the page after you change this setting.</span>
-                            </div>
-                            <div class="ws-setting">
-                                <label for="wsReasonThreshold">Show reasons worth more than</label>
-                                <input type="number" step="any" min="0" id="wsReasonThreshold">
-                                <span class="ws-hint">Pointing at a title lists only the reasons that add or take away more points than this. The <a href="#" data-goto-tab="preview">preview</a> fades the others. This doesn't change any score.</span>
-                            </div>
-                            <div class="ws-setting">
-                                <label class="ws-check"><input type="checkbox" id="wsShowSetNames"> Show set names</label>
-                                <span class="ws-hint">Pointing at a manual match also shows the name of its <a href="#" data-goto-tab="sets">set</a>. Every user can then see the name.</span>
-                            </div>
-                        </div>
-                        <div id="wsLibraryStatus" class="ws-status" role="status" hidden></div>
-
-                        <h3>Sets</h3>
-                        <div class="ws-card">
-                            <div class="ws-setting">
-                                <label class="ws-check"><input type="checkbox" id="wsUseSets"> Set member bonus</label>
+                                <label class="ws-check"><input type="checkbox" id="wsUseSets"> Manual match bonus</label>
                                 <input type="number" step="any" min="0" id="wsSetBonus">
                                 <span class="ws-hint">Titles that share a <a href="#" data-goto-tab="sets">set</a> earn these points once, however many sets they share. The watched penalty also reduces the bonus. Unticking this ignores your sets.</span>
                             </div>
@@ -940,7 +948,7 @@
                         out.appendChild(el('p', 'No matches above the minimum score.'));
                     }
                     if (!comparing && result.Results.some(function (r) { return r.Sets && r.Sets.length; })) {
-                        out.appendChild(hint('Titles with a blue edge share a set with this one.'));
+                        out.appendChild(hint('Titles with a blue edge are manual matches: they share a set with this one.'));
                     }
                     if (!comparing && result.HasJellyfinList) {
                         out.appendChild(hint('Compared with the list that Jellyfin would show without this plugin, each title is marked as added, kept or dropped.'));
@@ -1117,7 +1125,7 @@
                 // and the preview always uses whatever is on them.
                 var tabs = Array.prototype.slice.call(page.querySelectorAll('.ws-tab'));
                 var tabKey = 'Matchmaker.tab';
-                var currentTab = 'scoring';
+                var currentTab = 'general';
 
                 function tabTitle(name) {
                     return page.querySelector('#wsTab-' + name).textContent.trim();
@@ -1156,9 +1164,9 @@
                     });
                 });
 
-                var startTab = 'scoring';
+                var startTab = 'general';
                 try { startTab = sessionStorage.getItem(tabKey) || startTab; } catch (e) { /* storage unavailable */ }
-                showTab(tabs.some(function (t) { return t.getAttribute('data-tab') === startTab; }) ? startTab : 'scoring');
+                showTab(tabs.some(function (t) { return t.getAttribute('data-tab') === startTab; }) ? startTab : 'general');
 
                 // A bad value on a hidden tab would block Save without showing why: open its tab first.
                 page.querySelector('#MatchmakerConfigForm').addEventListener('invalid', function (e) {
